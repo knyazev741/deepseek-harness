@@ -189,7 +189,11 @@ export async function publishRelease(familyId: string, directory: string, distTa
     return { tarball, ...packedIdentity(tarball) }
   })
   const root = resolve(import.meta.dirname, '../..')
-  if (family.id === 'dsh') {
+  // The automatic main release publishes only the bundled CLI entry. That
+  // archive carries no standalone native helper packages; manual modular
+  // publication still requires the checked-out commit's signed Windows helper.
+  const entryOnly = order.length === 1 && order[0]?.name === '@knyazevai/dsh'
+  if (family.id === 'dsh' && !entryOnly) {
     const [windows, duplicate] = order.filter(member => member.name === '@knyazevai/dsh-cua-windows')
     if (!windows || duplicate) throw new Error('DSH publication requires exactly one Windows CUA package in publish-order.txt')
     verifyWindowsHelperTarball(windows.tarball, { commit: capture('git', ['rev-parse', 'HEAD'], { cwd: root }) })

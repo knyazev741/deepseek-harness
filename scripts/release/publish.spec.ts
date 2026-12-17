@@ -318,6 +318,16 @@ describe('release publication channels', () => {
   })
 })
 
+it('publishes a bundled CLI-only DSH entry without a Windows helper package', async () => {
+  const fixture = packedRelease(['1.0.0'], ['@knyazevai/dsh'])
+  registry()
+
+  await publishRelease('dsh', fixture.directory)
+
+  expect(verifyWindowsHelperTarball).not.toHaveBeenCalled()
+  expect(attemptEchoed).toHaveBeenCalledExactlyOnceWith('npm', ['publish', fixture.packages[0]!.path])
+})
+
 it.each([0, 2])('rejects a DSH release with %i Windows providers before any npm command', async (count) => {
   const names = ['@deepseek-ai/release-fixture', ...Array<string>(count).fill(windowsName)]
   const fixture = packedRelease(names.map(() => '1.0.0'), names)
