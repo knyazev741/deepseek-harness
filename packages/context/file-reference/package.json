@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-file-reference",
   "description": "File-reference discovery contract and shared @file grammar",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publishConfig": {
     "access": "public"
   },

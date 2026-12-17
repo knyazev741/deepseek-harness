@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-tool-exec-host",
   "description": "Lets the model switch the host that tool calls run on among registered execution hosts",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publishConfig": {
     "access": "public"
   },

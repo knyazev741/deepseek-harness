@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-sandbox-policy-git",
   "description": "Grants a Session that works in a linked Git worktree write access to its repository's Git directory",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publishConfig": {
     "access": "public"
   },

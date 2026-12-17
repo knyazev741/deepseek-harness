@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-im-connector-qq",
   "description": "QQ official bots for the IM connector: the qq platform, QR-code bot binding and credential checks",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publishConfig": {
     "access": "public"
   },

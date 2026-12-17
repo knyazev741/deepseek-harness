@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-tool-session-control",
   "description": "Send model-authored messages to ordinary Web Sessions with acceptance receipts",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publishConfig": {
     "access": "public"
   },

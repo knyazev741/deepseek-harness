@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-fork-llm-rate-limit-cooldown",
   "description": "Fork-owned LLM plugin that retries unhandled provider failures after a cancellable cooldown",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publishConfig": {
     "access": "public"
   },

@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-session-format",
   "description": "Streaming adjacent Session format migration machinery",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publishConfig": {
     "access": "public"
   },

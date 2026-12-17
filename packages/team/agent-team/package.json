@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-agent-team",
   "description": "Shared task DAG and change waits for subagent trees",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publishConfig": {
     "access": "public"
   },

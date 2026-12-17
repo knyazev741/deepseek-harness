@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-tool-registry-native",
   "description": "Native tool registry plugin",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publishConfig": {
     "access": "public"
   },

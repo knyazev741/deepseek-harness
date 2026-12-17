@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-client-ui-device-info",
   "description": "On-demand browser device information from User-Agent and browser APIs",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publishConfig": {
     "access": "public"
   },

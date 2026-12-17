@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-im-bundle",
   "description": "Experimental IM automation: Feishu/Lark and QQ bots created from the plugin page, each with its own agent session",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publishConfig": {
     "access": "public"
   },

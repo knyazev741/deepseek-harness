@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-app-cast",
   "description": "Agent application casting through Desktop shared textures",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publishConfig": {
     "access": "public"
   },

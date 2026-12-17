@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-host-environment",
   "description": "Static host facts (OS version/build, architecture, CPU, memory) shared by telemetry reporting channels",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publishConfig": {
     "access": "public"
   },

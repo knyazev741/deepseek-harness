@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-host-authentication-desktop",
   "description": "Desktop private-channel authentication provider",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publishConfig": { "access": "public" },
   "repository": {
     "type": "git",

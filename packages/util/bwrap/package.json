@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-util-bwrap",
   "description": "Bubblewrap argument builders and diagnostic constants for confining a command under a file-effect sandbox policy",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publishConfig": {
     "access": "public"
   },

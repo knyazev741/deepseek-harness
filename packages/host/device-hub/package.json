@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-device-hub",
   "description": "Host device identities, authenticated presence, and the device directory",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publishConfig": {
     "access": "public"
   },

@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-client-ui-connectors",
   "description": "Plugins page tab that lists, installs, and opens the official connectors and manages custom MCP servers",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "icon": "./icon.svg",
   "publishConfig": {
     "access": "public"

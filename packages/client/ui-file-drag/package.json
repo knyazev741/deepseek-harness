@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-client-ui-file-drag",
   "description": "Application-owned file drag transfers and localized failure feedback",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publishConfig": {
     "access": "public"
   },

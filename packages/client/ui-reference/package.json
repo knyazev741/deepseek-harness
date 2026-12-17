@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-client-ui-reference",
   "description": "Unified Web @file and @session reference source",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publishConfig": {
     "access": "public"
   },

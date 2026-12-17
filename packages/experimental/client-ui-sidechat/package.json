@@ -1,6 +1,6 @@
 {
   "name": "@knyazevai/dsh-client-ui-sidechat",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Branch the conversation at its current point into a side conversation that opens in the right Sidebar",
   "type": "module",
   "repository": {

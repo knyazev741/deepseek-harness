@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-cua-windows",
   "description": "Windows C# computer use through shared application and window objects",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publishConfig": {
     "access": "public"
   },
