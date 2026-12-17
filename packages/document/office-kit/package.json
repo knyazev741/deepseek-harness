@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-office-kit",
   "description": "Shared Office rendering, conversion, and recalculation with bounded queues and caching",
-  "version": "0.3.0-rc.3",
+  "version": "0.3.0",
   "publishConfig": {
     "access": "public"
   },

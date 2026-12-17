@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-client-ui-office-frame-forwarding",
   "description": "Experimental Desktop Office native read-only preview",
-  "version": "0.3.0-rc.3",
+  "version": "0.3.0",
   "publishConfig": {
     "access": "public"
   },

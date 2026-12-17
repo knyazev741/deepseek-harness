@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-im-session-commands",
   "description": "Slash-command handling at the head of the dsh-im message waterfall",
-  "version": "0.3.0-rc.3",
+  "version": "0.3.0",
   "publishConfig": {
     "access": "public"
   },

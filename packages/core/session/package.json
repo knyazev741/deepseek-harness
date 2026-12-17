@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-session",
   "description": "Session definitions for the DeepSeek Harness: types, constants, type guards, and validators; @knyazevai/dsh-session-store provides ctx.sessions",
-  "version": "0.3.0-rc.3",
+  "version": "0.3.0",
   "publishConfig": {
     "access": "public"
   },

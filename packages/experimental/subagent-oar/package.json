@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-experimental-subagent-oar",
   "description": "Experimental one-shot subagents through OAR runtimes",
-  "version": "0.3.0-rc.3",
+  "version": "0.3.0",
   "publishConfig": {
     "access": "public"
   },

@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-tool-registry-ptc",
   "description": "PTC program execution, tool bindings, and generated SDK prompts",
-  "version": "0.3.0-rc.3",
+  "version": "0.3.0",
   "publishConfig": {
     "access": "public"
   },

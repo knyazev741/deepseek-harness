@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-client-ui-sidebar-browser",
   "description": "Sandboxed Web browser tabs for the right Sidebar",
-  "version": "0.3.0-rc.3",
+  "version": "0.3.0",
   "publishConfig": {
     "access": "public"
   },

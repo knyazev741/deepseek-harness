@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-client-ui-read-aloud",
   "description": "Read assistant replies aloud from the message action row",
-  "version": "0.3.0-rc.3",
+  "version": "0.3.0",
   "publishConfig": {
     "access": "public"
   },

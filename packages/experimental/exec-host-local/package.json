@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-exec-host-local",
   "description": "Local execution host provider using a managed Node process",
-  "version": "0.3.0-rc.3",
+  "version": "0.3.0",
   "publishConfig": {
     "access": "public"
   },

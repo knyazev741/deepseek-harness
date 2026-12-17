@@ -1,6 +1,6 @@
 {
   "name": "@knyazevai/dsh-root",
-  "version": "0.3.0-rc.3",
+  "version": "0.3.0",
   "license": "MIT",
   "private": true,
   "type": "module",

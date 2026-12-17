@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-fork-ui-workspace-overlay",
   "description": "Fork-owned Background, pin, unread, source badge, and session-id actions for Workspace rows",
-  "version": "0.3.0-rc.3",
+  "version": "0.3.0",
   "publishConfig": {
     "access": "public"
   },
