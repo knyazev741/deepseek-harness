@@ -5,9 +5,12 @@ import { Context } from '@deepseek-ai/cordis'
 import LlmRuntime from '@knyazevai/dsh-llm'
 import * as LlmDeepSeek from '@knyazevai/dsh-llm-deepseek-api-key'
 import DeepSeekAuth from '@knyazevai/dsh-deepseek-auth'
-import SessionStore, { type SessionId } from '@knyazevai/dsh-session'
+import { type SessionId } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
 import SessionTitleService from '@knyazevai/dsh-session-title'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
+import { createLiveSession } from '@knyazevai/dsh-agent-loop-testkit'
 import * as FirstMessageTitleProvider from '@knyazevai/dsh-session-title-first-prompt-llm'
 import { brandString } from '@knyazevai/dsh-brand'
 
@@ -25,6 +28,7 @@ describe.skipIf(!process.env.DEEPSEEK_API_KEY)('first-prompt title provider with
     await ctx.plugin(DeepSeekAuth)
     await ctx.plugin(LlmDeepSeek, { thinking: 'disabled' })
     await ctx.plugin(SessionStore)
+    await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(AgentRegistry)
     await ctx.plugin(SessionTitleService, {
@@ -41,7 +45,7 @@ describe.skipIf(!process.env.DEEPSEEK_API_KEY)('first-prompt title provider with
       provider: 'deepseek-official',
       model: 'deepseek-v4-flash',
     })
-    const session = ctx.sessions.create(brandString<SessionId>('real-title-provider'))
+    const session = await createLiveSession(ctx, { id: brandString<SessionId>('real-title-provider') })
     session.append('turn/start', {
       turn: 1,
     })

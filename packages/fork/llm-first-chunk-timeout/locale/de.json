@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "First-chunk timeout",
+    "description": "Begrenzt die Leerlaufzeit bis zum ersten gestreamten LLM-Ergebnis."
+  }
+}

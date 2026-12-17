@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-client-ui-context-menu",
   "description": "Typed, plugin-extensible context menus with captured targets and shared Web presentation",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -56,8 +56,8 @@
     "@knyazevai/dsh-client-ui-renderer": "workspace:*",
     "@knyazevai/dsh-client-ui-layout": "workspace:*",
     "@knyazevai/dsh-brand": "workspace:*",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "@knyazevai/dsh-client-test-runtime": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
     "@knyazevai/dsh-client-ui-dockkit": "workspace:*",

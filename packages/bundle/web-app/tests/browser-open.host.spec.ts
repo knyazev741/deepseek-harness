@@ -59,7 +59,7 @@ it('opens its tokenized URL only after the complete authenticated page is reacha
     { name: 'credentials', config: { path: join(root, 'credentials.yaml'), watch: false } },
     { name: 'connection' },
     { name: 'token', config: { cookieMaxAgeDays: 30 } },
-    { name: 'web-app', config: { printUrl: false } },
+    { name: 'web-app', config: { printUrl: false, openBrowser: true } },
   ]
   const config = join(root, 'cordis.yml')
   await writeFile(config, rows.map(row => `- ${JSON.stringify({ ...row, name: `cordis:${row.name}` })}`).join('\n') + '\n')

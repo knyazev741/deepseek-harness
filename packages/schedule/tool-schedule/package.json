@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-tool-schedule",
   "description": "Model-facing scheduled task tools (schedule_create, schedule_list, schedule_view, schedule_edit) over the Host ctx.schedule service",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -45,6 +45,7 @@
   "devDependencies": {
     "@deepseek-ai/cordis": "workspace:~",
     "@knyazevai/dsh-agent": "workspace:*",
+    "@knyazevai/dsh-agent-loop-testkit": "workspace:*",
     "@knyazevai/dsh-llm": "workspace:*",
     "@knyazevai/dsh-ptc-runtime": "workspace:*",
     "@knyazevai/dsh-schedule": "workspace:*",
@@ -52,7 +53,7 @@
     "@knyazevai/dsh-session": "workspace:*",
     "@knyazevai/dsh-subagent": "workspace:*",
     "@knyazevai/dsh-system-prompt": "workspace:*",
-    "@knyazevai/dsh-tool-executor-ptc": "workspace:*",
+    "@knyazevai/dsh-tool-registry-ptc": "workspace:*",
     "@knyazevai/dsh-tool-testkit": "workspace:*",
     "@knyazevai/dsh-tools": "workspace:*",
     "@knyazevai/dsh-agent-preset-registry": "workspace:*"

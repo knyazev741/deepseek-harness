@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-forge-gitlab",
   "description": "GitLab provider for the experimental forge registry, read and written through the GitLab CLI on the host",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -44,17 +44,27 @@
     "@deepseek-ai/cordis": "workspace:~",
     "@knyazevai/dsh-experimental-forge": "workspace:*",
     "@knyazevai/dsh-experimental-forge-session": "workspace:*",
-    "@knyazevai/dsh-subprocess": "workspace:*"
+    "@knyazevai/dsh-subprocess": "workspace:*",
+    "@deepseek-ai/cordis-plugin-loader": "workspace:~",
+    "@knyazevai/dsh-settings": "workspace:*"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "workspace:~",
     "@knyazevai/dsh-brand": "workspace:*",
     "@knyazevai/dsh-experimental-forge": "workspace:*",
     "@knyazevai/dsh-experimental-forge-session": "workspace:*",
-    "@knyazevai/dsh-subprocess": "workspace:*"
+    "@knyazevai/dsh-subprocess": "workspace:*",
+    "@deepseek-ai/cordis-plugin-loader": "workspace:~",
+    "@knyazevai/dsh-settings": "workspace:*"
   },
   "peerDependenciesMeta": {
     "@knyazevai/dsh-experimental-forge-session": {
+      "optional": true
+    },
+    "@deepseek-ai/cordis-plugin-loader": {
+      "optional": true
+    },
+    "@knyazevai/dsh-settings": {
       "optional": true
     }
   }

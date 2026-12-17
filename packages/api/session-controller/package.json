@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-api-session-controller",
   "description": "Session Remote commands, cold reads, and live control transport",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -97,19 +97,15 @@
     "@knyazevai/dsh-client-connection": "workspace:*",
     "@knyazevai/dsh-client-file-upload": "workspace:*",
     "@knyazevai/dsh-commands": "workspace:*",
-    "@knyazevai/dsh-credentials": "workspace:*",
-    "@knyazevai/dsh-file-reference": "workspace:*",
     "@knyazevai/dsh-fs": "workspace:*",
     "@knyazevai/dsh-llm": "workspace:*",
-    "@knyazevai/dsh-native-command": "workspace:*",
     "@knyazevai/dsh-scope": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-data": "workspace:*",
     "@knyazevai/dsh-session-persistence": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
-    "@knyazevai/dsh-session-projection-cache": "workspace:*",
     "@knyazevai/dsh-session-query": "workspace:*",
     "@knyazevai/dsh-session-title": "workspace:*",
-    "@knyazevai/dsh-settings": "workspace:*",
     "@knyazevai/dsh-skill": "workspace:*",
     "@knyazevai/dsh-subagent": "workspace:*",
     "@knyazevai/dsh-typert-protocol": "workspace:*",
@@ -123,16 +119,9 @@
   "peerDependenciesMeta": {
     "@knyazevai/dsh-session-persistence": {
       "optional": true
-    },
-    "@knyazevai/dsh-session-projection-cache": {
-      "optional": true
-    },
-    "@knyazevai/dsh-settings": {
-      "optional": true
     }
   },
   "devDependencies": {
-    "@knyazevai/dsh-api-remote-access": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~",
     "@knyazevai/dsh-agent": "workspace:*",
     "@knyazevai/dsh-agent-default-model": "workspace:*",
@@ -140,6 +129,7 @@
     "@knyazevai/dsh-agent-loop-testkit": "workspace:*",
     "@knyazevai/dsh-agent-preset-registry": "workspace:*",
     "@knyazevai/dsh-api-gateway": "workspace:*",
+    "@knyazevai/dsh-api-remote-access": "workspace:*",
     "@knyazevai/dsh-attachment": "workspace:*",
     "@knyazevai/dsh-attachment-local": "workspace:*",
     "@knyazevai/dsh-client-connection": "workspace:*",
@@ -147,23 +137,22 @@
     "@knyazevai/dsh-client-store": "workspace:*",
     "@knyazevai/dsh-client-test-runtime": "workspace:*",
     "@knyazevai/dsh-commands": "workspace:*",
-    "@knyazevai/dsh-credentials": "workspace:*",
-    "@knyazevai/dsh-file-reference": "workspace:*",
     "@knyazevai/dsh-fs": "workspace:*",
     "@knyazevai/dsh-fs-local": "workspace:*",
     "@knyazevai/dsh-llm": "workspace:*",
-    "@knyazevai/dsh-native-command": "workspace:*",
     "@knyazevai/dsh-permission-presets": "workspace:*",
     "@knyazevai/dsh-remote-mock": "workspace:*",
     "@knyazevai/dsh-scope": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-data": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*",
     "@knyazevai/dsh-session-persistence": "workspace:*",
     "@knyazevai/dsh-session-persistence-jsonl": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
     "@knyazevai/dsh-session-projection-cache": "workspace:*",
     "@knyazevai/dsh-session-query": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-session-title": "workspace:*",
-    "@knyazevai/dsh-settings": "workspace:*",
     "@knyazevai/dsh-skill": "workspace:*",
     "@knyazevai/dsh-storage": "workspace:*",
     "@knyazevai/dsh-storage-domain": "workspace:*",
@@ -175,8 +164,8 @@
     "@knyazevai/dsh-util-time": "workspace:*",
     "@knyazevai/dsh-util-values": "workspace:*",
     "@knyazevai/dsh-util-workspace-path": "workspace:*",
+    "@knyazevai/dsh-working-directory": "workspace:*",
     "@knyazevai/dsh-workspace": "workspace:*",
-    "@types/mime-types": "^3.0.1",
-    "@knyazevai/dsh-working-directory": "workspace:*"
+    "@types/mime-types": "^3.0.1"
   }
 }

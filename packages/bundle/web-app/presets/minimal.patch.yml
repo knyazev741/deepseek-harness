@@ -6,7 +6,7 @@
       name: '@knyazevai/dsh-agent-preset'
       config:
         id: minimal
-        order: 3
+        order: 4
         plugins:
           - id: persona
             name: '@knyazevai/dsh-persona'

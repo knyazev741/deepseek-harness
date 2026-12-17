@@ -19,7 +19,7 @@ it('disables unsupported bundles, shows the Host restriction, and refuses direct
   })
   const name = 'host-platform-only'
   await writeFile(join(root, 'package.json'), JSON.stringify({ name, version: '1.0.0', dsh: { bundle: {
-    patch: './cordis.patch.yml', platforms: [process.platform === 'darwin' ? 'win32' : 'darwin'],
+    patch: './cordis.patch.yml', platforms: ['freebsd'],
   } } }))
   await writeFile(join(root, 'cordis.patch.yml'), '- id: ptc-runtime\n  config:\n    executionMode: persistent-in-memory\n    replScoped: false\n')
   const scaffold = owned.scaffold = await launchWebScaffold({ profile: { packages: [{ dir: root }] } })
@@ -28,7 +28,8 @@ it('disables unsupported bundles, shows the Host restriction, and refuses direct
   await page.goto(scaffold.authenticatedUrl)
   await connectFreshWorkspaceZh(page, scaffold.workspaceCwd)
   await page.getByRole('navigation', { name: '全局面板' }).getByRole('button', { name: '插件', exact: true }).click()
-  const reason = '此插件不支持运行 DSH 的主机操作系统'
+  // No CI runner is FreeBSD, so one golden covers every Host; the id has no localized label and renders verbatim.
+  const reason = '此插件仅支持 freebsd'
   const card = page.locator(`[data-plugin-package="${name}"]`)
   await card.getByText(reason, { exact: true }).waitFor()
   expect(await card.getByRole('switch').isEnabled()).toBe(false)
@@ -40,24 +41,14 @@ it('disables unsupported bundles, shows the Host restriction, and refuses direct
   const runtimeId = () => [...scaffold.ctx.loader.entries()].find(entry => entry.options.id === 'ptc-runtime')?.fiber?.uid
   const beforeRuntime = runtimeId()
   expect(beforeRuntime).toBeTypeOf('number')
-  expect(scaffold.ctx.ptcRuntime.programFormat).toBe('function-body')
-  const names = [name]
-  await page.locator('[data-plugin-panel]').getByRole('button', { name: '更多', exact: true }).click()
-  const cua = page.locator('[data-plugin-package="@knyazevai/dsh-cua-bundle"]')
+  expect(scaffold.ctx.ptcRuntime.programFormat).toBe('scoped-repl')
   const cuaSupported = process.platform === 'darwin' || process.platform === 'win32'
-  expect(await cua.count()).toBe(cuaSupported ? 1 : 0)
-  if (!cuaSupported) {
-    expect((await scaffold.ctx.pluginManager.listBundles()).find(bundle => bundle.name === '@knyazevai/dsh-cua-bundle'))
-      .toMatchObject({ listedByDefault: false, enabled: false, error: { code: 'unsupported-platform' } })
-    names.push('@knyazevai/dsh-cua-bundle')
-  }
-  for (const bundle of names) {
-    expect(await scaffold.ctx.pluginManager.setBundleEnabled(bundle, true)).toMatchObject({
-      changed: false, application: 'failed', error: { code: 'unsupported-platform' },
-    })
-  }
+  expect(await page.locator('[data-plugin-item="ui-cua"]').count()).toBe(cuaSupported ? 1 : 0)
+  expect(await scaffold.ctx.pluginManager.setBundleEnabled(name, true)).toMatchObject({
+    changed: false, application: 'failed', error: { code: 'unsupported-platform', platforms: ['freebsd'] },
+  })
   expect(await readFile(manifest, 'utf8')).toBe(before)
   expect(runtimeId()).toBe(beforeRuntime)
-  expect(scaffold.ctx.ptcRuntime.programFormat).toBe('function-body')
+  expect(scaffold.ctx.ptcRuntime.programFormat).toBe('scoped-repl')
   expect(scaffold.ctx.get('computerUse')).toBeUndefined()
 })

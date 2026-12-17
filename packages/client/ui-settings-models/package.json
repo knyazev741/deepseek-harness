@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-client-ui-settings-models",
   "description": "Models settings and shared product-onboarding dialogs over existing settings and credential joins",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -53,7 +53,7 @@
     "@knyazevai/dsh-client-ui-settings": "workspace:*",
     "@knyazevai/dsh-client-ui-slots": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~",
-    "react": "^18.2.0",
+    "react": "^19.3.1",
     "@knyazevai/dsh-client-ui-renderer": "workspace:*",
     "@knyazevai/dsh-util-values": "workspace:*",
     "@knyazevai/dsh-remote-mock": "workspace:*",

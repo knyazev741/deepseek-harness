@@ -9,7 +9,7 @@ import { SessionForkError } from '@knyazevai/dsh-api-session-controller/client'
 import type { WorkspaceId, WorkspaceSnapshot, WorkspaceView } from '@knyazevai/dsh-api-workspace-controller/client'
 import type { SessionId } from '@knyazevai/dsh-session/types'
 import { SlotRegistry } from '@knyazevai/dsh-client-ui-renderer/client'
-import type { HostObservable, PropsRenderSlots, StoredEntry } from '@knyazevai/dsh-client-ui-slots'
+import type { HostObservable, PropsRenderSlots, StoredEntry } from '@knyazevai/dsh-client-ui-slots/client'
 import type { ShortcutCommand } from '@knyazevai/dsh-client-shortcuts/client'
 import { RemoteError, StaticRemoteAccess, syncedConfig, TestRemote } from '@knyazevai/dsh-client-test-runtime'
 import { LocaleRuntime } from '@knyazevai/dsh-client-locale/client'
@@ -140,6 +140,7 @@ async function bench(access: 'fake' | 'static' = 'fake') {
     insertBefore: vi.fn(async () => undefined),
     archiveSession: vi.fn(async () => undefined),
     unarchiveSession: vi.fn(async () => undefined),
+    archiveAllSessions: vi.fn(async (): Promise<readonly SessionId[]> => []),
     pinSession,
     unpinSession,
     insertSessionBefore: vi.fn(async () => ({})),
@@ -346,10 +347,11 @@ describe('ui-workspace apply', () => {
       'readingFailed',
       'sessionIdCopied', 'sessionIdCopyFailed', 'pinFailed', 'unpinFailed', 'archivedNotOpenable',
       'defaultWorkspaceFailed', 'shortcutForkFailed', 'createFailed', 'forkRequiresOpen', 'archived', 'stoppedAndArchived',
+      'workspaceSessionsArchived', 'workspaceSessionsActive', 'workspaceSessionsArchiveFailed',
     ])
     for (const registration of b.slots.entries('workspace.toast')) {
       expect(registration.locale).toBe('workspace')
-      expect(registration.store).toBe(['archived', 'stoppedAndArchived'].includes(String(registration.options.key)) ? browser.store : undefined)
+      expect(registration.store).toBe(['archived', 'stoppedAndArchived', 'workspaceSessionsArchived'].includes(String(registration.options.key)) ? browser.store : undefined)
     }
     for (const registration of [...b.slots.entries(MENU_ITEM), ...b.slots.entries(ROW_ACTION), ...b.slots.entries('shell.overlay')]) {
       if (registration === rowToastEntry) continue
@@ -442,7 +444,7 @@ describe('ui-workspace apply', () => {
     await vi.waitFor(() => {
       expect(toast.hooks.toast.getSnapshot()).toMatchObject({ kind: 'shortcutForkFailed', reason: 'unavailable' })
     })
-    expect(b.fork).toHaveBeenCalledExactlyOnceWith({ sessionId: sid('source'), increaseTitle: true })
+    expect(b.fork).toHaveBeenCalledExactlyOnceWith({ sessionId: sid('source'), increaseTitle: true, onCreated: expect.any(Function) as (childId: SessionId) => void })
     expect(warning).not.toHaveBeenCalled()
     const unavailable = toast.hooks.toast.getSnapshot()
     b.fork.mockRejectedValueOnce(new Error('connection closed'))
@@ -651,7 +653,7 @@ describe('ui-workspace apply', () => {
     expect(view.getSnapshot().archivedFilter).toBe('default')
     const archived = b.slots.entries('workspace.toast').find(row => row.options.key === 'archived')!
     const archiveDisplay = faceOf(archived) as ArchiveToastInjected
-    archiveDisplay.filterAction(b.locale.bind('workspace'), toast.dismissToast).onClick()
+    archiveDisplay.filterAction({ kind: 'archived', sessionId: sid('one'), seq: 1 }, b.locale.bind('workspace'), toast.dismissToast).onClick()
     expect(view.getSnapshot().archivedFilter).toBe('show')
 
     archiveDisplay.display({ kind: 'archived', sessionId: sid('one'), seq: 1 }, b.locale.bind('workspace'), toast.dismissToast).actions![0]!.onClick()
@@ -927,6 +929,47 @@ describe('ui-workspace apply', () => {
     unsubscribe()
   })
 
+  it('declares the header\'s action list, counts its entries for the header, and drops an entry with its plugin', async () => {
+    const b = await bench()
+    declare(b.slots, 'sidebar.workspaces')
+    const fiber = b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10 }))
+    await fiber.await()
+    expect(b.slots.spec('sidebar.workspaces.header.action')).toEqual({ kind: 'list', scope: 'root' })
+    const browser = faceOf(b.slots.entries('sidebar.workspaces')[0]!) as WorkspaceBrowserInjected
+    const count = browser.hooks.headerActionCount
+    expect(count.getSnapshot()).toBe(0)
+    const notified = vi.fn()
+    const unsubscribe = count.subscribe(notified)
+
+    // An action registered from a plugin of its own, as a feature package registers one.
+    const occupant = b.ctx.plugin({
+      inject: ['slots'],
+      apply: (ctx: Context) => {
+        ctx.slots.inject('sidebar.workspaces.header.action', () => ctx.slots.register(
+          { name: 'sidebar.workspaces.header.action', id: 'probe' }, () => null,
+        ))
+      },
+    })
+    await occupant.await()
+    expect(b.slots.entries('sidebar.workspaces.header.action').map(row => row.options.id)).toEqual(['probe'])
+    expect(count.getSnapshot()).toBe(1)
+    await Promise.resolve()
+    expect(notified).toHaveBeenCalled()
+
+    // Unloading the plugin withdraws its action, and the header hears of it.
+    notified.mockClear()
+    await occupant.dispose()
+    expect(b.slots.entries('sidebar.workspaces.header.action')).toEqual([])
+    expect(count.getSnapshot()).toBe(0)
+    await Promise.resolve()
+    expect(notified).toHaveBeenCalled()
+    unsubscribe()
+
+    // The list goes with the browser that declares it.
+    await fiber.dispose()
+    expect(b.slots.spec('sidebar.workspaces.header.action')).toBeUndefined()
+  })
+
   it('registers the reusable picker Factory and its own directory-flow hole without an outside declaration', async () => {
     const b = await bench()
     const fiber = b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10 }))
@@ -1053,7 +1096,8 @@ it('captures Workspace menu requests, rechecks mutable access, and withdraws reg
   const target = { kind: 'workspace' as const, value: { workspaceId: 'alpha' as WorkspaceId, path: '/projects/alpha', displayTitle: 'Alpha' } }
   const menu = b.ctx.contextMenus.resolve(target)
   await menu.ready
-  expect(menu.source.getSnapshot().map(item => item.id)).toEqual(['workspace.rename/rename', 'workspace.delete/delete'])
+  expect(menu.source.getSnapshot().map(item => item.id))
+    .toEqual(['workspace.rename/rename', 'workspace.archiveAllSessions/archiveAllSessions', 'workspace.delete/delete'])
   menu.select('workspace.rename/rename')
   expect(browser.hooks.workspaceActionRequest.getSnapshot()).toEqual({ action: 'rename', workspaceId: 'alpha', displayTitle: 'Alpha', storedTitle: 'alpha' })
   browser.settleWorkspaceAction()
@@ -1076,4 +1120,63 @@ it('captures Workspace menu requests, rechecks mutable access, and withdraws reg
   await pending.ready
   await fiber.dispose()
   expect(pending.source.getSnapshot()).toEqual([])
+})
+
+it('archives a Workspace\'s Sessions from its menu and reports the outcome', async () => {
+  const b = await bench()
+  b.setWorkspaces(workspaceState([workspace('alpha', ['one', 'two']), workspace('beta', ['old'])], [sid('old')]))
+  declare(b.slots, 'sidebar.workspaces', 'shell.overlay')
+  await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10 })).await()
+  const toast = faceOf(entry(b.slots, 'shell.overlay', 'workspace.row-toast')) as RowToastInjected
+  const archiveAll = vi.spyOn(b.ctx.uiWorkspace, 'archiveAllSessions').mockResolvedValue([sid('one'), sid('two')])
+  const target = (id: string) => ({ kind: 'workspace' as const, value: { workspaceId: id as WorkspaceId, path: `/projects/${id}`, displayTitle: id } })
+  const itemOf = async (id: string) => {
+    const menu = b.ctx.contextMenus.resolve(target(id))
+    await menu.ready
+    return { menu, item: menu.source.getSnapshot().find(entry => entry.id === 'workspace.archiveAllSessions/archiveAllSessions') }
+  }
+
+  // A Workspace whose members are all archived offers the action disabled.
+  expect((await itemOf('beta')).item).toMatchObject({ label: '归档所有会话', disabled: true })
+  const alpha = await itemOf('alpha')
+  expect(alpha.item).toMatchObject({ disabled: false })
+  const announced = vi.fn()
+  b.ctx.on('workspace/sessions-archived', announced)
+  alpha.menu.select('workspace.archiveAllSessions/archiveAllSessions')
+  expect(archiveAll).toHaveBeenCalledWith('alpha')
+  await vi.waitFor(() => { expect(toast.hooks.toast.getSnapshot()).toMatchObject({ kind: 'workspaceSessionsArchived', count: 2 }) })
+  expect(announced).toHaveBeenCalledWith([sid('one'), sid('two')])
+  // Nothing archived announces nothing.
+  archiveAll.mockResolvedValueOnce([])
+  ;(await itemOf('alpha')).menu.select('workspace.archiveAllSessions/archiveAllSessions')
+  await vi.waitFor(() => { expect(toast.hooks.toast.getSnapshot()).toMatchObject({ kind: 'workspaceSessionsArchived', count: 0 }) })
+  expect(announced).toHaveBeenCalledTimes(1)
+
+  const refusal = Object.assign(new Error('workspace session archive failed: workspace/sessions-active'), {
+    name: 'WorkspaceArchiveError',
+    rpcError: new RemoteError('workspace/sessions-active', 'active', {
+      workspaceId: 'alpha' as WorkspaceId, sessions: [{ sessionId: sid('one'), activity: [] }, { sessionId: sid('two'), activity: [] }],
+    }),
+  })
+  archiveAll.mockRejectedValueOnce(refusal)
+  ;(await itemOf('alpha')).menu.select('workspace.archiveAllSessions/archiveAllSessions')
+  await vi.waitFor(() => { expect(toast.hooks.toast.getSnapshot()).toMatchObject({ kind: 'workspaceSessionsActive', count: 2 }) })
+
+  const warning = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const failure = new Error('carrier lost')
+  archiveAll.mockRejectedValueOnce(failure)
+  ;(await itemOf('alpha')).menu.select('workspace.archiveAllSessions/archiveAllSessions')
+  await vi.waitFor(() => { expect(toast.hooks.toast.getSnapshot()).toMatchObject({ kind: 'workspaceSessionsArchiveFailed' }) })
+  expect(warning).toHaveBeenCalledWith('workspace sessions archive rejected:', failure)
+  const otherArchiveError = Object.assign(new Error('missing'), {
+    name: 'WorkspaceArchiveError', rpcError: new RemoteError('workspace/not-found', 'gone', { workspaceId: 'alpha' as WorkspaceId }),
+  })
+  archiveAll.mockRejectedValueOnce(otherArchiveError)
+  ;(await itemOf('alpha')).menu.select('workspace.archiveAllSessions/archiveAllSessions')
+  await vi.waitFor(() => { expect(warning).toHaveBeenCalledWith('workspace sessions archive rejected:', otherArchiveError) })
+  warning.mockRestore()
+
+  // Without the endpoint grant the action is absent.
+  b.accessSource.mockImplementation((_kind, _id, action) => createSnapshotStore(action !== 'workspace/archiveAllSessions'))
+  expect((await itemOf('alpha')).item).toBeUndefined()
 })

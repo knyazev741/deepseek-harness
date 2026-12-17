@@ -21,10 +21,11 @@ import {
   PLUGIN_TOGGLE_SETTLE_MS, saveFailureShot,
 } from './support.ts'
 
+const cuaSupported = process.platform === 'darwin' || process.platform === 'win32'
 const SNAPSHOT_DIR = fileURLToPath(new URL('./expected/plugin-manager', import.meta.url))
-const MANAGER_EXPECTED = join(SNAPSHOT_DIR, 'manager.expected.md')
+const MANAGER_EXPECTED = join(SNAPSHOT_DIR, cuaSupported ? 'manager-with-cua.expected.md' : 'manager.expected.md')
 const TERMINAL_EXPECTED = join(SNAPSHOT_DIR, 'terminal.expected.md')
-const LIVE_EXPECTED = join(SNAPSHOT_DIR, 'live-enabled.expected.md')
+const LIVE_EXPECTED = join(SNAPSHOT_DIR, cuaSupported ? 'live-enabled-with-cua.expected.md' : 'live-enabled.expected.md')
 const EXPORTS_EXPECTED = join(SNAPSHOT_DIR, 'exports.expected.md')
 const EXPORTS_EN_EXPECTED = join(SNAPSHOT_DIR, 'exports-en.expected.md')
 const FIXTURE_PLUGINS = fileURLToPath(new URL('./fixtures/plugins', import.meta.url))
@@ -421,8 +422,8 @@ describe('web e2e: plugin manager', () => {
       const release = Promise.withResolvers<undefined>()
       const listBundles = scaffold.ctx.pluginManager.listBundles.bind(scaffold.ctx.pluginManager)
       const reads: ReturnType<typeof listBundles>[] = []
-      const spy = vi.spyOn(scaffold.ctx.pluginManager, 'listBundles').mockImplementation(() => {
-        const read = release.promise.then(() => listBundles())
+      const spy = vi.spyOn(scaffold.ctx.pluginManager, 'listBundles').mockImplementation((...args) => {
+        const read = release.promise.then(() => listBundles(...args))
         reads.push(read)
         return read
       })
@@ -504,8 +505,8 @@ describe('web e2e: plugin manager', () => {
         await basic.locator('[data-plugin-item]').first().waitFor()
         // Configuration cards lead the list; their absent switches give the text column more width.
         const loaded = await measure(basic)
-        expect(await basic.locator(':scope > ul > li[data-plugin-item]').count()).toBe(4)
-        expect(loaded.rows).toHaveLength(loading.rows.length)
+        expect(await basic.locator(':scope > ul > li[data-plugin-item]').count()).toBe(cuaSupported ? 5 : 4)
+        expect(loaded.rows.slice(0, 4)).toHaveLength(loading.rows.length)
         const compare = (name: string, a: typeof loading.pageHeader, b: typeof loaded.pageHeader, axes: readonly (keyof typeof a)[] = ['x', 'y', 'width', 'height']) => {
           for (const axis of axes) {
             expect(Math.abs(a[axis] - b[axis]), `${width}px ${name}.${axis}: loading=${a[axis]}, loaded=${b[axis]}`).toBeLessThanOrEqual(0.1)
@@ -520,7 +521,7 @@ describe('web e2e: plugin manager', () => {
           // Painted text bars are deliberately shorter than real copy; their line origins and heights align.
           for (const part of ['main', 'titleRow', 'title', 'description'] as const) compare(`row ${index + 1} ${part}`, row[part], real[part], ['x', 'y', 'height'])
         }
-        facts.push(`${width}px: ${loaded.rows.length} rows; page/group headers, rows, icons and text line origins align within 0.1px`)
+        facts.push(`${width}px: ${loading.rows.length} rows; page/group headers, rows, icons and text line origins align within 0.1px`)
         expect(consoleWatch.pageErrors).toEqual([])
       } finally {
         release.resolve(undefined)
@@ -566,7 +567,7 @@ describe('web e2e: plugin manager', () => {
         trace.push(phase, await refresh.ariaSnapshot(), JSON.stringify({
           busy: await panel.getAttribute('aria-busy'),
           spinners: await refresh.locator('[data-state="ongoing"]').count(),
-          cards: await cards.count(),
+          cardsKept: await cards.count() === cardText.length,
           skeletons: await panel.locator('[data-plugin-loading]').count(),
           alerts: await panel.getByRole('alert').allTextContents(),
           retry: await panel.getByRole('button', { name: '重试', exact: true }).count(),
@@ -762,7 +763,7 @@ describe('web e2e: plugin manager', () => {
       .toMatchObject({ enabled: true, installed: false, removable: true, error: { code: 'operation-error' }, rows: [] })
     await compareOrRefreshGolden(join(SNAPSHOT_DIR, 'missing-bundle.expected.md'),
       await captureStableAria(page, '[data-plugin-panel]', scaffold.workspaceCwd, {
-        replacements: [[scaffold.harnessHome, '{{home}}']],
+        replacements: [[JSON.stringify(join(scaffold.harnessHome, 'profiles', 'scaffold')).slice(1, -1), '{{home}}/profiles/scaffold']],
       }), MODE)
     await toggle.click()
     await expect.poll(async () => (JSON.parse(await homeFile('profiles', 'scaffold', 'package.json')) as {
@@ -834,9 +835,11 @@ describe('web e2e: plugin manager', () => {
     expect(focusRing.radius).toBe(focusRing.cardRadius)
     expect(focusRing.outlineStyle).toBe('solid')
     expect(focusRing.outlineWidth).toBeGreaterThan(0)
+    expect(await panel.locator('[data-plugin-group="basic"] [data-plugin-item="ui-cua"]').count())
+      .toBe(cuaSupported ? 1 : 0)
     // Profile bundles stay in Installed; configuration pages and offered bundles have their own groups.
     expect(await panel.locator('[data-plugin-group="bundles"] [data-plugin-package]').count()).toBe(2)
-    expect(await panel.locator('[data-plugin-group="basic"] [data-plugin-item]').count()).toBe(4)
+    expect(await panel.locator('[data-plugin-group="basic"] [data-plugin-item]').count()).toBe(cuaSupported ? 5 : 4)
     expect(await panel.locator('[data-plugin-package="@knyazevai/dsh-experimental-inspector"]').count()).toBe(0)
     expect(await panel.getByRole('switch', { name: '启用 语音输入', exact: true }).getAttribute('aria-checked')).toBe('false')
     expect(await panel.getByRole('switch', { name: '启用 自定义插件索引', exact: true }).getAttribute('aria-checked')).toBe('false')
@@ -854,19 +857,16 @@ describe('web e2e: plugin manager', () => {
     await compareOrRefreshGolden(TERMINAL_EXPECTED, await captureStableAria(
       page, '[data-plugin-group="more"] [data-plugin-package="@knyazevai/dsh-experimental-terminal-bundle"]', scaffold.workspaceCwd,
     ), MODE)
-    // The More list also omits LiveShare until its rows run, so the offered count is one lower than
-    // the eligible installed optional-bundle list.
+    // Web omits Desktop Office preview even when its Host ships the bundle.
+    expect(await panel.locator('[data-plugin-package="@knyazevai/dsh-office-frame-forwarding-bundle"]').count()).toBe(0)
     expect(await panel.locator('[data-plugin-group="more"] [data-plugin-package="@knyazevai/dsh-experimental-liveshare"]').count()).toBe(0)
     expect(await panel.locator('[data-plugin-group="more"] [data-plugin-package]').count())
       .toBe(bundles.filter(bundle => !HIDDEN_BUNDLES.has(bundle.name)
-        && bundle.name !== '@knyazevai/dsh-experimental-liveshare'
+        && bundle.name !== '@knyazevai/dsh-experimental-liveshare' && bundle.name !== '@knyazevai/dsh-office-frame-forwarding-bundle'
         && bundle.official && (bundle.listedByDefault !== false || bundle.enabled || bundle.installed)).length)
-    // Computer Use ships with the installation and is listed only on the macOS Hosts it supports.
-    const cuaSupported = process.platform === 'darwin' || process.platform === 'win32'
     expect(bundles.find(bundle => bundle.name === '@knyazevai/dsh-cua-bundle'))
-      .toMatchObject({ enabled: false, optional: true, availability: 'installation', ...cuaSupported ? {} : { listedByDefault: false } })
-    expect(await panel.locator('[data-plugin-group="more"] [data-plugin-package="@knyazevai/dsh-cua-bundle"]').count())
-      .toBe(cuaSupported ? 1 : 0)
+      .toBeUndefined()
+    expect(await panel.locator('[data-plugin-group="more"] [data-plugin-item="ui-cua"]').count()).toBe(0)
     for (const name of ['@knyazevai/dsh-experimental-session-search', '@knyazevai/dsh-experimental-ralph-bundle']) {
       expect((await scaffold.ctx.pluginManager.listBundles()).find(bundle => bundle.name === name))
         .toMatchObject({ enabled: false, optional: true, availability: 'installation', listedByDefault: false })
@@ -878,18 +878,18 @@ describe('web e2e: plugin manager', () => {
       await card.getByText('实验性', { exact: true }).count(),
     ]))).toEqual([
       ['@knyazevai/dsh-experimental-voice-input-bundle', 1],
+      ['@knyazevai/dsh-read-aloud-bundle', 1],
       ['@knyazevai/dsh-experimental-plugin-market-bundle', 1],
       ['@knyazevai/dsh-experimental-auto-review', 1],
       ['@knyazevai/dsh-experimental-forge-bundle', 1],
-      ['@knyazevai/dsh-personalized-recommendations', 1],
+      ['@knyazevai/dsh-client-ui-connectors', 1],
       ['@knyazevai/dsh-experimental-inspector-profile', 1],
-      ...cuaSupported ? [['@knyazevai/dsh-cua-bundle', 1]] : [],
       ['@knyazevai/dsh-timeline', 1],
       ['@knyazevai/dsh-experimental-terminal-bundle', 1],
       ['@knyazevai/dsh-experimental-cot-translation-bundle', 1],
       ['@knyazevai/dsh-experimental-session-titles-bundle', 1],
       ['@knyazevai/dsh-experimental-badge-skill-bundle', 1],
-      ['@knyazevai/dsh-deepseek-chat-import', 1],
+      ['@knyazevai/dsh-session-auto-resume', 1],
       ['@knyazevai/dsh-subagent-codex', 0],
       ['@knyazevai/dsh-subagent-claude-code', 0],
     ])
@@ -1060,6 +1060,35 @@ describe('web e2e: plugin manager', () => {
       await card.waitFor({ state: 'hidden' })
       expect((await scaffold.ctx.pluginManager.listBundles()).find(bundle => bundle.name === name)?.enabled).toBe(false)
     }
+    expect(tripwire.pageErrors).toEqual([])
+  }, 60_000)
+
+  it('lists no card for the exec-host option, disabled or enabled', async () => {
+    onTestFailed(() => saveFailureShot(page, 'web-e2e-plugin-manager-exec-host-hidden'))
+    const name = '@knyazevai/dsh-client-ui-exec-host'
+    const enabled = async (): Promise<boolean | undefined> =>
+      (await scaffold.ctx.pluginManager.listBundles()).find(bundle => bundle.name === name)?.enabled
+    expect(await enabled()).toBe(false)
+    let panel = await openPluginsPanel()
+    await panel.locator('[data-plugin-group="extensions"] [data-plugin-package]').first().waitFor()
+    expect(await panel.locator(`[data-plugin-package="${name}"]`).count()).toBe(0)
+    expect(await panel.getByText('主机', { exact: true }).count()).toBe(0)
+    try {
+      // A deployment enables it in its configuration; the Plugins list still shows no card for it.
+      await scaffold.ctx.pluginManager.setBundleEnabled(name, true)
+      expect(await enabled()).toBe(true)
+      panel = await openPluginsPanel()
+      await panel.locator('[data-plugin-group="extensions"] [data-plugin-package]').first().waitFor()
+      expect(await panel.locator(`[data-plugin-package="${name}"]`).count()).toBe(0)
+      await panel.getByRole('button', { name: '更多', exact: true }).click()
+      await panel.getByRole('heading', { name: '实验性插件', exact: true, level: 1 }).waitFor()
+      await panel.locator('[data-plugin-group="more"] [data-plugin-package]').first().waitFor()
+      expect(await panel.locator(`[data-plugin-package="${name}"]`).count()).toBe(0)
+      await panel.getByRole('button', { name: '返回插件', exact: true }).click()
+    } finally {
+      await scaffold.ctx.pluginManager.setBundleEnabled(name, false)
+    }
+    expect(await enabled()).toBe(false)
     expect(tripwire.pageErrors).toEqual([])
   }, 60_000)
 
@@ -1286,12 +1315,12 @@ describe('web e2e: plugin manager', () => {
     await panel.getByRole('button', { name: '查看 语音输入', exact: true }).click()
     const packageName = panel.locator('[data-plugin-name]')
     expect(await packageName.textContent()).toBe('@knyazevai/dsh-experimental-voice-input-bundle')
-    expect(await panel.getByText('在本机使用 SenseVoice 转写录音，首次使用需安装依赖。').count()).toBe(1)
+    expect(await panel.getByText('登录 DeepSeek 账号或配置 API Key 后使用云端识别转写录音，也可以下载本地 SenseVoice 模型。').count()).toBe(1)
     try {
       await setLanguage('en')
       await panel.getByRole('heading', { name: 'Voice input', exact: true }).waitFor()
       expect(await packageName.textContent()).toBe('@knyazevai/dsh-experimental-voice-input-bundle')
-      expect(await panel.getByText('Transcribe recordings locally with SenseVoice; first use requires installing dependencies').count()).toBe(1)
+      expect(await panel.getByText('Dictate with DeepSeek cloud recognition through a DeepSeek account or API key, or download the local SenseVoice model').count()).toBe(1)
       await panel.getByRole('button', { name: 'Back to plugins' }).click()
       await panel.getByRole('button', { name: 'View Voice input', exact: true }).waitFor()
       expect(await panel.getByRole('switch', { name: 'Enable Voice input', exact: true }).count()).toBe(1)
@@ -1574,6 +1603,7 @@ describe('web e2e: plugin manager', () => {
     // A live profile: the row mounts once the whole tree recomposed, the switch is on, and nothing waits for a restart.
     await expect.poll(() => mounted()?.fiber?.state, { timeout: 20_000 }).toBe(2)
     await expect.poll(() => toggle.getAttribute('aria-checked'), { timeout: PLUGIN_TOGGLE_SETTLE_MS }).toBe('true')
+    await expect.poll(() => toggle.isEnabled(), { timeout: PLUGIN_TOGGLE_SETTLE_MS }).toBe(true)
     expect(await panel.getByText(/下次启动生效/).count()).toBe(0)
     const snapshot = await captureStableAria(page, '[data-plugin-panel]', scaffold.workspaceCwd)
     await compareOrRefreshGolden(LIVE_EXPECTED, snapshot, MODE)
@@ -1670,7 +1700,8 @@ describe('web e2e: plugin manager', () => {
   it.skipIf(MODE === 'record')('keeps the fixture inventory closed', async () => {
     expect(tripwire.warnings).toEqual([])
     await assertFixtureInventory(SNAPSHOT_DIR, [
-      'manager.expected.md', 'terminal.expected.md', 'live-enabled.expected.md', 'missing-bundle.expected.md', 'exports.expected.md', 'exports-en.expected.md', 'icons.expected.md', 'loading.expected.md', 'refresh.expected.md',
+      'manager.expected.md', 'manager-with-cua.expected.md', 'terminal.expected.md', 'live-enabled.expected.md', 'live-enabled-with-cua.expected.md',
+      'missing-bundle.expected.md', 'exports.expected.md', 'exports-en.expected.md', 'icons.expected.md', 'loading.expected.md', 'refresh.expected.md',
       'ime-enter.expected.md', 'header-responsive.expected.md', 'header-natural-motion.expected.md', 'preview.expected.md',
       'touch-tooltips.expected.md', 'forge-preview.expected.md', 'timeline-tracking.expected.md',
     ])

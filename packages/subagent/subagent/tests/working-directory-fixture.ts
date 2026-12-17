@@ -4,7 +4,7 @@ import type { Agent } from '@knyazevai/dsh-agent'
 import type { Session } from '@knyazevai/dsh-session'
 
 /** Directory selection for orchestration fixtures whose paths are symbolic and whose logs exclude context providers. */
-class FixtureWorkingDirectory extends Service {
+export class FixtureWorkingDirectory extends Service {
   private readonly directories = new WeakMap<Session, string>()
 
   constructor(ctx: Context) {

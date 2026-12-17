@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import type { PropsLocale, PropsRenderFactories, PropsRuntime } from '@knyazevai/dsh-client-ui-slots'
+import type { PropsLocale, PropsRenderFactories, PropsRuntime } from '@knyazevai/dsh-client-ui-slots/client'
 import { GOAL_COMMAND, type GoalCommandInputData } from './goal-command-input.ts'
 import css from './GoalCommandInputView.module.css'
 

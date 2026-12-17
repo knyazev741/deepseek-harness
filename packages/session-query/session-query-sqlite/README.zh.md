@@ -34,7 +34,7 @@ kind: "package-reference"
 ### 最小配置
 
 ```yaml
-- name: '@knyazevai/dsh-session'
+- name: '@knyazevai/dsh-session-store'
 - name: '@knyazevai/dsh-session-query-sqlite'
   config:
     path: /absolute/path/to/session-search.db

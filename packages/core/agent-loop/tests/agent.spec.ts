@@ -1,4 +1,4 @@
-import * as NativeToolExecutor from '@knyazevai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@knyazevai/dsh-tool-registry-native'
 import { createUserMessage } from '@knyazevai/dsh-llm'
 import { describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
@@ -8,7 +8,9 @@ import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import LlmRuntime from '@knyazevai/dsh-llm'
 import type { MessageSource } from '@knyazevai/dsh-llm'
 import type { ContextFormed } from '@knyazevai/dsh-llm'
-import SessionStore, { type SessionId } from '@knyazevai/dsh-session'
+import { type SessionId } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SystemPrompt from '@knyazevai/dsh-system-prompt'
 import ToolRuntime from '@knyazevai/dsh-tools'
 import { MockAdapter, textResponse } from './mock-adapter.ts'
@@ -25,12 +27,13 @@ async function harness(adapter: MockAdapter): Promise<Context> {
   const ctx = new Context()
   await ctx.plugin(LlmRuntime)
   await ctx.plugin(SessionStore)
+  await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeToolExecutor)
+  await ctx.plugin(NativeToolRegistry)
   await ctx.plugin(AgentRegistry)
-  await ctx.plugin(AgentLoop, { agents: [] })
+  await ctx.plugin(AgentLoop, {})
   ctx.llm.registerAdapter(['mock'], adapter)
   return ctx
 }

@@ -4,7 +4,7 @@ English | [中文](persistence.zh.md)
 
 The **durability seam** for the event log. [session.md](session.md) describes the in-memory `Session` — the append-only `SessionEvent` log that is the source of truth. This page describes how that log is made durable: the abstract `SessionPersistence` service, its provider model and shipped JSONL backend, the flush checkpoint, crash recovery, and the metadata header that travels alongside the log. The event vocabulary the log carries is enumerated, member by member, in the generated [persistence log event catalog](../persistence-catalog.md).
 
-The seam is a [capability seam](../../.agents/notes/implemented/architecture/2026-06-13-capability-seams.md): one abstract service ([dsh-session-persistence](../../packages/session/session-persistence), `ctx.sessionPersistence`) exposing `create`/`open`/`stat`/`list` over the existing `SessionEvent` — **no parallel persisted event type** — where `create` and `open` return a per-session `SessionHandle` (`read`/`append`/`flush`/`close`) that carries all log access and single-writer ownership. The repository ships [dsh-session-persistence-jsonl](../../packages/session/session-persistence-jsonl) as its provider; out-of-tree providers may implement the same service contract. See the [handle-based persistence Agent Note](../../.agents/notes/implemented/architecture/2026-08-27-handle-based-session-persistence.md) and the [session-persistence reference](../../packages/session/session-persistence/README.md).
+The seam is a [capability seam](../glossary.md#capability-seam): one abstract service ([dsh-session-persistence](../../packages/session/session-persistence), `ctx.sessionPersistence`) exposing `create`/`open`/`stat`/`list` over the existing `SessionEvent` — **no parallel persisted event type** — where `create` and `open` return a per-session `SessionHandle` (`read`/`append`/`flush`/`close`) that carries all log access and single-writer ownership. The repository ships [dsh-session-persistence-jsonl](../../packages/session/session-persistence-jsonl) as its provider; out-of-tree providers may implement the same service contract. See the [session-persistence reference](../../packages/session/session-persistence/README.md).
 
 ## `SessionHandle` — one open channel onto a stored session
 
@@ -161,8 +161,8 @@ interface SessionHeader {
    */
   readonly cwd?: string
   /**
-   * Direct creator of a subagent Session. Ordinary forks omit this field;
-   * historical ordinary forks may retain their source id here. Presence alone
+   * Direct creator of a subagent Session, or the source of a side conversation or of a rewind child. Ordinary
+   * forks omit this field; historical ordinary forks may retain their source id here. Presence alone
    * does not classify a Session as a subagent; use `origin` for that distinction.
    */
   readonly parentSession?: SessionId
@@ -172,10 +172,15 @@ interface SessionHeader {
    */
   readonly isSeeded: boolean
   /**
-   * Coarse product classification for a session created as a subagent child.
-   * This is presentation metadata, not proof that the child is continuable.
+   * Coarse product classification: `subagent` for a subagent child, `side` for
+   * a side conversation forked from another Session, `rewind` for a child that
+   * takes its source's place after a retracted message. Absence means an
+   * ordinary Session. A `rewind` child is listed and used like an ordinary
+   * Session; it names its archived source as `parentSession`, so a reader
+   * follows the lineage back through archived sources. This is presentation
+   * metadata, not proof that the Session is continuable.
    */
-  readonly origin?: 'subagent'
+  readonly origin?: SessionOrigin
   /**
    * Delegation depth: absent (zero) for a top-level session, parent depth + 1
    * for a subagent child. Persisted so a recursion budget survives restart and
@@ -196,46 +201,45 @@ interface SessionHeader {
 
 A backend refuses a log it cannot faithfully interpret with `SessionFormatUnsupportedError`, distinct from `SessionPersistenceCorruptionError` because nothing is damaged. `stat` and `list` classify the highest canonical generation and translate a supported historical header without reading or mutating its body. Historical `open` calls share one per-session migration preparation before returning current logical values and leave every source path, byte, and inode unchanged. The JSONL provider returns a read handle from that in-memory result without publishing; a write open holds its single-writer claim and file lease while it reuses the preparation, exclusively publishes the final current generation, and only then returns the writable handle. A future highest generation refuses even when an older readable generation remains. Current-format restoration retains installed extensions and unknown events carrying `ignorable: true`; historical v0/v1/v2 migration refuses an unknown type even when marked ignorable. The message appends the selected raw log path when the backend keeps one artifact per session. An out-of-tree backend must enforce equivalent current-only handle values and direction-aware refusals at its physical-format entry. The [released-format migration decision](../../.agents/notes/implemented/architecture/2026-08-31-released-session-format-migrations.md) owns the chain and immutable-publication rules.
 
-## `CreateSessionOptions` — seeding and metadata
+## Session headers and metadata
 
-Creating a `Session` through the store takes a `seed` (initial replay or fork history), an optional exact `inheritedEventCount`, and `meta` (the storage-level fields the store folds into a `SessionHeader`). The store fills in `version`/`id` and defaults `createdAt`; the caller may supply the validated absolute `cwd`, `parentSession` lineage, `isSeeded` lineage bit, optional coarse `origin`, `delegationDepth`, `agentPreset`, and an existing `createdAt`. A seeded creation requires an explicit seed equal to its inherited prefix and an exact cut; the constructor appends the child-owned tagged end-seed marker at that cut before setup adds child-owned events. `origin: 'subagent'` lets product navigation hide duplicate child rows; it does not prove that a descriptor is valid or that the child can resume.
+Session data carries the header, inherited cut, event log, and writable handle. `SessionHeaderMeta` names the caller-supplied storage fields; `SessionDataService.create(id, meta?, options?)` builds the header internally through `buildSessionHeader(id, meta?)`, which also remains public for callers that need an explicit complete header for persistence writes or import. Header creation, storage handles, fork parent sources, and interrupted-turn repair belong to `SessionDataService`; constructing a `Session` consumes the resulting data.
 
 ```ts type-equiv
 /**
- * Options for creating a {@link Session} via the store. `seed` replays/forks
- * an existing event log; `meta` carries the caller-supplied storage fields the
- * store folds into a {@link SessionHeader}.
+ * Caller-supplied storage fields that `SessionDataService.create(id, meta)` and
+ * `buildSessionHeader` fold into a new {@link SessionHeader}.
+ * `isSeeded` marks fork lineage; supplying replay history alone does not make it inherited.
  */
-interface CreateSessionOptions {
-  /** Initial replay or fork history supplied at construction. */
-  readonly seed?: readonly SessionEvent[]
-  /**
-   * Exact fork-inherited prefix length when `meta.isSeeded` is true. The
-   * constructor appends the child-owned tagged marker at the cut unless
-   * the seed already includes it followed by child-owned fork closers.
-   */
-  readonly inheritedEventCount?: SessionLogOffset
-  /**
-   * Storage metadata read once before publication. `isSeeded` marks fork
-   * lineage; supplying replay history alone does not make it inherited.
-   */
-  readonly meta?: {
-    readonly cwd?: string
-    readonly parentSession?: SessionId
-    readonly createdAt?: number
-    readonly isSeeded?: boolean
-    readonly origin?: 'subagent'
-    readonly delegationDepth?: number
-    readonly agentPreset?: string
-  }
+interface SessionHeaderMeta {
+  readonly cwd?: string
+  /** Direct creator of a subagent Session or source of a side conversation or rewind child; see {@link SessionHeader.parentSession}. */
+  readonly parentSession?: SessionId
+  readonly createdAt?: number
+  readonly isSeeded?: boolean
+  readonly origin?: SessionOrigin
+  readonly delegationDepth?: number
+  readonly agentPreset?: string
 }
 ```
 
-Direct replay uses `ctx.agents.create({ sessionId, seed, meta })`. A fork instead supplies `parentSource: { sessionId, endSeq, events }`, `inheritedEventCount`, and `meta.isSeeded: true`: the parent source names a parent, an exclusive prefix length, and child events continuing at that length. The factory loads and persists the parent prefix before child storage; `SessionPersistence.create()` stores that prefix and the child suffix before returning its writer. Only agent-loop-published Sessions follow the live persistence path. Resuming a persisted Session into a live Agent uses `ctx.agents.resume({ resumeSessionId })`.
+Direct replay uses `ctx.agents.create({ sessionId, seed, meta })`. A fork instead supplies `seed`, `parentSource: { sessionId, endSeq }`, `inheritedEventCount`, and `meta.isSeeded: true`: the parent source names a parent and the exclusive length of the prefix the seed shares with it. The `sessionData` provider validates the complete child log and passes `SessionPersistence.create()` a `parentSource` of `{ sessionId, endSeq, continuation }`, where `continuation` holds the child's events from `endSeq`. The backend waits for an open parent writer to store its accepted events, takes the first `endSeq` events from the parent's stored log by reference or copy, and stores that prefix and the continuation before returning its writer. Only agent-loop-published Sessions follow the live persistence path. Resuming a persisted Session into a live Agent uses `ctx.agents.resume({ resumeSessionId })`.
 
-## Preparation and restoration ownership
+## Construction modes and preparation ownership
 
-`SessionStore.prepare()` accepts ordinary creation options or an adoptable seed through `RestoredSessionOptions`. Its `eventState` says whether event values are independently owned or shared only after deep freezing; the producer establishes that state, and slicing does not infer a different state from result length. Restoration validates and adopts those values without another copy or freeze pass. `SessionPreparation` then owns the exact unpublished Session until publication or rollback; disposal is synchronous and idempotent. agent-loop's resume reads this result through the session's write handle and appends independently owned `interruptedTurnClosers` before preparation.
+Writable and read-only Session data carry validated headers, seeds, and alias state before a Session is constructed; `SessionSeedEventState` describes values returned by persistence reads. `SessionConstructionOptions` carries the shared explicit `{ mode: 'create' | 'restore' }` choice: `create` marks new or fork data, and `restore` adopts data opened from storage and applies the resume marker rules. `SessionPreparation` then owns the exact unpublished Session until publication or rollback; disposal is synchronous and idempotent. agent-loop's resume reads this result through the session's write handle and appends independently owned `interruptedTurnClosers` before preparation.
+
+```ts type-equiv
+/**
+ * Shared construction semantics for a Session built from writable Session data.
+ * `create` marks a fresh log, including fork lineage; `restore` adopts an opened
+ * stored log and applies its resume marker rules.
+ */
+interface SessionConstructionOptions {
+  /** Whether the data was newly created (`create`) or restored from storage (`restore`). */
+  readonly mode: 'create' | 'restore'
+}
+```
 
 ```ts type-equiv
 /**
@@ -243,30 +247,6 @@ Direct replay uses `ctx.agents.create({ sessionId, seed, meta })`. A fork instea
  * frozen aliases plus independently owned unfrozen values in the same seed.
  */
 type SessionSeedEventState = 'detached' | 'shared-frozen'
-```
-
-```ts type-equiv
-/**
- * Adoptable storage values transferred to {@link SessionStore.prepare}
- * without another copy or freeze pass.
- */
-interface RestoredSessionOptions {
-  /** Events that are independently owned or already deeply frozen. */
-  readonly seed: SessionEvent[]
-  /** Independently owned storage metadata to validate and freeze in place. */
-  readonly meta: SessionHeader
-  /** Exact number of fork-inherited leading events decoded from storage. */
-  readonly inheritedEventCount: SessionLogOffset
-  /** Aliasing state carried from the operation that produced the seed. */
-  readonly eventState: SessionSeedEventState
-}
-```
-
-```ts type-equiv
-/** Inputs accepted while constructing an unpublished Session. */
-type PrepareSessionOptions =
-  | (CreateSessionOptions & { readonly eventState?: undefined })
-  | RestoredSessionOptions
 ```
 
 ```ts type-equiv
@@ -343,7 +323,7 @@ The optional `eventCount`/`sizeBytes` fields remain cheap backend observations f
 The shipped providers implement the abstract `SessionPersistence` contract (`create`/`open`/`stat`/`list`, with per-session `SessionHandle`s carrying `read`/`append`/`flush`/`close` and optional cancellation throughout) and pass the shared persistence contract suite:
 
 - **[dsh-session-persistence-jsonl](../../packages/session/session-persistence-jsonl)** — an append-only logical JSONL log per session, stored as checksummed concatenated Zstandard frames by default or raw lines by configuration, with crash-safe atomic materialization, per-batch `fsync` appends, and torn-tail truncation before the first new append. `stat`/`list` carry `sizeBytes` and a best-effort `fs.stat`-derived revision.
-- **[dsh-session-persistence-sqlite](../../packages/session/session-persistence-sqlite)** — logical JSON event storage with indexed metadata and predecessor-linked Segments, each write stored as one frame of JSON lines, Zstandard-compressed by default. The optional provider imports existing JSONL on first open and coordinates concurrent readers with a single writer per Session; `stat`/`list` do not import history.
+- **[dsh-session-persistence-sqlite](../../packages/session/session-persistence-sqlite)** — logical JSON event storage with indexed metadata and predecessor-linked Segments, one row per event with its sequence, type and time as columns and large payloads Zstandard-compressed by default, plus derived tables for SQL over model calls, tool calls and compactions. The optional provider imports existing JSONL on first open and coordinates concurrent readers with a single writer per Session; `stat`/`list` do not import history.
 
 <!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->
 
@@ -357,20 +337,21 @@ Generated from source by `scripts/gen-cordis-catalog.ts` (verified fresh by `pnp
 
 ### `ctx.deepseekChatImport` — `DeepseekChatImportService`
 
-Serves the owner-only export upload route and the limits the browser checks first.
+Serves the owner-only upload and account import routes and the limits the browser reads first.
 
 ```ts cordis-catalog
 /**
- * Report the limits the browser checks before uploading. Only the owner may
- * import, so every other principal is refused.
+ * Report what the browser reads before it offers an import. Only the owner
+ * may import, so every other principal is refused.
  * @param signal - Client cancellation or Remote withdrawal.
- * @returns the largest accepted archive size.
+ * @returns the largest accepted archive size, the most Sessions one import writes, and whether the Host can import
+ * from the DeepSeek account.
  * @throws {RemoteError} `deepseekChatImport/owner-only` for a caller that is not the owner.
  */
 @Remote limits(signal: AbortSignal): DeepseekChatImportLimits
 ```
 
-Source: [`packages/experimental/deepseek-chat-import/src/index.ts`](../../packages/experimental/deepseek-chat-import/src/index.ts)
+Source: [`packages/account/deepseek-chat-import/src/index.ts`](../../packages/account/deepseek-chat-import/src/index.ts)
 
 <a id="ctxsessionpersistence--sessionpersistence-abstract-seam"></a>
 
@@ -387,15 +368,19 @@ Freshness: once an `append` or `flush` resolves, reads started afterwards on thi
 ```ts cordis-catalog
 /**
  * Create a new stored session and take its write ownership.
- * With `parentSource`, store the complete fork history before resolving; a
- * backend may share the parent's stored prefix or copy it. A failed creation
- * releases acquired write ownership; already committed history remains stored.
+ * With `parentSource`, store the complete fork history before resolving:
+ * the parent's first `endSeq` stored events, shared or copied, then the
+ * continuation. A failed creation releases acquired write ownership; a
+ * failure before commit stores no child, while already committed history
+ * remains stored.
  * @param header - the immutable header (id, version, cwd, lineage) to store.
  * @param options - cancellation, inherited-prefix count, and optional fork source.
  * @returns a `write` handle owned by the caller; close it to release ownership.
  * @throws {SessionAlreadyExistsError} when the id already exists.
- * @throws {SessionPersistenceNotFoundError} when a sharing backend cannot find the fork parent.
- * @throws {HarnessError} with `SESSION_FORK_PREFIX_NOT_PERSISTED` when a sharing backend finds the parent prefix not durable.
+ * @throws {SessionPersistenceNotFoundError} when the fork parent does not exist.
+ * @throws {HarnessError} with `SESSION_FORK_PREFIX_NOT_PERSISTED` when the parent stores fewer than `endSeq` events.
+ * @throws {HarnessError} with `SESSION_FORK_INHERITED_COUNT_MISMATCH`, before the parent is read, when a seeded
+ *   header's inherited count differs from `endSeq`.
  */
 abstract create(header: SessionHeader, options?: SessionPersistenceCreateOptions): Promise<SessionHandle>
 

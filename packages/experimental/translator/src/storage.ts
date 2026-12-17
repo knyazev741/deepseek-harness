@@ -1,6 +1,7 @@
 /** Durable provider-independent translations through an existing Session writer. */
 import type { Context } from '@deepseek-ai/cordis'
-import { appendPluginRecord, pluginRecordOf, SessionSeq, type SessionId } from '@knyazevai/dsh-session'
+import { SessionSeq, type SessionId } from '@knyazevai/dsh-session'
+import { appendPluginRecord, pluginRecordOf } from '@knyazevai/dsh-session-store'
 import { SessionPersistenceNotFoundError, type SessionPersistence } from '@knyazevai/dsh-session-persistence'
 import { deepEqualJson, deepFreeze } from '@knyazevai/dsh-util-values'
 import type { TranslationIdentity, TranslationRequestRecord } from './types.ts'

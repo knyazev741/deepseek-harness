@@ -1,5 +1,5 @@
 /** Preserve existing tab-menu extensions under the clicked Session's retained scope. */
-import type { PropsRuntime, PropsRenderSlots, InjectFace } from '@knyazevai/dsh-client-ui-slots'
+import type { PropsRuntime, PropsRenderSlots, InjectFace } from '@knyazevai/dsh-client-ui-slots/client'
 import type { ObservableSnapshot } from '@knyazevai/dsh-client-store'
 import type { SidebarSessionViewSnapshot } from '../session-views.ts'
 

@@ -40,7 +40,7 @@ describe.skipIf(!built)('built lib real load path (plain node)', () => {
       const { NodePtcRuntime } = await import('@knyazevai/dsh-ptc-runtime-node')
       const { PtcInspectableValue } = await import('@knyazevai/dsh-ptc-runtime')
       const ctx = new Context()
-      for (const name of ['session-projection', 'fs-local', 'subprocess-local', 'sandbox-local']) {
+      for (const name of ['session-data-persisted', 'session-projection', 'fs-local', 'subprocess-local', 'sandbox-local']) {
         const plugin = await import('@knyazevai/dsh-' + name)
         await ctx.plugin(plugin.default, {})
       }

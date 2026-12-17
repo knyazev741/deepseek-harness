@@ -3,14 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.2.2-rc.4/workspace-write-boundary-follows-root/guide.md
 /:
-  en: 8e9487f2e34d2fb5
-  zh: 490859f7f2bda707
+  en: 2e90815c32b7b9c2
+  zh: b101cb01ac53a710
 /the-workspace-write-boundary-follows-the-session-s-working-directory:
   en: 540195a16ff3b882
   zh: bc29122de6e89f97
 /the-workspace-write-boundary-follows-the-session-s-working-directory/change:
-  en: 6285cb3bb9343ae3
-  zh: 216498974cd862f9
+  en: 68e7dee47203f153
+  zh: 98f48036549913ae
 /the-workspace-write-boundary-follows-the-session-s-working-directory/migration:
-  en: 83b532ae2716d305
-  zh: 9e046097779251f7
+  en: 4647c06eef7d6346
+  zh: 81ac67f9781c91e0

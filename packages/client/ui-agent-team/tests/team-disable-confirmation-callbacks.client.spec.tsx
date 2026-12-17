@@ -5,14 +5,14 @@ import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { SessionId } from '@knyazevai/dsh-session'
 import { makeTranslate } from '@knyazevai/dsh-client-test-runtime'
-import type { Button } from '@knyazevai/dsh-client-ui-primitives'
+import type { Button } from '@knyazevai/dsh-client-ui-primitives/client'
 import { TeamDisableConfirmation, type TeamDisableConfirmationProps } from '../src/client/TeamDisableConfirmation.tsx'
 import { zh } from '../src/client/locales.ts'
 import { brandString } from '@knyazevai/dsh-brand'
 
 vi.mock('../src/client/TeamDisableConfirmation.module.css', () => ({ default: {} }))
-vi.mock('@knyazevai/dsh-client-ui-primitives', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@knyazevai/dsh-client-ui-primitives')>()
+vi.mock('@knyazevai/dsh-client-ui-primitives/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@knyazevai/dsh-client-ui-primitives/client')>()
   return {
     ...actual,
     // Deliver repeated activations to the form even while its native button would suppress them.

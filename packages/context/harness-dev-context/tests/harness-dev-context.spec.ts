@@ -5,11 +5,13 @@ import { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@knyazevai/dsh-agent'
 import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '@knyazevai/dsh-agent-loop-testkit'
 import {
-  createUserMessage, LlmAdapter,
-  type GenerateOptions, type LlmResolvedModelInfo, type StreamChunk, type SystemPromptUpdate,
+  createUserMessage, createMessage, LlmAdapter,
+  type GenerateOptions, type LlmResolvedModelInfo, type StreamChunk, type SystemPromptUpdate, type SystemMessage,
 } from '@knyazevai/dsh-llm'
 import type { SessionId, Session } from '@knyazevai/dsh-session'
 import { renderContextSnapshot, renderPrompt } from '@knyazevai/dsh-system-prompt'
+import type { ToolExecHostService } from '@knyazevai/dsh-tool-exec-host'
+import type { WorkingDirectoryService } from '@knyazevai/dsh-working-directory'
 import * as HarnessDevContext from '../src/index.ts'
 import { brandString } from '@knyazevai/dsh-brand'
 
@@ -127,7 +129,7 @@ function latestRuntimeContext(session: Session): string | undefined {
 
 function requestSystemPrompts(request: GenerateOptions | undefined): string[] {
   return (request?.messages ?? []).filter(message => message.role === 'system')
-    .flatMap(message => message.content.map(block => block.type === 'text' ? block.text : ''))
+    .map(message => message.content.map(block => block.type === 'text' ? block.text : '').join(''))
 }
 
 describe('harness-dev-context', () => {
@@ -149,8 +151,32 @@ describe('harness-dev-context', () => {
 
     await fiber.dispose()
     const disposed = await ctx.systemPrompt.assemble()
-    expect(disposed.sections.some(entry => entry.name === 'harness:source' || entry.name === 'app:web-surface')).toBe(false)
+    expect(disposed.sections.filter(entry => entry.name === 'harness:source' || entry.name === 'app:web-surface')).toEqual([])
+    expect(admittedMessages(disposed)).toEqual([])
     expect(disposed.contexts).toEqual([])
+  })
+
+  it.each([
+    ['the model cannot switch hosts', false, []],
+    ['the model can switch hosts', true, ['harness:source', 'app:web-surface']],
+    ['no tool-exec-host service reports the mode', undefined, ['harness:source', 'app:web-surface']],
+  ] as const)('reports the checkout and Web GUI URL to an Agent on a selected execution host unless that host is its only machine (%s)', async (_name, allowHostSwitch, names) => {
+    const { ctx, harness } = await promptLoop(undefined)
+    const selected = new Set<object>()
+    if (allowHostSwitch !== undefined) ctx.provide('toolExecHosts', { allowHostSwitch } satisfies Pick<ToolExecHostService, 'allowHostSwitch'>)
+    ctx.provide('workingDirectory', {
+      host: (session: object) => selected.has(session) ? { id: 'build', cwd: '/srv/app' } : undefined,
+    } satisfies Pick<WorkingDirectoryService, 'host'>)
+    const agent = await harness.create(brandString<SessionId>(`exec-host-${String(allowHostSwitch)}`), ROUTE)
+    const contextNames = async () => (await ctx.systemPrompt.assemble({ agent })).contexts
+      .filter(entry => entry.name === 'harness:source' || entry.name === 'app:web-surface')
+      .filter(entry => entry.text.length > 0).map(entry => entry.name)
+    expect(await contextNames()).toEqual(['harness:source', 'app:web-surface'])
+    selected.add(agent.session)
+    expect(await contextNames()).toEqual(names)
+    // The sections keep the system prompt unchanged.
+    expect((await ctx.systemPrompt.assemble({ agent })).sections.map(entry => entry.name))
+      .toEqual(expect.arrayContaining(['harness:source', 'app:web-surface']))
   })
 
   it.each([
@@ -178,7 +204,57 @@ describe('harness-dev-context', () => {
     }
   })
 
-  it('keeps earlier paragraphs after a series consolidation empties a later prompt version', async () => {
+  it('retains legacy paragraphs through repeated and empty history and retires only the named section', async () => {
+    const h = await promptLoop(undefined)
+    const agent = await h.harness.create(brandString<SessionId>('legacy-metadata'), ROUTE)
+    agent.session.append('turn/start', { turn: 1 })
+    agent.session.append('step/start', { turn: 1, step: 1 })
+    const append = (message: SystemMessage) => agent.session.append('system/message', {
+      turn: 1, step: 1, message,
+    }, { surfaceOp: 'append' })
+    const current = async () => renderPrompt(await h.ctx.systemPrompt.assemble({ agent }))
+    append(createMessage({ role: 'system', content: [
+      { type: 'text', text: LEGACY_SOURCE },
+      { type: 'reasoning', text: 'unrelated legacy content' },
+      { type: 'text', text: `\n\n${LEGACY_WEB}` },
+    ], source: { kind: 'system-prompt' } }))
+    expect(await current()).toContain(LEGACY_SOURCE)
+    expect(await current()).toContain(LEGACY_WEB)
+    // An upgraded Session can hold several whole-prompt messages with the same paragraphs.
+    append(createMessage({ role: 'system', content: [
+      { type: 'text', text: `${LEGACY_SOURCE}\n\n${LEGACY_WEB}\n\nA later whole-prompt addition.` },
+    ], source: { kind: 'system-prompt' } }))
+    expect(await current()).toContain(LEGACY_SOURCE)
+    expect(await current()).toContain(LEGACY_WEB)
+    append(createMessage({ role: 'system', content: [], source: { kind: 'system-prompt' } }))
+    expect(await current()).toContain(LEGACY_SOURCE)
+    expect(await current()).toContain(LEGACY_WEB)
+    append(createMessage({ role: 'system', content: [{ type: 'text', text: 'The checkout instructions no longer apply.' }],
+      source: { kind: 'system-prompt', sections: [{ name: 'harness:source', state: 'retired', noticeIndex: [0] }] },
+    }))
+    expect(await current()).toContain(SOURCE_PROMPT)
+    expect(await current()).not.toContain(LEGACY_SOURCE)
+    expect(await current()).toContain(LEGACY_WEB)
+    append(createMessage({ role: 'system', content: [{ type: 'text', text: 'The Web instructions no longer apply.' }],
+      source: { kind: 'system-prompt', sections: [{ name: 'app:web-surface', state: 'retired', noticeIndex: [0] }] },
+    }))
+    expect(await current()).toContain(WEB_PROMPT)
+    expect(await current()).not.toContain(LEGACY_WEB)
+    append(createMessage({ role: 'system', content: [
+      { type: 'text', text: 'Replacement notice.\n\n' }, { type: 'text', text: LEGACY_WEB },
+    ], source: { kind: 'system-prompt', sections: [
+      { name: 'app:web-surface', order: 1, state: 'active', contentIndex: 1, noticeIndex: [0] },
+    ] } }))
+    expect(await current()).toContain(LEGACY_WEB)
+    append(createMessage({ role: 'system', content: [{ type: 'text', text: 'No earlier sections apply.' }],
+      source: { kind: 'system-prompt', reset: true, sections: [] },
+    }))
+    expect(await current()).not.toContain(LEGACY_WEB)
+    agent.session.append('step/end', { turn: 1, step: 1 })
+    agent.session.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
+  })
+
+  it('keeps earlier paragraphs and additions across an explicit series start', async () => {
     const h = await promptLoop('in-history')
     const resumed = await h.resume((await h.earlierSession()).session, 'earlier-consolidated')
     const [earlier] = systemPrompts(resumed.session)
@@ -190,12 +266,12 @@ describe('harness-dev-context', () => {
       const decision = await next()
       return decision.kind === 'enter' ? { ...decision, startsRequestSeries: true } : decision
     })
-    // The head already matches, so consolidation logs only the emptied later version.
     await send(resumed, 'start a new series')
-    expect(systemPrompts(resumed.session)).toEqual([earlier, expect.stringContaining('Updated instruction.'), ''])
+    const expected = [earlier, 'Updated instruction.', 'The earlier instructions from test:update no longer apply.']
+    expect(systemPrompts(resumed.session)).toEqual(expected)
     await send(resumed, 'continue the series')
     expect(systemPrompts(resumed.session)).toHaveLength(3)
-    expect(requestSystemPrompts(h.adapter.requests.at(-1))).toEqual([earlier])
+    expect(requestSystemPrompts(h.adapter.requests.at(-1))).toEqual(expected)
   })
 
   it.each([
@@ -229,3 +305,7 @@ describe('harness-dev-context', () => {
     expect(latestRuntimeContext(resumed.session)).toContain('Current DeepSeek Harness Web GUI URL: "http://127.0.0.1:4568".')
   })
 })
+
+function admittedMessages(assembly: import('@knyazevai/dsh-system-prompt').PromptAssembly) {
+  return assembly.systemUpdates(false).map(update => update.message)
+}

@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh",
   "description": "dsh CLI: profile launch, plugin management, and configuration inspection",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -23,10 +23,6 @@
     "src",
     "bin.mjs"
   ],
-  "scripts": {
-    "prepack": "tsx ../../scripts/stage-dsh-docs.ts",
-    "postpack": "tsx ../../scripts/stage-dsh-docs.ts --clean"
-  },
   "license": "MIT",
   "dependencies": {
     "@deepseek-ai/cordis": "workspace:~",
@@ -54,16 +50,19 @@
     "@knyazevai/dsh-headless": "workspace:*",
     "@knyazevai/dsh-home-paths": "workspace:*",
     "@knyazevai/dsh-jobs-local": "workspace:*",
+    "@knyazevai/dsh-latest-reminder": "workspace:*",
     "@knyazevai/dsh-launch-environment": "workspace:*",
     "@knyazevai/dsh-mcp-client": "workspace:*",
     "@knyazevai/dsh-official-bundles": "workspace:*",
     "@knyazevai/dsh-persona": "workspace:*",
     "@knyazevai/dsh-plan-mode": "workspace:*",
+    "@knyazevai/dsh-progress-updates": "workspace:*",
     "@knyazevai/dsh-pwsh-local": "workspace:*",
     "@knyazevai/dsh-pwsh-sandbox": "workspace:*",
     "@knyazevai/dsh-schedule": "workspace:*",
     "@knyazevai/dsh-sdk-app": "workspace:*",
     "@knyazevai/dsh-sdk-minimal": "workspace:*",
+    "@knyazevai/dsh-sdk-preset": "workspace:*",
     "@knyazevai/dsh-session-persistence-sqlite": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
     "@knyazevai/dsh-session-reference": "workspace:*",
@@ -100,13 +99,14 @@
     "@deepseek-ai/schemastery": "workspace:~",
     "commander": "^15.0.0",
     "js-yaml": "^4.3.2",
-    "node-addon-require-builtin": "^0.1.9",
+    "node-addon-require-builtin": "^0.1.10",
     "@knyazevai/dsh-http-proxy": "workspace:*",
     "@knyazevai/dsh-mcp-resources": "workspace:*",
     "@knyazevai/dsh-plugin-manager": "workspace:*",
     "@knyazevai/dsh-atomic-write": "workspace:*",
     "@knyazevai/dsh-agent-preset": "workspace:*",
     "@knyazevai/dsh-experimental-voice-input-bundle": "workspace:*",
+    "@knyazevai/dsh-read-aloud-bundle": "workspace:*",
     "@knyazevai/dsh-experimental-auto-review": "workspace:*",
     "@knyazevai/dsh-wake-scheduler": "workspace:*",
     "@knyazevai/dsh-fork-base": "workspace:*",
@@ -119,13 +119,14 @@
     "@knyazevai/dsh-experimental-liveshare": "workspace:*",
     "@knyazevai/dsh-experimental-session-search": "workspace:*",
     "@knyazevai/dsh-experimental-tool-worktree": "workspace:*",
-    "@knyazevai/dsh-cua-bundle": "workspace:*",
     "@knyazevai/dsh-cua-mcp": "workspace:*",
     "@knyazevai/dsh-timeline": "workspace:*",
     "@knyazevai/dsh-experimental-plugin-market-bundle": "workspace:*",
-    "@knyazevai/dsh-personalized-recommendations": "workspace:*",
     "@knyazevai/dsh-experimental-forge-bundle": "workspace:*",
-    "@knyazevai/dsh-deepseek-chat-import": "workspace:*"
+    "@knyazevai/dsh-client-ui-connectors": "workspace:*",
+    "@knyazevai/dsh-office-frame-forwarding-bundle": "workspace:*",
+    "@knyazevai/dsh-session-auto-resume": "workspace:*",
+    "@knyazevai/dsh-client-ui-exec-host": "workspace:*"
   },
   "devDependencies": {
     "@knyazevai/dsh-brand": "workspace:*",
@@ -163,7 +164,9 @@
     "@knyazevai/dsh-sandbox-policy": "workspace:*",
     "@knyazevai/dsh-sdk-client": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-session-checkpoint-policy": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*",
     "@knyazevai/dsh-session-log-deepseek": "workspace:*",
     "@knyazevai/dsh-session-persistence-jsonl": "workspace:*",
     "@knyazevai/dsh-session-query": "workspace:*",
@@ -182,7 +185,8 @@
     "ajv": "^8.20.0",
     "execa": "^10.0.1",
     "ws": "8.21.3",
-    "@knyazevai/dsh-deepseek-auth": "workspace:*"
+    "@knyazevai/dsh-deepseek-auth": "workspace:*",
+    "@knyazevai/dsh-util-bwrap": "workspace:*"
   },
   "exports": {
     "./profile-boot": {
@@ -193,6 +197,6 @@
     "./package.json": "./package.json"
   },
   "engines": {
-    "node": ">=24.9.0"
+    "node": "^24.22.3 || >=26.13.1"
   }
 }

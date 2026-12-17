@@ -4,8 +4,8 @@
       config:
         outputDirectory: !!js dshHomePath('office-kit', 'outputs')
 
-    - id: tool-office
-      name: '@knyazevai/dsh-tool-office'
+    - id: tool-document
+      name: '@knyazevai/dsh-tool-document'
 
     - id: workspace-dependencies
       name: '@knyazevai/dsh-tool-workspace-dependencies'
@@ -24,8 +24,13 @@
 - id: tool-pwsh
   disabled: true
 
-- id: tool-executor-native
+- id: tool-registry-native
   disabled: true
 
-- id: tool-executor-ptc
+- id: tool-registry-ptc
   disabled: false
+
+# Recorded programs are async function bodies, so replay keeps the per-call runtime.
+- id: ptc-runtime
+  config:
+    executionMode: per-call

@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-tool-jobs",
   "description": "Model-facing background job control tools (job_output, job_list, job_kill) over the ctx.jobs registry",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -49,12 +49,15 @@
     "@knyazevai/dsh-llm": "workspace:*",
     "@knyazevai/dsh-output-retention": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-system-prompt": "workspace:*",
     "@knyazevai/dsh-jobs": "workspace:*",
     "@knyazevai/dsh-jobs-local": "workspace:*",
-    "@knyazevai/dsh-tool-executor-native": "workspace:*",
+    "@knyazevai/dsh-tool-registry-native": "workspace:*",
     "@knyazevai/dsh-tool-testkit": "workspace:*",
     "@knyazevai/dsh-tools": "workspace:*",
-    "@deepseek-ai/cordis": "workspace:~"
+    "@deepseek-ai/cordis": "workspace:~",
+    "@knyazevai/dsh-agent-loop-testkit": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*"
   }
 }

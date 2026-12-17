@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-tool-session-query",
   "description": "Workspace-authorized model-facing session history search, trace, and event read tools",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -51,6 +51,7 @@
     "@knyazevai/dsh-agent-loop": "workspace:*",
     "@knyazevai/dsh-llm": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-session-persistence": "workspace:*",
     "@knyazevai/dsh-session-persistence-jsonl": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
@@ -60,8 +61,10 @@
     "@knyazevai/dsh-system-prompt": "workspace:*",
     "@knyazevai/dsh-timeout": "workspace:*",
     "@knyazevai/dsh-tool-call-timeout-policy": "workspace:*",
-    "@knyazevai/dsh-tool-executor-native": "workspace:*",
+    "@knyazevai/dsh-tool-registry-native": "workspace:*",
     "@knyazevai/dsh-tool-testkit": "workspace:*",
-    "@knyazevai/dsh-tools": "workspace:*"
+    "@knyazevai/dsh-tools": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*",
+    "@knyazevai/dsh-agent-loop-testkit": "workspace:*"
   }
 }

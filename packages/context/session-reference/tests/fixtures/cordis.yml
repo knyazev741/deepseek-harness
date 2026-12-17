@@ -1,8 +1,13 @@
-- name: '@knyazevai/dsh-session'
+- name: '@knyazevai/dsh-session-store'
 - name: '@knyazevai/dsh-system-prompt'
 - name: '@knyazevai/dsh-tools'
-- name: '@knyazevai/dsh-tool-executor-native'
+- name: '@knyazevai/dsh-tool-registry-native'
 - name: '@knyazevai/dsh-fs-local'
+- name: '@knyazevai/dsh-session-persistence-jsonl'
+  config:
+    root: '{{sessionsRoot}}'
+    compression: none
+- name: '@knyazevai/dsh-session-data-persisted'
 - name: '@knyazevai/dsh-session-projection'
 - name: '@knyazevai/dsh-working-directory'
 - name: '@knyazevai/dsh-tool-fs'

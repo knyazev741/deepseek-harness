@@ -7,20 +7,23 @@
  * removes it (HMR safety). The carrier and framework are exercised unmodified.
  */
 
-import * as NativeToolExecutor from '@knyazevai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@knyazevai/dsh-tool-registry-native'
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import AgentRegistry from '@knyazevai/dsh-agent'
 import type { Agent } from '@knyazevai/dsh-agent'
 import { createUserMessage } from '@knyazevai/dsh-llm'
-import SessionStore from '@knyazevai/dsh-session'
-import type { Session } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
+import type { Session, SessionId } from '@knyazevai/dsh-session'
 import type { TodoItem } from '@knyazevai/dsh-tool-todo'
 import SystemPrompt from '@knyazevai/dsh-system-prompt'
 import ToolRuntime from '@knyazevai/dsh-tools'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import UserQuestionService from '@knyazevai/dsh-user-questions'
 import * as ToolTodo from '@knyazevai/dsh-tool-todo'
+import { createLiveSession, registerTestAgent } from '@knyazevai/dsh-agent-loop-testkit'
+import { brandString } from '@knyazevai/dsh-brand'
 
 interface Bench {
   ctx: Context
@@ -31,20 +34,21 @@ interface Bench {
 async function harness(withTodoTool: boolean): Promise<Bench> {
   const ctx = new Context()
   await ctx.plugin(SessionStore)
+  await ctx.plugin(PersistedSessionDataService)
+  await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SystemPrompt, { personaPrefix: '' })
   await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeToolExecutor)
+  await ctx.plugin(NativeToolRegistry)
   await ctx.plugin(UserQuestionService)
-  await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
   if (withTodoTool) await ctx.plugin(ToolTodo, { allowParallelInProgress: true })
-  const session = ctx.sessions.create()
-  await ctx.agents.register({ id: session.id, session, status: 'idle', ctx } as Agent)
+  const session = await createLiveSession(ctx, { id: brandString<SessionId>('todo-projection-harness') })
+  await registerTestAgent(ctx, { id: session.id, session, status: 'idle', ctx } as Agent)
   return {
     ctx,
     session,
     async tailProjections() {
-      return ctx.sessionProjections.snapshot(session)
+      return ctx.sessionProjections.getProjections(session)
     },
   }
 }

@@ -80,7 +80,7 @@ it('serializes overlapping saves and continues after a rejected write', async ()
   await last
 })
 
-it('remembers profile choices after an obsolete home-level default is removed', async () => {
+it('replaces an obsolete home-level default and remembers later profile choices', async () => {
   const fs = await import('node:fs')
   const { configurationFixture } = await import('../../../settings/settings/tests/configuration-fixture.ts')
   const { ctx, home } = await configurationFixture({ hmr: false })
@@ -88,10 +88,9 @@ it('remembers profile choices after an obsolete home-level default is removed', 
   fs.writeFileSync(patch, JSON.stringify([
     { id: 'default-model', config: { provider: 'removed-gpu', model: 'retired-model' } },
   ]))
-  await expect(ctx.agentDefaultModel.saveSelection({ provider: 'test', model: 'next' }))
-    .rejects.toThrow('overridden by a home patch')
-  expect(ctx.agentDefaultModel.currentSelection()).toEqual({ provider: 'removed-gpu', model: 'retired-model' })
-  fs.writeFileSync(patch, '[]\n')
   await ctx.agentDefaultModel.saveSelection({ provider: 'test', model: 'next' })
   expect(ctx.agentDefaultModel.currentSelection()).toEqual({ provider: 'test', model: 'next' })
+  fs.writeFileSync(patch, '[]\n')
+  await ctx.agentDefaultModel.saveSelection({ provider: 'test', model: 'final' })
+  expect(ctx.agentDefaultModel.currentSelection()).toEqual({ provider: 'test', model: 'final' })
 })

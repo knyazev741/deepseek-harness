@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import clsx from 'clsx'
 import {
   IconChevronLeftOutlineRegular, IconChevronRightOutlineRegular,
-} from '@knyazevai/dsh-client-ui-primitives'
+} from '@knyazevai/dsh-client-ui-primitives/client'
 import css from './AttachmentRail.module.css'
 
 /** One ordered draft attachment rendered by the rail owner. */

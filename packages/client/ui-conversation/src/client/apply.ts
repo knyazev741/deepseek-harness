@@ -5,9 +5,9 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { SyncedConfig } from '@knyazevai/dsh-client-config/types'
 import type { ConversationConfig } from '../types.ts'
 import type { ISessions, SessionBinding } from '@knyazevai/dsh-api-session-controller/client'
-import { IconPaperclipOutlineRegular } from '@knyazevai/dsh-client-ui-primitives'
+import { IconPaperclipOutlineRegular } from '@knyazevai/dsh-client-ui-primitives/client'
 import { createSnapshotStore, type BoundActions } from '@knyazevai/dsh-client-store'
-import { resolveSlotLabel } from '@knyazevai/dsh-client-ui-slots'
+import { resolveSlotLabel } from '@knyazevai/dsh-client-ui-slots/client'
 import type { SessionId } from '@knyazevai/dsh-session/types'
 // Type-only service and declaration merges used by this assembly.
 import type {} from '@knyazevai/dsh-client-locale/client'
@@ -20,7 +20,8 @@ import { UiConversation } from './conversation/assembly.ts'
 import { UserText, PlainUserText, SessionReference } from './user-text/UserText.tsx'
 import { sessionReferenceRule } from './user-text/session-reference-rule.ts'
 import { collapseWhitespaceRule, trimWhitespaceRule } from './user-text/whitespace-rules.ts'
-import type { ViewTab } from './contract/views.ts'
+import type { ConversationFocus, ConversationFocusKind, ViewTab } from './contract/views.ts'
+import { inputBarChildren } from './contract/slots.ts'
 import type {
   ComposerBarInjected, ConversationInjected, ConversationSessionHeaderInjected, ConversationShellInjected,
   ConversationSessionInjected, DraftFileUploads, UserTextInjected,
@@ -29,7 +30,7 @@ import type { InputNotice } from './contract/input.ts'
 import type { ReferenceInsert } from './contract/draft-editor.ts'
 import { createConversationStore, readConversationViewPreference } from './stores.ts'
 import { formatFileMention } from '@knyazevai/dsh-file-reference/grammar'
-import { relativizeToCwd, workspaceTitleOf } from '@knyazevai/dsh-util-workspace-path'
+import { workspaceTitleOf } from '@knyazevai/dsh-util-workspace-path'
 import { ConversationController, UnsupportedImageMediaTypeError, isImageMediaType } from './service.ts'
 import type { IConversation } from './service.ts'
 import { ComposerBlockRegistry } from './input/blocks.ts'
@@ -53,7 +54,7 @@ import { createViewPins } from './view-pins.ts'
 import { en, ja, es, fr, de, ru, pt, NS, zh, type ConversationKey } from './locales.ts'
 import { CONVERSATION_SETTINGS_NAMESPACE, type ConversationSettings } from '../submission-settings.ts'
 
-declare module '@knyazevai/dsh-client-ui-slots' {
+declare module '@knyazevai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** Conversation shell, composer, queue, and dock copy. */
     conversation: ConversationKey
@@ -62,10 +63,12 @@ declare module '@knyazevai/dsh-client-ui-slots' {
 
 /**
  * Services required by the Conversation plugin. `uiSession.sessionStatus` provides the `useSessionStatus` hook the
- * Conversation shell renders with, so the plugin unloads and reloads with it.
+ * Conversation shell renders with, and `uiResponsive` provides the input bar's `useMobile`, so the plugin unloads and
+ * reloads with them.
  */
 export const inject = [
   'slots', 'sessions', 'fileUpload', 'uiSession', 'uiSession.sessionStatus', 'uiWorkspace', 'locale', 'configForms',
+  'uiResponsive',
 ]
 
 
@@ -163,6 +166,7 @@ export function apply(ctx: Context, config: SyncedConfig<ConversationConfig>): v
   slots.registerFactory({
     name: 'conversation.user.text',
     scope: 'session',
+    inline: true,
     children: {
       'conversation.user.text.node': { kind: 'keyed', scope: 'session', inline: true },
     },
@@ -191,10 +195,10 @@ export function apply(ctx: Context, config: SyncedConfig<ConversationConfig>): v
 
   ctx.effect(() => () => { submissionPolicy.dispose() })
 
-  ctx.slots.inject('settings.general.item', () => ctx.slots.register({
-    name: 'settings.general.item',
+  ctx.slots.inject('settings.general.group.interaction.item', () => ctx.slots.register({
+    name: 'settings.general.group.interaction.item',
     id: 'composer-enter',
-    order: 20,
+    order: 0,
     locale: NS,
     inject: (): EnterBehaviorRowInjected => ({
       hooks: { busyEnter: submissionPolicy.busyEnter },
@@ -340,6 +344,13 @@ export function apply(ctx: Context, config: SyncedConfig<ConversationConfig>): v
     },
   }, ConversationRoot)
 
+  // One source for every occurrence: the workspace control renders the mark list only while it holds an entry, so
+  // a composition without one keeps the control's markup.
+  const workspaceMark: ConversationInjected['hooks']['workspaceMark'] = {
+    getSnapshot: () => slots.entries('conversation.hero.workspace.mark').length > 0,
+    subscribe: listener => slots.subscribe('conversation.hero.workspace.mark', listener),
+  }
+
   const registerConversationContent = () => slots.registerFactory({
     name: 'conversation.content',
     scope: 'session-maybe',
@@ -351,7 +362,9 @@ export function apply(ctx: Context, config: SyncedConfig<ConversationConfig>): v
       'conversation.input.dock': { kind: 'list', scope: 'session' },
       'conversation.hero.frame': { kind: 'hoc', scope: 'root' },
       'conversation.hero.brand.mark': { kind: 'single', scope: 'root' },
+      'conversation.hero.headline': { kind: 'hoc', scope: 'root', inline: true },
       'conversation.hero.workspace': { kind: 'single', scope: 'root' },
+      'conversation.hero.workspace.mark': { kind: 'list', scope: 'session', inline: true },
       'conversation.hero.agentPreset': { kind: 'single', scope: 'session-maybe' },
       'conversation.hero.options': { kind: 'list', scope: 'session' },
     },
@@ -362,6 +375,7 @@ export function apply(ctx: Context, config: SyncedConfig<ConversationConfig>): v
     inject: (sessionId: SessionId | undefined): ConversationInjected => ({
       hooks: {
         composerBlock: sessionId === undefined ? ABSENT_BLOCK : composerBlocks.storeFor(sessionId),
+        workspaceMark,
       },
       moveDraft: (nextId) => {
         if (sessionId !== undefined && nextId !== sessionId) {
@@ -399,29 +413,38 @@ export function apply(ctx: Context, config: SyncedConfig<ConversationConfig>): v
     },
     store: conversationStore,
     inject: (sessionId: SessionId, actions: BoundActions<typeof conversationStore>): ConversationSessionInjected => {
-      const openView = (view: string, focus: string): void => {
+      const openView = (view: string, focus: ConversationFocus): void => {
         if (!viewTabs().some(tab => tab.id === view)) return
+        const definition = uiConversation.views.entries().find(entry => entry.target === view)
+        if (definition?.accepts?.includes(focus.kind) !== true) return
         activateView(sessionId, view)
         actions.openView(view, focus)
       }
-      const inspectionTarget = () => uiConversation.views.entries().find(definition =>
-        definition.toolCallFocus !== undefined
+      const inspectionTarget = (kind: ConversationFocusKind) => uiConversation.views.entries().find(definition =>
+        definition.accepts?.includes(kind) === true
         && conversationViews.getSnapshot().some(view => view.id === definition.target),
       )
-      const inspectCall = (callId: string): void => {
-        const target = inspectionTarget()
-        if (target?.toolCallFocus !== undefined) openView(target.target, target.toolCallFocus(callId))
+      const inspect = (focus: ConversationFocus): void => {
+        const target = inspectionTarget(focus.kind)
+        if (target !== undefined) openView(target.target, focus)
+      }
+      const inspectCall = (callId: string): void => { inspect({ kind: 'tool-call', callId }) }
+      const inspectRequest = (turn: number, step: number): void => { inspect({ kind: 'request', turn, step }) }
+      const subscribeInspection = (listener: () => void): () => void => {
+        const disposeViews = conversationViews.subscribe(listener)
+        const disposeDefinitions = uiConversation.views.subscribe(listener)
+        return () => { disposeViews(); disposeDefinitions() }
       }
       return {
         hooks: {
           conversationViews,
           inspectCall: {
-            getSnapshot: () => inspectionTarget() === undefined ? undefined : inspectCall,
-            subscribe: (listener) => {
-              const disposeViews = conversationViews.subscribe(listener)
-              const disposeDefinitions = uiConversation.views.subscribe(listener)
-              return () => { disposeViews(); disposeDefinitions() }
-            },
+            getSnapshot: () => inspectionTarget('tool-call') === undefined ? undefined : inspectCall,
+            subscribe: subscribeInspection,
+          },
+          inspectRequest: {
+            getSnapshot: () => inspectionTarget('request') === undefined ? undefined : inspectRequest,
+            subscribe: subscribeInspection,
           },
         },
         bindDraftPersistence: write => inputHub.shell(sessionId).bindDraftPersistence(write),
@@ -464,17 +487,7 @@ export function apply(ctx: Context, config: SyncedConfig<ConversationConfig>): v
   const registerComposerBar = (scope: Context, conversation: ConversationController) => scope.slots.register({
     name: 'conversation.composer.bar',
     locale: NS,
-    children: {
-      'conversation.input.attachments': { kind: 'single', scope: 'session-maybe' },
-      'conversation.input.overlay': { kind: 'list', scope: 'session' },
-      'conversation.input.permission': { kind: 'single', scope: 'session' },
-      'conversation.input.left': { kind: 'list', scope: 'session' },
-      'conversation.input.plan': { kind: 'single', scope: 'session' },
-      'conversation.input.right': { kind: 'list', scope: 'session' },
-      'conversation.input.model': { kind: 'single', scope: 'session' },
-      'conversation.input.activity': { kind: 'single', scope: 'session' },
-      'conversation.composer.dock': { kind: 'list', scope: 'session' },
-    },
+    children: inputBarChildren,
     inject: (sessionId: SessionId | undefined): ComposerBarInjected => {
       if (sessionId === undefined) {
         return {
@@ -511,7 +524,6 @@ export function apply(ctx: Context, config: SyncedConfig<ConversationConfig>): v
           }
           const uploads: File[] = []
           const references: ReferenceInsert[] = []
-          const cwd = sessions.list.getSnapshot().byId[sessionId]?.cwd
           for (const file of files) {
             const directory = directories.has(file)
             if (bridge === undefined && directory) return t('attachment.directoryDesktopOnly')
@@ -521,9 +533,9 @@ export function apply(ctx: Context, config: SyncedConfig<ConversationConfig>): v
               uploads.push(file)
               continue
             }
-            const relative = relativizeToCwd(path, cwd)
+            // The dropped path stays absolute, so the sent text names the same file after the Session's directory moves.
             // A completed directory chip needs closed quotes; the directory grammar keeps them open for drill.
-            const mention = formatFileMention({ path: directory ? `${relative}/` : relative, kind: 'file' }, false)
+            const mention = formatFileMention({ path: directory ? `${path}/` : path, kind: 'file' }, false)
             if (mention === undefined) return t('attachment.pathUnsupported')
             const label = workspaceTitleOf(path) || file.name
             references.push({

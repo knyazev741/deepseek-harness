@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-session-log-export",
   "description": "Web Session-log ZIP export and Session Markdown copy",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -55,6 +55,7 @@
     "@deepseek-ai/cordis": "workspace:~",
     "@deepseek-ai/cordis-plugin-loader": "workspace:~",
     "@knyazevai/dsh-agent": "workspace:*",
+    "@knyazevai/dsh-agent-loop-testkit": "workspace:*",
     "@knyazevai/dsh-attachment": "workspace:*",
     "@knyazevai/dsh-client-connection": "workspace:*",
     "@knyazevai/dsh-client-locale": "workspace:*",
@@ -69,10 +70,11 @@
     "@knyazevai/dsh-client-ui-slots": "workspace:*",
     "@knyazevai/dsh-commands": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-session-persistence": "workspace:*",
     "@knyazevai/dsh-session-query": "workspace:*",
     "@knyazevai/dsh-session-title": "workspace:*",
-    "react": "^18.2.0"
+    "react": "^19.3.1"
   },
   "dsh": {
     "client": {

@@ -18,19 +18,29 @@ export const PROTECTED_PLUGINS: ReadonlySet<string> = new Set([
 ])
 
 /**
- * Built-in profile bundles, the standalone worktree tool, and the Computer Use MCP profile
- * bundle, which have no plugin manager page.
- * Their Host availability and activation stay intact.
+ * Built-in profile bundles, the standalone worktree tool, and the execution host option,
+ * which have no plugin manager page, also while enabled. Their Host availability and activation stay intact, so a deployment's
+ * configuration still enables them.
  */
 export const HIDDEN_BUNDLES: ReadonlySet<string> = new Set([
   '@knyazevai/dsh-base',
   '@knyazevai/dsh-web-app',
+  '@knyazevai/dsh-desktop-host',
   '@knyazevai/dsh-headless',
   '@knyazevai/dsh-sdk-app',
+  '@knyazevai/dsh-sdk-preset',
   '@knyazevai/dsh-acp-app',
   '@knyazevai/dsh-sdk-minimal',
-  '@knyazevai/dsh-experimental-tool-worktree',
   '@knyazevai/dsh-cua-mcp',
+  '@knyazevai/dsh-fork-base',
+  '@knyazevai/dsh-fork-web',
+  '@knyazevai/dsh-experimental-tool-worktree',
+  '@knyazevai/dsh-client-ui-exec-host',
+])
+
+/** Bundles whose plugin manager cards and details require the Desktop renderer. */
+export const DESKTOP_ONLY_BUNDLES: ReadonlySet<string> = new Set([
+  '@knyazevai/dsh-office-frame-forwarding-bundle',
 ])
 
 /**
@@ -39,6 +49,7 @@ export const HIDDEN_BUNDLES: ReadonlySet<string> = new Set([
  */
 export const EXTENSION_BUNDLES: readonly string[] = [
   '@knyazevai/dsh-experimental-voice-input-bundle',
+  '@knyazevai/dsh-read-aloud-bundle',
   '@knyazevai/dsh-experimental-plugin-market-bundle',
   '@knyazevai/dsh-experimental-auto-review',
 ]
@@ -48,9 +59,7 @@ export const EXTENSION_BUNDLES: readonly string[] = [
  * which includes every eligible bundle, ranks them last in this order.
  */
 export const MORE_BUNDLES: readonly string[] = [
-  '@knyazevai/dsh-personalized-recommendations',
   '@knyazevai/dsh-experimental-inspector-profile',
-  '@knyazevai/dsh-cua-bundle',
   '@knyazevai/dsh-timeline',
   '@knyazevai/dsh-experimental-terminal-bundle',
   '@knyazevai/dsh-experimental-cot-translation-bundle',
@@ -58,19 +67,18 @@ export const MORE_BUNDLES: readonly string[] = [
   '@knyazevai/dsh-experimental-session-titles-bundle',
   '@knyazevai/dsh-experimental-badge-skill-bundle',
   '@knyazevai/dsh-experimental-ralph-bundle',
-  '@knyazevai/dsh-deepseek-chat-import',
+  '@knyazevai/dsh-office-frame-forwarding-bundle',
+  '@knyazevai/dsh-session-auto-resume',
   '@knyazevai/dsh-subagent-codex',
   '@knyazevai/dsh-subagent-claude-code',
 ]
 
 /** Official bundles the plugin manager marks with the Experimental badge. */
 export const EXPERIMENTAL_BUNDLES: ReadonlySet<string> = new Set([
-  '@knyazevai/dsh-personalized-recommendations',
-  '@knyazevai/dsh-cua-bundle',
-  '@knyazevai/dsh-cua-mcp',
   '@knyazevai/dsh-timeline',
   '@knyazevai/dsh-experimental-terminal-bundle',
   '@knyazevai/dsh-experimental-voice-input-bundle',
+  '@knyazevai/dsh-read-aloud-bundle',
   '@knyazevai/dsh-experimental-auto-review',
   '@knyazevai/dsh-experimental-inspector-profile',
   '@knyazevai/dsh-experimental-forge-bundle',
@@ -82,5 +90,8 @@ export const EXPERIMENTAL_BUNDLES: ReadonlySet<string> = new Set([
   '@knyazevai/dsh-experimental-ralph-bundle',
   '@knyazevai/dsh-experimental-plugin-market-bundle',
   '@knyazevai/dsh-experimental-liveshare',
-  '@knyazevai/dsh-deepseek-chat-import',
+  '@knyazevai/dsh-session-auto-resume',
+  '@knyazevai/dsh-client-ui-connectors',
+  '@knyazevai/dsh-client-ui-exec-host',
+  '@knyazevai/dsh-office-frame-forwarding-bundle',
 ])

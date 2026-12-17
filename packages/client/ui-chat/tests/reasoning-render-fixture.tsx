@@ -8,11 +8,10 @@ import { en as commonEn } from '@knyazevai/dsh-client-locale/src/locales/en.ts'
 import { zh as commonZh } from '@knyazevai/dsh-client-locale/src/locales/zh.ts'
 import { createSnapshotStore } from '@knyazevai/dsh-client-store'
 import type { SessionId } from '@knyazevai/dsh-session/types'
-import type { PropsRenderFactories, PropsRenderSlots } from '@knyazevai/dsh-client-ui-slots'
+import type { PropsRenderFactories, PropsRenderSlots } from '@knyazevai/dsh-client-ui-slots/client'
 import { en, NS, zh } from '../src/client/locale.ts'
-import { derivePresentationPolicy, type CollapseTiming, type FoldedReplies } from '../src/client/presentation-policy.ts'
 import { registerChatNodeRenderers } from '../src/client/chat/register-node-renderers.ts'
-import type { PerformanceUsageMode, TranscriptViewMode } from '../src/chat-settings.ts'
+import type { PerformanceUsageMode } from '../src/chat-settings.ts'
 import { brandString } from '@knyazevai/dsh-brand'
 
 type RenderSeats = PropsRenderSlots<'conversation.chat.reasoning.body'> & PropsRenderFactories
@@ -43,13 +42,7 @@ export async function createReasoningRenderFixture(language = 'zh') {
   const owner = await runtime.mount({
     inject: ['slots'],
     apply: (ctx) => {
-      registerChatNodeRenderers(ctx,
-        createSnapshotStore<PerformanceUsageMode>('detailed'),
-        derivePresentationPolicy(
-          createSnapshotStore<TranscriptViewMode>('detailed'),
-          createSnapshotStore<CollapseTiming>('completion'),
-          createSnapshotStore<FoldedReplies>('all'),
-        ))
+      registerChatNodeRenderers(ctx, createSnapshotStore<PerformanceUsageMode>('detailed'))
     },
   })
   await runtime.sessions.add({ id: 'reasoning-fixture' })

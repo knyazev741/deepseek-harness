@@ -1,9 +1,9 @@
 /** Permission admission must finish before Agent creation completes. */
 import { Context } from '@deepseek-ai/cordis'
 import AgentLoop from '@knyazevai/dsh-agent-loop'
-import { mountAgentLoopTestDependencies } from '@knyazevai/dsh-agent-loop-testkit'
+import { createDetachedSession, createLiveSession, mountAgentLoopTestDependencies } from '@knyazevai/dsh-agent-loop-testkit'
 import PermissionPresetService, { AUTO_PRESET } from '@knyazevai/dsh-permission-presets'
-import { Session, type SessionId } from '@knyazevai/dsh-session'
+import { type SessionId } from '@knyazevai/dsh-session'
 import ApprovalService from '@knyazevai/dsh-user-approval'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { brandString } from '@knyazevai/dsh-brand'
@@ -17,7 +17,7 @@ async function setup() {
     await ctx.fiber.dispose()
   })
   await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
-  await ctx.plugin(AgentLoop, { agents: [] })
+  await ctx.plugin(AgentLoop, {})
   await ctx.plugin(ApprovalService, { policy: 'ask' })
   ctx.provide('shell', {
     sandboxMode: 'workspace-write',
@@ -40,8 +40,8 @@ async function setup() {
   return { ctx, fiber, release }
 }
 
-function autoSeed() {
-  const source = Session.create(brandString<SessionId>('auto-source'))
+async function autoSeed(ctx: Context) {
+  const source = await createDetachedSession(ctx, { id: brandString<SessionId>('auto-source') })
   source.append('permission/preset', { preset: AUTO_PRESET })
   source.append('sandbox/mode', { mode: 'danger-full-access' })
   source.append('approval/policy', { policy: 'never' })
@@ -52,7 +52,7 @@ describe('permission admission during activation', () => {
   it('keeps Session creation read-only while permission registration is pending', async () => {
     const { ctx, fiber, release } = await setup()
     const id = brandString<SessionId>('pending-session')
-    const session = ctx.sessions.create(id)
+    const session = await createLiveSession(ctx, { id })
     expect(ctx.sessions.get(id)).toBe(session)
     expect(session.snapshotEvents()).toEqual([])
 
@@ -66,7 +66,7 @@ describe('permission admission during activation', () => {
   it.each(['fresh', 'auto'] as const)('rolls back %s Agent creation before publication while registration is pending', async (kind) => {
     const { ctx, fiber, release } = await setup()
     const id = brandString<SessionId>('pending-agent')
-    const options = { sessionId: id, ...kind === 'auto' ? { seed: autoSeed() } : {} }
+    const options = { sessionId: id, ...kind === 'auto' ? { seed: await autoSeed(ctx) } : {} }
     const published = vi.fn()
     ctx.on('agent/created', published)
 

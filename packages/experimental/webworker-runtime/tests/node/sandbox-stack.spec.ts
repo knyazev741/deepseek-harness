@@ -4,6 +4,7 @@ import { Context } from '@deepseek-ai/cordis'
 import { SandboxBashExecutor } from '@knyazevai/dsh-bash-sandbox'
 import LocalSandboxProvider from '@knyazevai/dsh-sandbox-local'
 import { SandboxPolicyService } from '@knyazevai/dsh-sandbox-policy'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import LocalSubprocessRuntime from '@knyazevai/dsh-subprocess-local'
 import { MemoryVfs } from '../../src/storage/memory.ts'
@@ -52,6 +53,7 @@ async function setup(mode: 'read-only' | 'workspace-write' | 'danger-full-access
   const ctx = new Context()
   contexts.push(ctx)
   await ctx.plugin(LocalSandboxProvider)
+  await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SandboxPolicyService, { mode, workspaceRoot: WORKSPACE })
   await ctx.plugin(LocalSubprocessRuntime)

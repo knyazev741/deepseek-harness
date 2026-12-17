@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-client-ui-settings-subagent",
-  "description": "Settings page of Subagent delegation on the dsh web client's Plugins page: recursion depth, parallel capacity, and the models agents may choose for subagents",
-  "version": "0.2.14",
+  "description": "Settings page of Subagent delegation on the dsh web client's Plugins page: recursion depth, parallel capacity, the default Subagent model, and the models agents may choose for subagents",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -48,6 +48,7 @@
   "devDependencies": {
     "@deepseek-ai/cordis": "workspace:~",
     "@knyazevai/dsh-api-remotes": "workspace:*",
+    "@knyazevai/dsh-api-settings-controller": "workspace:*",
     "@knyazevai/dsh-client-locale": "workspace:*",
     "@knyazevai/dsh-client-store": "workspace:*",
     "@knyazevai/dsh-client-test-runtime": "workspace:*",
@@ -56,7 +57,7 @@
     "@knyazevai/dsh-client-ui-renderer": "workspace:*",
     "@knyazevai/dsh-client-ui-settings": "workspace:*",
     "@knyazevai/dsh-client-ui-slots": "workspace:*",
-    "react": "^18.2.0"
+    "react": "^19.3.1"
   },
   "files": [
     "locale/*.json",

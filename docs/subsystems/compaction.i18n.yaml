@@ -3,11 +3,11 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/subsystems/compaction.md
 /compaction:
-  en: 2b372c8f979dfc0e
-  zh: 818c50976481b90b
+  en: 42d179b385203a9d
+  zh: 92d12c5969b042a3
 /compaction/the-compaction-session-events:
-  en: fac9b61ca88f8afd
-  zh: c3f9753960386d54
+  en: 25584f4b338144f5
+  zh: 4768f9914e496caa
 /compaction/image-offload:
   en: 19632b674911826b
   zh: b29ef7ff4ae58e58
@@ -15,8 +15,8 @@
   en: 9dde333b53c14f24
   zh: 8959aafefc55f9a4
 /compaction/the-service:
-  en: b309c05becfd8b67
-  zh: 7e7668cbfa75b26b
+  en: 80ec2d81ebf3ff2e
+  zh: 20402148f1ee1ef5
 /compaction/tool-result-pruning-outcomes:
   en: 27091b0a3d454575
   zh: e22431e27e1349f2

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { contextMenuHook } from '@knyazevai/dsh-client-test-runtime'
+import { contextMenuHook, responsiveHooks, themeHooks } from '@knyazevai/dsh-client-test-runtime'
 import { createSnapshotStore } from '@knyazevai/dsh-client-store'
-import type { GlobalStandardProps } from '@knyazevai/dsh-client-ui-slots'
+import type { GlobalStandardProps } from '@knyazevai/dsh-client-ui-slots/client'
 import { Profiler } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -15,13 +15,14 @@ import type { SessionPendingInteraction } from '@knyazevai/dsh-client-ui-session
 import type { SessionId } from '@knyazevai/dsh-session/types'
 import type { MainPanelId } from '@knyazevai/dsh-client-ui-layout/client'
 import { zh as commonZh } from '@knyazevai/dsh-client-locale/src/locales/zh.ts'
-import type { DirectoryFlowOwnerProps, WorkspaceActionRequest, WorkspaceBrowserProps } from '../src/client/contract/slots.ts'
+import type {
+  DirectoryFlowOwnerProps, WorkspaceActionRequest, WorkspaceBrowserProps, WorkspaceHeaderActionOwnerProps,
+} from '../src/client/contract/slots.ts'
 import { createWorkspaceShortcutControls } from '../src/client/shortcuts.ts'
 import { createWorkspaceViewStore, FLAT_SESSION_ORDER_KEY } from '../src/client/stores.ts'
 import { UNGROUPED_KEY } from '../src/client/tree.ts'
 import { WorkspaceBrowser } from '../src/client/rows/WorkspaceBrowser.tsx'
 import { renderMenuButton } from './menu-button.tsx'
-import rowCss from '../src/client/rows/Rows.module.css'
 import { zh } from '../src/client/locales.ts'
 
 // Every fixture carries the resource hook the resources plugin merges into GlobalStandardProps.
@@ -88,6 +89,11 @@ function hook<T>(snapshot: T) {
   return function select<S>(selector: (state: T) => S): S { return selector(snapshot) }
 }
 
+/** jsdom lacks DragEvent — fireEvent builds no dataTransfer, which a Session row reads at drag end. */
+function dragEnd(row: Element, dropEffect: DataTransfer['dropEffect'] = 'none'): void {
+  fireEvent.dragEnd(row, { dataTransfer: { dropEffect } })
+}
+
 /** jsdom lacks DragEvent — the fireEvent fallback drops clientY, so pin it on the built event. */
 function fireDrag(row: HTMLElement, kind: 'dragOver' | 'drop', clientY: number): void {
   const event = kind === 'dragOver' ? createEvent.dragOver(row) : createEvent.drop(row)
@@ -118,7 +124,7 @@ function mount(overrides: Partial<WorkspaceBrowserProps> = {}) {
   const props: WorkspaceBrowserProps = {
     useWorkspaceActionRequest: bindSnapshotSelector(request),
     settleWorkspaceAction: () => { request.set(null) },
-    useContextMenuTarget: selector => selector(null),
+    useContextMenuOpener: selector => selector(null),
     useShortcuts: select => select([]),
     useWorkspaceShortcuts: bindSnapshotSelector(controls.state),
     requestSearch: controls.search,
@@ -133,6 +139,7 @@ function mount(overrides: Partial<WorkspaceBrowserProps> = {}) {
     useSessionRetainInfo: () => undefined,
     usePanelInfo,
     useContextMenu: contextMenuHook(),
+    ...responsiveHooks(), ...themeHooks(),
     useResource,
     useWorkspaces: hook(workspaceState([])),
     ...allowAllAccess,
@@ -150,6 +157,7 @@ function mount(overrides: Partial<WorkspaceBrowserProps> = {}) {
     insertWorkspaceBefore: vi.fn(async () => {}),
     createWorkspace: vi.fn(async () => workspace('created', [])),
     useDirectoryFlow: bindSnapshotSelector({ getSnapshot: () => true, subscribe: () => () => {} }),
+    useHeaderActionCount: select => select(0),
     useHostInfo: selector => selector({ home: undefined, isLoopback: true }),
     renderSlot: renderDirectoryFlowOnly,
     renderFactorySlot: renderMenuButton,
@@ -182,12 +190,12 @@ describe('WorkspaceBrowser', () => {
     })
     expect(renderFactorySlot).toHaveBeenCalledWith('contextMenu.button', {
       target: { kind: 'session', value: { sessionId: sid('session-one'), displayTitle: 'session-one' } },
-      label: '会话“session-one”的操作', className: rowCss.iconButton,
+      label: '会话“session-one”的操作', size: 'row', opener: expect.any(String) as string,
     })
     if (mode === 'workspace') {
       expect(renderFactorySlot).toHaveBeenCalledWith('contextMenu.button', {
         target: { kind: 'workspace', value: { workspaceId: wid('alpha'), path: '/projects/alpha', displayTitle: 'alpha' } },
-        label: '工作区“alpha”的操作', className: rowCss.iconButton,
+        label: '工作区“alpha”的操作', size: 'row', opener: expect.any(String) as string,
       })
     }
   })
@@ -198,12 +206,13 @@ describe('WorkspaceBrowser', () => {
     const list = browser.view.container.querySelector<HTMLElement>('[data-sidebar-list-area]')!
     expect(bindScrollerRef).toHaveBeenLastCalledWith(list)
     rerender(browser, { wide: false })
-    expect(bindScrollerRef).toHaveBeenLastCalledWith(null)
+    // React 19's development build detaches a callback ref with extra undefined arguments after null.
+    expect(bindScrollerRef.mock.lastCall?.[0]).toBeNull()
     expect(browser.view.container.querySelector('[data-sidebar-list-area]')).toBe(list)
     rerender(browser, { wide: true })
     expect(bindScrollerRef).toHaveBeenLastCalledWith(list)
     browser.view.unmount()
-    expect(bindScrollerRef).toHaveBeenLastCalledWith(null)
+    expect(bindScrollerRef.mock.lastCall?.[0]).toBeNull()
   })
 
   it.each(['workspace', 'flat', 'ungrouped'] as const)('keeps %s recency independent of arrival order and saved manual positions', (mode) => {
@@ -945,6 +954,18 @@ describe('WorkspaceBrowser', () => {
     expect(screen.getByText('session-60')).toBeTruthy()
   })
 
+  it('selects the parent row while the main view shows its subagent Session', () => {
+    const child = summary('child', 0, { origin: 'subagent', parentId: sid('parent') })
+    mount({
+      useSessions: hook(sessionState([summary('parent', 2), summary('other', 1), child], { main: child.id })),
+      useWorkspaces: hook(workspaceState([workspace('alpha', ['parent', 'other'])])),
+    })
+    const selected = (name: string) => screen.getByText(name).closest('[role="treeitem"]')?.getAttribute('aria-selected')
+    expect(selected('parent')).toBe('true')
+    expect(selected('other')).toBe('false')
+    expect(screen.queryByText('child')).toBeNull()
+  })
+
   it('covers the current session and a parent with a running child', () => {
     const items = Array.from({ length: 9 }, (_, index) => summary(`session-${index + 1}`, 9 - index))
     const child = summary('child', 0, { origin: 'subagent', running: true })
@@ -1094,7 +1115,7 @@ describe('WorkspaceBrowser', () => {
     const session5 = screen.getByText('session-5').closest('[role="treeitem"]') as HTMLElement
     fireEvent.dragStart(session5, { dataTransfer: dragData() })
     fireDrag(blankRow, 'drop', 205)
-    fireEvent.dragEnd(session5)
+    dragEnd(session5)
     expect(b.store.getSnapshot().sessionOrderByAccount.alpha)
       .toEqual(['blank', 'session-5', 'session-1', 'session-2', 'session-3', 'session-4', 'session-6'])
     expect(screen.getByText('session-5')).toBeTruthy()
@@ -2157,7 +2178,7 @@ describe('WorkspaceBrowser', () => {
     Object.defineProperty(outsideDrop, 'dataTransfer', { value: dragData() })
     fireEvent(document.body, outsideDrop)
     expect(outsideDrop.defaultPrevented).toBe(true)
-    fireEvent.dragEnd(source)
+    dragEnd(source)
     expect(insertWorkspaceBefore).toHaveBeenCalledWith(wid('tail'), wid('beta'))
   })
 
@@ -2218,7 +2239,7 @@ describe('WorkspaceBrowser', () => {
     fireEvent.dragStart(two, { dataTransfer: dragData() })
     fireDrag(one, 'dragOver', 105)
     fireDrag(one, 'drop', 105)
-    fireEvent.dragEnd(two)
+    dragEnd(two)
     expect(b.store.getSnapshot().sessionOrderByAccount.alpha).toEqual(['three', 'two', 'one', 'four'])
     expect(screen.getAllByRole('treeitem').slice(1).map(row => row.textContent)).toEqual([
       expect.stringContaining('two'), expect.stringContaining('one'),
@@ -2257,14 +2278,14 @@ describe('WorkspaceBrowser', () => {
     fireEvent.dragStart(one, { dataTransfer: dragData() })
     fireDrag(two, 'dragOver', 105)
     fireDrag(two, 'drop', 105)
-    fireEvent.dragEnd(one)
+    dragEnd(one)
     expect(b.store.getSnapshot().sessionOrderByAccount.alpha).toEqual(before)
 
     // …and an unpinned source ignores pinned targets.
     fireEvent.dragStart(two, { dataTransfer: dragData() })
     fireDrag(one, 'dragOver', 105)
     fireDrag(one, 'drop', 105)
-    fireEvent.dragEnd(two)
+    dragEnd(two)
     expect(b.store.getSnapshot().sessionOrderByAccount.alpha).toEqual(before)
   })
 
@@ -2293,7 +2314,7 @@ describe('WorkspaceBrowser', () => {
     rerender(b, {
       useWorkspaces: hook(workspaceState([workspace('alpha', ['one', 'two', 'three'])], [], [sid('one')])),
     })
-    fireEvent.dragEnd(within(b.view.container).getByText('one').closest('[role="treeitem"]') as HTMLElement)
+    dragEnd(within(b.view.container).getByText('one').closest('[role="treeitem"]') as HTMLElement)
     expect(b.store.getSnapshot().sessionOrderByAccount.alpha).toEqual(before)
 
     // The source unpins in flight.
@@ -2308,7 +2329,7 @@ describe('WorkspaceBrowser', () => {
     rerender(b, {
       useWorkspaces: hook(workspaceState([workspace('alpha', ['one', 'two', 'three'])], [], [sid('two')])),
     })
-    fireEvent.dragEnd(within(b.view.container).getByText('one').closest('[role="treeitem"]') as HTMLElement)
+    dragEnd(within(b.view.container).getByText('one').closest('[role="treeitem"]') as HTMLElement)
     expect(b.store.getSnapshot().sessionOrderByAccount.alpha).toEqual(before)
   })
 
@@ -2339,7 +2360,7 @@ describe('WorkspaceBrowser', () => {
     fireEvent.dragStart(three, { dataTransfer: dragData() })
     fireDrag(one, 'dragOver', 105)
     fireDrag(one, 'drop', 105)
-    fireEvent.dragEnd(three)
+    dragEnd(three)
     expect(b.store.getSnapshot().sessionOrderByAccount[FLAT_SESSION_ORDER_KEY])
       .toEqual(['two', 'one', 'three'])
   })
@@ -2360,7 +2381,7 @@ describe('WorkspaceBrowser', () => {
       })
       fireEvent.dragStart(source, { dataTransfer: dragData() })
       fireDrag(target, 'drop', 180)
-      fireEvent.dragEnd(source)
+      dragEnd(source)
     }
 
     dragAfter('one', 'three')
@@ -2425,7 +2446,7 @@ describe('WorkspaceBrowser', () => {
     })
     const dataTransfer = dragData()
     fireEvent.dragStart(one, { dataTransfer })
-    fireEvent.dragEnd(one)
+    dragEnd(one)
     // The drag ended: rows no longer accept drops.
     fireDrag(two, 'drop', 180)
     expect(b.store.getSnapshot().sessionOrderByAccount.alpha).toBeUndefined()
@@ -2453,8 +2474,38 @@ describe('WorkspaceBrowser', () => {
     Object.defineProperty(outsideDrop, 'dataTransfer', { value: dragData() })
     fireEvent(document.body, outsideDrop)
     expect(outsideDrop.defaultPrevented).toBe(true)
-    fireEvent.dragEnd(one)
+    dragEnd(one)
     expect(b.store.getSnapshot().sessionOrderByAccount.alpha).toEqual(['two', 'one'])
+  })
+
+  it('discards the last Session marker when another drop target claims the Session as a copy', () => {
+    const b = mount({
+      useSessions: hook(sessionState([summary('one', 2), summary('two', 1)])),
+      useWorkspaces: hook(workspaceState([workspace('alpha', ['one', 'two'])])),
+    })
+    fireEvent.click(screen.getByText('alpha'))
+    const [one, two] = screen.getAllByRole('treeitem').slice(1) as [HTMLElement, HTMLElement]
+    const rect = () => ({
+      top: 150, bottom: 184, left: 0, right: 200, width: 200, height: 34, x: 0, y: 150, toJSON: () => ({}),
+    })
+    two.getBoundingClientRect = rect
+    fireEvent.dragStart(one, { dataTransfer: dragData() })
+    fireDrag(two, 'dragOver', 180)
+    dragEnd(one, 'copy')
+    expect(b.store.getSnapshot().sessionOrderByAccount.alpha).toBeUndefined()
+
+    fireEvent.click(screen.getByRole('button', { name: '视图选项' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '单列表' }))
+    const flatOne = screen.getByText('one').closest('[role="treeitem"]') as HTMLElement
+    const flatTwo = screen.getByText('two').closest('[role="treeitem"]') as HTMLElement
+    flatTwo.getBoundingClientRect = rect
+    fireEvent.dragStart(flatOne, { dataTransfer: dragData() })
+    fireDrag(flatTwo, 'dragOver', 180)
+    dragEnd(flatOne, 'copy')
+    expect(b.store.getSnapshot().sessionOrderByAccount[FLAT_SESSION_ORDER_KEY]).toBeUndefined()
+    // The marker is gone: an ordinary drag end afterwards commits nothing.
+    dragEnd(flatOne)
+    expect(b.store.getSnapshot().sessionOrderByAccount[FLAT_SESSION_ORDER_KEY]).toBeUndefined()
   })
 
   it('labels an unrenamed default Workspace in the reader’s language and every other title verbatim', () => {
@@ -2754,7 +2805,7 @@ describe('Workspace tree grouping', () => {
     fireEvent.dragStart(source, { dataTransfer: dragData() })
     fireDrag(section('Child'), 'dragOver', 190)
     fireDrag(section('Child'), 'drop', 190)
-    fireEvent.dragEnd(source)
+    dragEnd(source)
     expect(b.props.insertWorkspaceBefore).toHaveBeenCalledExactlyOnceWith(wid('outside'), wid('tail'))
   })
 
@@ -2768,7 +2819,7 @@ describe('Workspace tree grouping', () => {
     const source = screen.getByText('Projects').closest('[role="treeitem"]')!
     fireEvent.dragStart(source, { dataTransfer: dragData() })
     fireDrag(section('outside'), 'drop', 10)
-    fireEvent.dragEnd(source)
+    dragEnd(source)
     expect(b.props.insertWorkspaceBefore).not.toHaveBeenCalled()
   })
 
@@ -2779,7 +2830,7 @@ describe('Workspace tree grouping', () => {
     const source = screen.getByText('Projects').closest('[role="treeitem"]')!
     fireEvent.dragStart(source, { dataTransfer: dragData() })
     fireDrag(section('outside'), 'drop', 100)
-    fireEvent.dragEnd(source)
+    dragEnd(source)
     expect(b.props.insertWorkspaceBefore).toHaveBeenCalledExactlyOnceWith(root.workspaceId, undefined)
     rerender(b, { useWorkspaces: hook(workspaceState([team, child, other, outside, root])) })
     expect(screen.getAllByRole('treeitem').map(row => row.textContent)).toEqual([
@@ -2822,16 +2873,245 @@ describe('Workspace tree grouping', () => {
     fireDrag(beta.parentElement as HTMLElement, 'dragOver', 100)
     fireDrag(outside.parentElement as HTMLElement, 'dragOver', 100)
     fireDrag(outside.parentElement as HTMLElement, 'drop', 100)
-    fireEvent.dragEnd(alpha)
+    dragEnd(alpha)
     expect(b.props.insertWorkspaceBefore).not.toHaveBeenCalled()
     fireEvent.dragStart(beta, { dataTransfer: dragData() })
     fireDrag(alpha.parentElement as HTMLElement, 'drop', 100)
-    fireEvent.dragEnd(beta)
+    dragEnd(beta)
     expect(b.props.insertWorkspaceBefore).not.toHaveBeenCalled()
     fireEvent.dragStart(alpha, { dataTransfer: dragData() })
     fireDrag(beta.parentElement as HTMLElement, 'drop', 100)
-    fireEvent.dragEnd(alpha)
+    dragEnd(alpha)
     expect(b.props.insertWorkspaceBefore).toHaveBeenCalledOnce()
     expect(b.props.insertWorkspaceBefore).toHaveBeenCalledWith(wid('alpha'), wid('gamma'))
+  })
+})
+
+describe('Sidebar header actions', () => {
+  const header = (): HTMLElement => document.querySelector<HTMLElement>('[data-sidebar-workspace-header]')!
+  const cluster = (): HTMLElement => screen.getByRole('button', { name: '视图选项' }).closest<HTMLElement>('[class*="headerActions"]')!
+  const tags = (): string[] => [...header().children].map(child => child.tagName.toLowerCase())
+  const buttons = (): string[] => [...header().querySelectorAll('button')].map(button => button.getAttribute('aria-label') ?? button.textContent)
+  /** The header's markup without the ids React generates for each mount. */
+  const markup = (): string => header().outerHTML.replace(/_r_[0-9a-z]+_/gu, '_r_')
+
+  /**
+   * The slots as a composition with one header action renders them: the action is a button that adds a fixed
+   * directory, and the directory flow shows a way to pick and a way to fail while it is open.
+   */
+  function withAction() {
+    const owners: WorkspaceHeaderActionOwnerProps[] = []
+    const outcomes: boolean[] = []
+    const rendered: string[] = []
+    const renderSlot = ((name: string, owner: object) => {
+      rendered.push(name)
+      if (name === 'sidebar.workspaces.header.action') {
+        const action = owner as WorkspaceHeaderActionOwnerProps
+        owners.push(action)
+        return (
+          <button
+            type="button"
+            aria-label="Add from elsewhere"
+            disabled={action.busy}
+            onClick={() => { void action.addWorkspace('/elsewhere/project').then((added) => { outcomes.push(added) }) }}
+          />
+        )
+      }
+      const flow = owner as DirectoryFlowOwnerProps
+      if (name !== 'sidebar.workspaces.directoryFlow' || !flow.open) return null
+      return (
+        <div data-testid="directory-flow">
+          <button onClick={() => { flow.onPicked('/projects/picked') }}>Pick directory</button>
+          <button onClick={() => { flow.onError('the chooser is missing') }}>Fail flow</button>
+        </div>
+      )
+    }) as WorkspaceBrowserProps['renderSlot']
+    return { owners, outcomes, rendered, renderSlot, action: () => screen.getByRole<HTMLButtonElement>('button', { name: 'Add from elsewhere' }) }
+  }
+  const counted = (count: number): WorkspaceBrowserProps['useHeaderActionCount'] => select => select(count)
+
+  it('leaves the header as it is while no action is registered: the list is not rendered and nothing makes room for it', () => {
+    const slots = withAction()
+    mount({ renderSlot: slots.renderSlot })
+    expect(slots.rendered).not.toContain('sidebar.workspaces.header.action')
+    // The label, the search seat, the cluster of the two buttons the header always had, and the add menu's root.
+    expect(tags()).toEqual(['span', 'div', 'div', 'span'])
+    expect(buttons()).toEqual(['搜索会话', '视图选项', '添加工作区'])
+    expect(cluster().childElementCount).toBe(2)
+    expect(header().querySelector('[style*="workspace-header-action-count"]')).toBeNull()
+    // An entry that registers adds one element to the header; when it unregisters, the header is as it was.
+    const before = markup()
+    cleanup()
+    const b = mount({ renderSlot: slots.renderSlot, useHeaderActionCount: counted(1) })
+    expect(tags()).toEqual(['span', 'div', 'div', 'div', 'span'])
+    rerender(b, { useHeaderActionCount: counted(0) })
+    expect(markup()).toBe(before)
+  })
+
+  it('renders the actions immediately after the add button, and makes room for each in the cluster', () => {
+    const slots = withAction()
+    mount({ renderSlot: slots.renderSlot, useHeaderActionCount: counted(2) })
+    // The actions follow the add button in the layout and in the focus order.
+    expect(buttons()).toEqual(['搜索会话', '视图选项', '添加工作区', 'Add from elsewhere'])
+    // They have a cluster of their own, the element after the one that ends with the add button, which is told
+    // how many buttons it holds.
+    const list = slots.action().parentElement!
+    expect(list.previousElementSibling).toBe(cluster())
+    expect(cluster().lastElementChild).toBe(screen.getByRole('button', { name: '添加工作区' }))
+    expect(list.style.getPropertyValue('--workspace-header-action-count')).toBe('2')
+    expect(slots.owners.at(-1)).toMatchObject({ busy: false })
+    // The expanded search hides both clusters, which takes their controls out of the focus order.
+    const hidden = (element: Element): boolean => element.className.includes('headerActionsHidden')
+    expect([hidden(cluster()), hidden(list)]).toEqual([false, false])
+    fireEvent.click(screen.getByRole('button', { name: '搜索会话' }))
+    expect([hidden(cluster()), hidden(list)]).toEqual([true, true])
+  })
+
+  it('adds a workspace for the directory an action obtained, as for a picked one, and is busy meanwhile', async () => {
+    let answer!: (workspace: WorkspaceView) => void
+    const created = workspace('elsewhere', [], 'Elsewhere')
+    const slots = withAction()
+    const b = mount({
+      renderSlot: slots.renderSlot, useHeaderActionCount: counted(1),
+      createWorkspace: vi.fn(() => new Promise<WorkspaceView>((resolve) => { answer = resolve })),
+    })
+    fireEvent.click(slots.action())
+    expect(b.props.createWorkspace).toHaveBeenCalledWith({ path: '/elsewhere/project' })
+    // The region is busy as while it adopts a pick of its own: the action is disabled, and so is the add command.
+    await waitFor(() => { expect(slots.action().disabled).toBe(true) })
+    expect(b.controls.state.getSnapshot().directoryBusy).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: '添加工作区' }))
+    expect(screen.queryByTestId('directory-flow')).toBeNull()
+
+    await act(async () => { answer(created); await Promise.resolve() })
+    await waitFor(() => { expect(slots.outcomes).toEqual([true]) })
+    // The Workspace opens with a new Session, and its draft stays, as after a picked directory.
+    expect(b.props.startSession).toHaveBeenCalledWith(created.workspaceId, { clearPreviousDraft: false })
+    await waitFor(() => { expect(slots.action().disabled).toBe(false) })
+    expect(b.controls.state.getSnapshot().directoryBusy).toBe(false)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('disables an action while the directory flow is open', async () => {
+    const slots = withAction()
+    mount({ renderSlot: slots.renderSlot, useHeaderActionCount: counted(1) })
+    fireEvent.click(screen.getByRole('button', { name: '添加工作区' }))
+    expect(screen.getByTestId('directory-flow')).toBeTruthy()
+    // One interaction that adds a workspace at a time: the flow may be a system chooser, which leaves the page usable.
+    await waitFor(() => { expect(slots.action().disabled).toBe(true) })
+  })
+
+  it('refuses a second request before the first is answered, so one request adds one workspace', async () => {
+    let answer!: (workspace: WorkspaceView) => void
+    const slots = withAction()
+    const b = mount({
+      renderSlot: slots.renderSlot, useHeaderActionCount: counted(1),
+      createWorkspace: vi.fn(() => new Promise<WorkspaceView>((resolve) => { answer = resolve })),
+    })
+    const { addWorkspace } = slots.owners.at(-1)!
+    // Both requests arrive in one step, before the header has rendered the first as busy.
+    let first!: Promise<boolean>
+    let second!: Promise<boolean>
+    act(() => {
+      first = addWorkspace('/elsewhere/one')
+      second = addWorkspace('/elsewhere/two')
+    })
+    await expect(second).resolves.toBe(false)
+    expect(b.props.createWorkspace).toHaveBeenCalledTimes(1)
+    expect(b.props.createWorkspace).toHaveBeenCalledWith({ path: '/elsewhere/one' })
+    await act(async () => {
+      answer(workspace('one', []))
+      await first
+    })
+    await expect(first).resolves.toBe(true)
+    expect(b.props.startSession).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    // Once the first is answered, the next request is taken.
+    let third!: Promise<boolean>
+    act(() => { third = addWorkspace('/elsewhere/three') })
+    expect(b.props.createWorkspace).toHaveBeenLastCalledWith({ path: '/elsewhere/three' })
+    await act(async () => {
+      answer(workspace('three', []))
+      await third
+    })
+    expect(b.props.startSession).toHaveBeenCalledTimes(2)
+  })
+
+  it('refuses a request while the directory flow is open, and leaves the flow open', async () => {
+    const slots = withAction()
+    const b = mount({ renderSlot: slots.renderSlot, useHeaderActionCount: counted(1) })
+    fireEvent.click(screen.getByRole('button', { name: '添加工作区' }))
+    expect(screen.getByTestId('directory-flow')).toBeTruthy()
+    // An action's own dialog can ask although the action's button is disabled.
+    let outcome!: Promise<boolean>
+    act(() => { outcome = slots.owners.at(-1)!.addWorkspace('/elsewhere/project') })
+    await expect(outcome).resolves.toBe(false)
+    expect(b.props.createWorkspace).not.toHaveBeenCalled()
+    expect(b.props.startSession).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    // The flow is still open, and its own pick is adopted.
+    fireEvent.click(within(screen.getByTestId('directory-flow')).getByRole('button', { name: 'Pick directory' }))
+    await waitFor(() => { expect(b.props.startSession).toHaveBeenCalledWith(wid('created'), { clearPreviousDraft: false }) })
+    expect(b.props.createWorkspace).toHaveBeenCalledWith({ path: '/projects/picked' })
+  })
+
+  it('shows an action\'s failure in the folder-error dialog without the retry, which only the directory flow can serve', async () => {
+    const slots = withAction()
+    const b = mount({
+      renderSlot: slots.renderSlot, useHeaderActionCount: counted(1),
+      createWorkspace: vi.fn(async () => { throw new Error('the directory is gone') }),
+    })
+    fireEvent.click(slots.action())
+    await waitFor(() => { expect(slots.outcomes).toEqual([false]) })
+    const dialog = screen.getByRole('dialog', { name: '无法打开文件夹' })
+    expect(within(dialog).getByRole('alert').textContent).toBe('the directory is gone')
+    expect(within(dialog).queryByRole('button', { name: '重新选择' })).toBeNull()
+    expect(b.props.startSession).not.toHaveBeenCalled()
+    // The outcome and the busy state settle in separate updates, so wait for the button rather than race the render.
+    await waitFor(() => { expect(slots.action().disabled).toBe(false) })
+    fireEvent.click(within(dialog).getByRole('button', { name: '取消' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    // A failure of the directory flow, of its interaction or of the adoption of its pick, still offers the retry.
+    fireEvent.click(screen.getByRole('button', { name: '添加工作区' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fail flow' }))
+    expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toBe('the chooser is missing')
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '重新选择' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Pick directory' }))
+    await waitFor(() => { expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toBe('the directory is gone') })
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: '重新选择' })).toBeTruthy()
+  })
+
+  it('keeps an action where the page has no directory flow, so the header offers it alone', async () => {
+    const slots = withAction()
+    const b = mount({
+      renderSlot: slots.renderSlot, useHeaderActionCount: counted(1),
+      useDirectoryFlow: bindSnapshotSelector({ getSnapshot: () => false, subscribe: () => () => {} }),
+    })
+    expect(buttons()).toEqual(['搜索会话', '视图选项', 'Add from elsewhere'])
+    fireEvent.click(slots.action())
+    await waitFor(() => { expect(slots.outcomes).toEqual([true]) })
+    expect(b.props.startSession).toHaveBeenCalledWith(wid('created'), { clearPreviousDraft: false })
+  })
+
+  it('adds nothing for an action that answers after the region is gone', async () => {
+    const slots = withAction()
+    const b = mount({ renderSlot: slots.renderSlot, useHeaderActionCount: counted(1) })
+    const { addWorkspace } = slots.owners.at(-1)!
+    b.view.unmount()
+    await expect(addWorkspace('/elsewhere/project')).resolves.toBe(false)
+    expect(b.props.createWorkspace).not.toHaveBeenCalled()
+  })
+
+  it('renders no action in the collapsed rail, whose header keeps the add button alone', () => {
+    const slots = withAction()
+    const plain = mount({ renderSlot: slots.renderSlot, wide: false })
+    const before = markup()
+    plain.view.unmount()
+    mount({ renderSlot: slots.renderSlot, wide: false, useHeaderActionCount: counted(1) })
+    expect(slots.rendered).not.toContain('sidebar.workspaces.header.action')
+    expect(markup()).toBe(before)
+    expect(buttons()).toEqual(['添加工作区'])
   })
 })

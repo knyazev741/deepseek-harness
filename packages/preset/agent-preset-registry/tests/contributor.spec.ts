@@ -1,8 +1,9 @@
 import { Context, type Fiber } from '@deepseek-ai/cordis'
 import { SessionId, SessionSeq, type SessionEvent } from '@knyazevai/dsh-session'
+import { createLiveSession } from '@knyazevai/dsh-agent-loop-testkit'
 import type { Agent } from '@knyazevai/dsh-agent'
 import { beforeEach, onTestFinished, describe, expect, it } from 'vitest'
-import { AGENT_PRESET_PATCH_CONTRIBUTOR, type AgentPresetPatchContribution, type AgentPresetPatchContributor } from '../src/index.ts'
+import { AGENT_PRESET_PATCH_CONTRIBUTOR, type AgentPresetPatchContribution, type AgentPresetPatchContributor } from '../src/contributor.ts'
 import { harness, declare, agentOn, plugin } from './harness.ts'
 
 /** Join a child to its parent's exact standing generation. */
@@ -15,7 +16,7 @@ async function childOf(ctx: Context, id: string, parent: Agent): Promise<Agent> 
 }
 
 const toolNames = (ctx: Context, agent?: Agent): string[] =>
-  ctx.tools.schemas(agent).map(schema => schema.name).sort()
+  ctx.tools.getAll(agent).map(schema => schema.name).sort()
 
 /** Read the cross-package registry without coupling this test to service internals. */
 function contributor(ctx: Context): AgentPresetPatchContributor {
@@ -119,10 +120,10 @@ describe('agent preset patch contributions', () => {
     expect(toolNames(ctx, agent)).toEqual(['alpha'])
   })
 
-  it('ignores unrelated session events', () => {
+  it('ignores unrelated session events', async () => {
     const selected: string[] = []
     ctx.on('agent-preset/selected', (_sessionId, presetId) => selected.push(presetId))
-    const session = ctx.sessions.create(SessionId('contributor-unrelated-event'))
+    const session = await createLiveSession(ctx, { id: SessionId('contributor-unrelated-event') })
     const event: SessionEvent = { type: 'turn/start', seq: SessionSeq(0), time: 0, data: { turn: 0 } }
 
     ctx.emit('session/event', session, event)

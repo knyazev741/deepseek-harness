@@ -5,7 +5,7 @@
  * @module @knyazevai/dsh-fs/types
  */
 
-import { HarnessError } from '@knyazevai/dsh-llm'
+import { HarnessError } from '@knyazevai/dsh-error'
 import type { Branded } from '@knyazevai/dsh-brand'
 
 /**
@@ -141,6 +141,18 @@ export interface FsWriteOutcome {
   before: string | null
   /** The file's content AFTER the write, LF-normalized to share `before`'s diff basis. */
   after: string
+}
+
+/**
+ * Outcome of a full-file byte write. Bytes carry no diff basis, so the outcome
+ * reports only what the write produced: a caller that needs the previous
+ * content reads it first.
+ */
+export interface FsWriteBytesOutcome {
+  /** Whether the write created a new file or replaced an existing one. */
+  operation: 'create' | 'update'
+  /** Opaque version of the file after the write. */
+  version: FsVersion
 }
 
 /** A literal-replacement edit request. */

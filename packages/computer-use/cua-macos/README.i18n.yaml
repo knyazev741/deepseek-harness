@@ -1,0 +1,52 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/computer-use/cua-macos/README.md
+/:
+  en: a1503331d3f35516
+  zh: fcb8e5220ff732e1
+/knyazevai-dsh-cua-macos:
+  en: e5e0366efaf1f59a
+  zh: 62dcd5cfaa0ece40
+/knyazevai-dsh-cua-macos/summary:
+  en: edb9818e51a8ef09
+  zh: 12d4088d9c3b9fb9
+/knyazevai-dsh-cua-macos/table-of-contents:
+  en: 99f658fd899bdda6
+  zh: e2f25fa656cba592
+/knyazevai-dsh-cua-macos/use-this-package:
+  en: 3b44951d09291046
+  zh: c2b0b2da76d129c6
+/knyazevai-dsh-cua-macos/use-this-package/connect-an-external-execution-environment:
+  en: 138c8c9aeacca811
+  zh: 8f66072e1f3acb6a
+/knyazevai-dsh-cua-macos/understand-the-implementation:
+  en: ae26094236275d47
+  zh: 0c2441d1c66cd6a9
+/knyazevai-dsh-cua-macos/further-exploration:
+  en: ff9fac614001a98f
+  zh: 329678941154aaea
+/knyazevai-dsh-cua-macos/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/knyazevai-dsh-cua-macos/model-experience/native-application-operations:
+  en: ab7cba4a42334ab9
+  zh: f77cd9d84624b6c2
+/knyazevai-dsh-cua-macos/model-experience/native-application-operations/what-the-model-sees:
+  en: 424fd9288416405a
+  zh: 62f421d128aaf72d
+/knyazevai-dsh-cua-macos/model-experience/native-application-operations/what-the-model-sees/ptc-operation-guidance-verbatim:
+  en: 9142df90fd94ef91
+  zh: cad17384c7f7452b
+/knyazevai-dsh-cua-macos/model-experience/native-application-operations/token-effect:
+  en: c452e6f52d6a09af
+  zh: b3fb247f69a1ef11
+/knyazevai-dsh-cua-macos/model-experience/native-application-operations/kv-cache-effect:
+  en: a2c9acb5a4320dda
+  zh: e8d1586af60215c4
+/knyazevai-dsh-cua-macos/known-limitations-and-deferred-work:
+  en: b157fae5d8047ef0
+  zh: 7428fb25c46ea25c
+/knyazevai-dsh-cua-macos/known-limitations-and-deferred-work/dev-note:
+  en: b836f01bd0bceb4a
+  zh: 8122fa08b2aa95fa

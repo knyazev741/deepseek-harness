@@ -15,8 +15,8 @@
   en: d152484eb41ac6b4
   zh: 09388d293f9be9cb
 /knyazevai-dsh-llm/use-this-package:
-  en: b6259a28a0fa875c
-  zh: 174d3b73a117c3d0
+  en: 3eafc29d9317b408
+  zh: a1d25a55296b9e82
 /knyazevai-dsh-llm/use-this-package/when-to-choose-it:
   en: c3ecb5a1421f27db
   zh: 4bbd3c0e513845e1
@@ -24,8 +24,8 @@
   en: 09b2d6442e62e2f9
   zh: 226c831f92a81dd4
 /knyazevai-dsh-llm/use-this-package/what-you-can-do:
-  en: a014fceea3118b3b
-  zh: 7c33b96d110480e1
+  en: 99eb5b0bec4a26e3
+  zh: a18749a8bbf2a5ef
 /knyazevai-dsh-llm/use-this-package/failures-and-recovery:
   en: 0df9f49af5192649
   zh: 759fb7d264f775d7
@@ -36,17 +36,17 @@
   en: 12d0444c18a397c7
   zh: 9d4a5468b4bb7fcd
 /knyazevai-dsh-llm/understand-the-implementation/source-map:
-  en: fbdadaf319e03d9c
-  zh: edec7c5ef22b37ac
+  en: 13f0803ad4a33ca0
+  zh: 3d82860133af4b08
 /knyazevai-dsh-llm/understand-the-implementation/main-flow:
-  en: c95d4947745e39bb
-  zh: ec37b969f27629e2
+  en: ab61a5690bb952b7
+  zh: 7871331fb37ae2bc
 /knyazevai-dsh-llm/understand-the-implementation/invariants:
   en: 0163a050239248e5
   zh: 885c95bedcbe2ff4
 /knyazevai-dsh-llm/further-exploration:
-  en: 37e1d696afef8a88
-  zh: 81f99c4507663cad
+  en: 10d2da13fed5c7d5
+  zh: 366a2bac39e242ac
 /knyazevai-dsh-llm/model-experience:
   en: fa5677003ad6bc0a
   zh: ba33cfc860d9c37c
@@ -54,8 +54,8 @@
   en: a81634136baef72f
   zh: b92dda883986b0e1
 /knyazevai-dsh-llm/known-limitations-and-deferred-work:
-  en: c165e91a2a2356f7
-  zh: 86533d642282c2fd
+  en: c4719379d14eda84
+  zh: 21a9b4399a3ea83b
 /knyazevai-dsh-llm/known-limitations-and-deferred-work/dev-note:
   en: ecbc333b88e14d88
   zh: 77c725d92efd8646

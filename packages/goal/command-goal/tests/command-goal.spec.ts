@@ -6,10 +6,12 @@ import type { Agent, AgentStatus } from '@knyazevai/dsh-agent'
 import CommandRuntime from '@knyazevai/dsh-commands'
 import GoalService from '@knyazevai/dsh-goal'
 import { GoalError, type GoalRef } from '@knyazevai/dsh-goal'
-import SessionStore, { Session, type SessionId, type SessionEvent } from '@knyazevai/dsh-session'
+import type { Session, SessionId, SessionEvent } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import * as commandGoal from '@knyazevai/dsh-command-goal'
-import { unsupportedModel, createInboxStub } from '@knyazevai/dsh-agent-loop-testkit'
+import { createLiveSession, unsupportedModel, createInboxStub, registerTestAgent } from '@knyazevai/dsh-agent-loop-testkit'
 import { brandString } from '@knyazevai/dsh-brand'
 
 interface Harness {
@@ -20,9 +22,9 @@ interface Harness {
 }
 
 /** Build a live idle agent accepted by the exact-identity goal service. */
-function stubAgent(ctx: Context, id: string): { agent: Agent; session: Session } {
+async function stubAgent(ctx: Context, id: string): Promise<{ agent: Agent; session: Session }> {
   // Store-created: the command executor durably logs lifecycle events on it.
-  const session = ctx.sessions.create(brandString<SessionId>(id))
+  const session = await createLiveSession(ctx, { id: brandString<SessionId>(id) })
   const inbox = createInboxStub()
   let status: AgentStatus = 'idle'
   const agent: Agent = {
@@ -48,13 +50,14 @@ function stubAgent(ctx: Context, id: string): { agent: Agent; session: Session }
 async function harness(): Promise<Harness> {
   const ctx = new Context()
   await ctx.plugin(SessionStore)
+  await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(CommandRuntime)
   await ctx.plugin(AgentRegistry)
   await ctx.plugin(GoalService)
   const plugin = await ctx.plugin(commandGoal)
-  const { agent, session } = stubAgent(ctx, `command-goal-${Math.random()}`)
-  await ctx.agents.register(agent)
+  const { agent, session } = await stubAgent(ctx, `command-goal-${Math.random()}`)
+  await registerTestAgent(ctx, agent)
   return { ctx, agent, session, plugin }
 }
 

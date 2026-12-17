@@ -1,13 +1,20 @@
-/** Release family discovery, publish order, tag naming, and the bump judgements. */
+/** Release family discovery, publish order, tag naming, and version planning. */
 
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { officialClientBuildEnvironment, writeClientBuildRecord } from '../client-build-environment.ts'
+import {
+  EXPERIMENTAL_PACKAGE_NAME_EXCEPTIONS,
+  EXPERIMENTAL_PACKAGE_NAME_PREFIX,
+  isPublicExperimentalPackageDirectory,
+  LEGACY_PREFIXED_EXPERIMENTAL_PACKAGE_DIRECTORIES,
+} from '../experimental-package-policy.ts'
 import { ON_DEMAND_BUNDLES } from '../../packages/util/official-bundles/src/bundles.ts'
 import { releaseFamily, type ReleaseMember } from './families.ts'
-import { compareVersions, nextVendorVersion, planShared, reachesPayload } from './bump.ts'
+import { compareVersions, nextVendorVersion, planPerPackage, planShared } from './bump.ts'
 
 /**
  * A release member standing in for a manifest on disk.
@@ -44,79 +51,25 @@ afterEach(() => {
 })
 
 describe('release families', () => {
-  it('publishes all current experimental packages', () => {
-    const members = releaseFamily('dsh').members(resolve(import.meta.dirname, '../..'))
+  it('publishes every public experimental package under its declared name in manifest path order', () => {
+    const expected = [
+      ...Object.keys(EXPERIMENTAL_PACKAGE_NAME_EXCEPTIONS),
+      ...LEGACY_PREFIXED_EXPERIMENTAL_PACKAGE_DIRECTORIES,
+    ]
+      .filter(directory => isPublicExperimentalPackageDirectory(directory))
+      .map(directory => `${directory}/package.json`)
+      .sort()
+      .map((path) => {
+        const directory = dirname(path)
+        const name = EXPERIMENTAL_PACKAGE_NAME_EXCEPTIONS[directory]
+          ?? `${EXPERIMENTAL_PACKAGE_NAME_PREFIX}${basename(directory)}`
+        return { directory, name }
+      })
 
+    const members = releaseFamily('dsh').members(resolve(import.meta.dirname, '../..'))
     expect(members
       .filter(member => member.directory.startsWith('packages/experimental/'))
-      .map(member => member.name)).toEqual([
-      '@knyazevai/dsh-action-cards',
-      '@knyazevai/dsh-experimental-api-speech-to-text',
-      '@knyazevai/dsh-experimental-auto-review',
-      '@knyazevai/dsh-experimental-badge-skill-bundle',
-      '@knyazevai/dsh-experimental-browser-use-chrome-devtools-mcp',
-      '@knyazevai/dsh-experimental-browser-use-playwright-mcp',
-      '@knyazevai/dsh-experimental-browser-use-runtime',
-      '@knyazevai/dsh-experimental-browser-use-stagehand-native',
-      '@knyazevai/dsh-experimental-claude-code-mods',
-      '@knyazevai/dsh-client-ui-action-cards',
-      '@knyazevai/dsh-experimental-client-ui-claude-code-mods',
-      '@knyazevai/dsh-experimental-client-ui-cot-translation',
-      '@knyazevai/dsh-client-ui-creation-recommendations',
-      '@knyazevai/dsh-experimental-client-ui-forge',
-      '@knyazevai/dsh-client-ui-plugin-recommendations',
-      '@knyazevai/dsh-experimental-client-ui-stats',
-      '@knyazevai/dsh-experimental-client-ui-voice-input',
-      '@knyazevai/dsh-experimental-computer-use-cua-driver-mcp',
-      '@knyazevai/dsh-experimental-computer-use-cua-driver-native',
-      '@knyazevai/dsh-experimental-cot-translation-bundle',
-      '@knyazevai/dsh-creation-recommendations',
-      '@knyazevai/dsh-cua-bundle',
-      '@knyazevai/dsh-cua-macos',
-      '@knyazevai/dsh-cua-mcp',
-      '@knyazevai/dsh-cua-windows',
-      '@knyazevai/dsh-cua',
-      '@knyazevai/dsh-deepseek-chat-import',
-      '@knyazevai/dsh-experimental-forge-bundle',
-      '@knyazevai/dsh-experimental-forge-github',
-      '@knyazevai/dsh-forge-gitlab',
-      '@knyazevai/dsh-experimental-forge-session',
-      '@knyazevai/dsh-experimental-forge',
-      '@knyazevai/dsh-hook-protocol',
-      '@knyazevai/dsh-hooks-claude-code',
-      '@knyazevai/dsh-hooks-codex',
-      '@knyazevai/dsh-experimental-inspector-profile',
-      '@knyazevai/dsh-experimental-inspector',
-      '@knyazevai/dsh-experimental-liveshare-protocol',
-      '@knyazevai/dsh-experimental-liveshare',
-      '@knyazevai/dsh-personalized-recommendations',
-      '@knyazevai/dsh-experimental-plugin-market-bundle',
-      '@knyazevai/dsh-plugin-recommendations',
-      '@knyazevai/dsh-experimental-ralph-bundle',
-      '@knyazevai/dsh-experimental-session-inspector',
-      '@knyazevai/dsh-experimental-session-search',
-      '@knyazevai/dsh-session-title-all-prompts-llm',
-      '@knyazevai/dsh-experimental-session-titles-bundle',
-      '@knyazevai/dsh-skill-badge',
-      '@knyazevai/dsh-experimental-speech-to-text-sensevoice',
-      '@knyazevai/dsh-experimental-speech-to-text',
-      '@knyazevai/dsh-experimental-subagent-oar',
-      '@knyazevai/dsh-experimental-terminal-bundle',
-      '@knyazevai/dsh-terminal-panel',
-      '@knyazevai/dsh-timeline',
-      '@knyazevai/dsh-tool-ralph',
-      '@knyazevai/dsh-tool-session-query',
-      '@knyazevai/dsh-experimental-tool-subagent-oar',
-      '@knyazevai/dsh-tool-terminal',
-      '@knyazevai/dsh-experimental-tool-worktree',
-      '@knyazevai/dsh-experimental-translator',
-      '@knyazevai/dsh-experimental-voice-input-bundle',
-      '@knyazevai/dsh-webhook-github',
-      '@knyazevai/dsh-webhook',
-      '@knyazevai/dsh-experimental-webworker-packer',
-      '@knyazevai/dsh-experimental-webworker-runtime',
-      '@knyazevai/dsh-experimental-worktree',
-    ])
+      .map(({ directory, name }) => ({ directory, name }))).toEqual(expected)
   })
 
   it('excludes private applications from the publish set', () => {
@@ -415,7 +368,7 @@ describe('release families', () => {
     expect(() => { vendor.validatePayload(vendored, []) }).toThrow(/empty tarball/)
   })
 
-  it('requires the installed package payload the staging hook supplies', () => {
+  it('requires the installed package payload the build stages', () => {
     const dsh = releaseFamily('dsh')
     const installed = member('apps/cli', '@knyazevai/dsh')
 
@@ -428,6 +381,11 @@ describe('release families', () => {
       .toThrow(/@knyazevai\/dsh packed no source/)
     expect(() => { dsh.validatePayload(installed, ['package/lib/index.js', ...docs, 'package/src/bin.ts']) })
       .not.toThrow()
+  })
+
+  it('requires a staged documentation tree only for the family that publishes it', () => {
+    expect(releaseFamily('dsh').requiresStagedDshDocs).toBe(true)
+    expect(releaseFamily('vendor').requiresStagedDshDocs).toBe(false)
   })
 
   it('drives the installed entry only for the family that publishes one', () => {
@@ -462,6 +420,35 @@ describe('vendored version baseline', () => {
     expect(nextVendorVersion('4.0.0-rc.7', '4.0.1-rc.1')).toBe('4.0.1')
     expect(nextVendorVersion('4.0.0-rc.7', '4.0.1')).toBe('4.0.2')
   })
+
+  it('reads every member at the last Cordis release tag, not at its own tags', () => {
+    const root = mkdtempSync(join(tmpdir(), 'dsh-release-vendor-'))
+    roots.push(root)
+    const git = (...args: string[]) => execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', ...args])
+    const manifest = (directory: string, name: string, version: string) => {
+      write(join(root, directory, 'package.json'), `${JSON.stringify({ name, version })}\n`)
+    }
+    git('init', '-q')
+    manifest('vendor/cordis', '@deepseek-ai/cordis', '4.2.0-alpha.1')
+    manifest('vendor/cosmokit', '@deepseek-ai/cosmokit', '1.10.0-alpha.1')
+    git('add', '-A')
+    git('commit', '-q', '-m', 'release')
+    // Only the Cordis tag marks the release; cosmokit's own newest tag is older.
+    git('tag', 'vendor-cordis-v4.2.0-alpha.1')
+    git('tag', 'vendor-cosmokit-v1.8.6-alpha.2')
+    manifest('vendor/im/core', '@deepseek-ai/cordis-plugin-im-core', '5.0.0-alpha.0')
+    git('add', '-A')
+    git('commit', '-q', '-m', 'add im')
+
+    const members = releaseFamily('vendor').members(root)
+    const planned = planPerPackage(releaseFamily('vendor'), root, members, 'alpha.2')
+
+    expect(planned.map(entry => [entry.label, entry.to])).toEqual([
+      ['vendor/cordis', '4.2.0-alpha.2'],
+      ['vendor/cosmokit', '1.10.0-alpha.2'],
+      ['vendor/im/core', '5.0.1-alpha.2'],
+    ])
+  })
 })
 
 describe('version precedence', () => {
@@ -488,39 +475,5 @@ describe('version precedence', () => {
     expect(compareVersions('4.0.1-rc', '4.0.1-rc.1')).toBeLessThan(0)
     expect(compareVersions('4.0.2', '4.0.1')).toBeGreaterThan(0)
     expect(compareVersions('4.0.1-rc.1', '4.0.1-rc.1')).toBe(0)
-  })
-})
-
-describe('payload change judgement', () => {
-  const sourceShipping = member('vendor/cosmokit', '@deepseek-ai/cosmokit', {
-    files: ['lib/index.js', 'lib/types/**/*.d.ts', 'src'],
-  })
-  const buildOutputOnly = member('vendor/cordis', '@deepseek-ai/cordis', {
-    files: ['lib/index.js', 'lib/types/**/*.d.ts', 'bin.js'],
-  })
-
-  it('counts the manifest and the files npm always publishes', () => {
-    expect(reachesPayload(sourceShipping, 'vendor/cosmokit/package.json')).toBe(true)
-    expect(reachesPayload(sourceShipping, 'vendor/cosmokit/README.md')).toBe(true)
-    expect(reachesPayload(sourceShipping, 'vendor/cosmokit/src/index.ts')).toBe(true)
-  })
-
-  it('counts build inputs for a package whose payload is build output', () => {
-    // cordis publishes lib/ only, and lib/ is not tracked: without this, a real
-    // source change reads as "nothing changed" and the next publish fails on a
-    // version whose bytes moved.
-    expect(reachesPayload(buildOutputOnly, 'vendor/cordis/src/context.ts')).toBe(true)
-    expect(reachesPayload(buildOutputOnly, 'vendor/cordis/tsconfig.json')).toBe(true)
-  })
-
-  it('ignores paths no tarball carries', () => {
-    expect(reachesPayload(sourceShipping, 'vendor/cosmokit/tests/unit.spec.ts')).toBe(false)
-    expect(reachesPayload(sourceShipping, 'vendor/cosmokit/CHANGELOG.md')).toBe(false)
-    // The README pattern is deliberately loose: over-reporting a change costs one
-    // unnecessary patch bump, while under-reporting fails the next publish on a
-    // version whose bytes moved.
-    expect(reachesPayload(sourceShipping, 'vendor/cosmokit/README.i18n.yaml')).toBe(true)
-    expect(reachesPayload(member('packages/a/library', '@knyazevai/dsh-library', { files: ['lib/index.js'] }),
-      'packages/a/library/tests/library.spec.ts')).toBe(false)
   })
 })

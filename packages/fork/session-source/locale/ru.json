@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session source",
+    "description": "Записывает и проецирует маркер источника сессии GitHub Actions."
+  }
+}

@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-client-ui-file-actions",
   "description": "Original-file saving and image clipboard actions for Web and Desktop",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -34,8 +34,7 @@
       "inject": [
         "@knyazevai/dsh-client-locale",
         "@knyazevai/dsh-client-ui-context-menu",
-        "@knyazevai/dsh-api-workspace-files",
-        "@knyazevai/dsh-api-session-controller"
+        "@knyazevai/dsh-api-workspace-files"
       ],
       "platform": "web"
     }
@@ -50,11 +49,10 @@
   },
   "devDependencies": {
     "@knyazevai/dsh-brand": "workspace:*",
-    "react": "^18.2.0",
+    "react": "^19.3.1",
     "@knyazevai/dsh-client-ui-primitives": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~",
     "@knyazevai/dsh-client-ui-slots": "workspace:*",
-    "@knyazevai/dsh-api-session-controller": "workspace:*",
     "@knyazevai/dsh-client-test-runtime": "workspace:*",
     "@knyazevai/dsh-util-file-drag": "workspace:*",
     "@knyazevai/dsh-client-locale": "workspace:*",

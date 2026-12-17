@@ -98,7 +98,7 @@ describe('stale task-tree reminders', () => {
       await call('timeline_tasks', {
         tasks: [{ id: 'review', status: 'active', note: 'The user asked to continue timer recovery.' }],
       })
-      const signal = f.adapter.main[0]?.signal
+      const signal = f.mainRequestSignal()
       if (signal === undefined) throw new Error('The main request must carry its turn signal')
       const assembly = await f.ctx.systemPrompt.assemble({
         scope: f.agent,

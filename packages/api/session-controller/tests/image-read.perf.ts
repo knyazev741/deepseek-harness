@@ -12,12 +12,14 @@ import { performance } from 'node:perf_hooks'
 import { fileURLToPath } from 'node:url'
 import { crc32, deflateSync } from 'node:zlib'
 import { Context } from '@deepseek-ai/cordis'
+import { createLiveSession, MemorySessionDataService } from '@knyazevai/dsh-agent-loop-testkit'
 import { LocalAttachmentStore } from '@knyazevai/dsh-attachment-local'
 import type { ImageAttachmentRef } from '@knyazevai/dsh-attachment'
 import { brandString } from '@knyazevai/dsh-brand'
 import type { MessageId, ToolCallId } from '@knyazevai/dsh-llm'
 import { AssistantStreamAccumulator } from '@knyazevai/dsh-llm/assistant-stream'
-import SessionStore, { type SessionId, type Session } from '@knyazevai/dsh-session'
+import { type SessionId, type Session } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
 import SessionQueryEngine from '@knyazevai/dsh-session-query'
 import { ApiSessionAgentController } from '../src/agent.ts'
 import { SessionCommandController } from '../src/commands.ts'
@@ -163,13 +165,14 @@ async function measure(workload: keyof typeof WORKLOADS) {
   const ctx = new Context()
   try {
     await ctx.plugin(SessionStore)
+    await ctx.plugin(MemorySessionDataService)
     await ctx.plugin(ImageReadSessionQuery)
     await ctx.plugin(LocalAttachmentStore, { dshHome: root })
     const refs: ImageAttachmentRef[] = []
     for (let ordinal = 0; ordinal < WORKLOADS[workload].images; ordinal++) {
       refs.push(await ctx.attachments.saveImage({ data: image(ordinal), mediaType: 'image/png' }))
     }
-    const session = ctx.sessions.create(brandString<SessionId>('synthetic-image-history'), { meta: { cwd: '/synthetic-image-history' } })
+    const session = await createLiveSession(ctx, { id: brandString<SessionId>('synthetic-image-history'), meta: { cwd: '/synthetic-image-history' } })
     populate(session, WORKLOADS[workload].turns, refs)
     let timing: Timings = {
       historyObservations: 0, historyQueries: 0, historySnapshots: 0,
@@ -300,7 +303,7 @@ async function measure(workload: keyof typeof WORKLOADS) {
 }
 
 for (const specifier of [
-  '@deepseek-ai/cordis', '@knyazevai/dsh-attachment-local', '@knyazevai/dsh-session', '@knyazevai/dsh-session-query',
+  '@deepseek-ai/cordis', '@knyazevai/dsh-attachment-local', '@knyazevai/dsh-session-store', '@knyazevai/dsh-session-query',
 ]) {
   assert.match(import.meta.resolve(specifier), /\/lib\/.*\.js$/, `${specifier} must resolve to built JavaScript`)
 }

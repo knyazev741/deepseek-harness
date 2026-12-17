@@ -13,7 +13,7 @@ import type {
 } from '@knyazevai/dsh-client-ui-conversation/client'
 import { createSnapshotStore } from '@knyazevai/dsh-client-store'
 import { bindSnapshotSelector, conversationSnapshot, makeTranslate, sessionSnapshot } from '@knyazevai/dsh-client-test-runtime'
-import type { RenderFactorySlot, SessionAreaProps } from '@knyazevai/dsh-client-ui-slots'
+import type { RenderFactorySlot, SessionAreaProps } from '@knyazevai/dsh-client-ui-slots/client'
 import type { SessionId } from '@knyazevai/dsh-session/types'
 import { brandString } from '@knyazevai/dsh-brand'
 import { en } from '../src/client/locales.ts'

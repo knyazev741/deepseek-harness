@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-client-ui-sidebar-right",
   "description": "Right Sidebar: the docking surface's session-bound state, its panel and header expand control, and the navigation service over it",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -35,7 +35,8 @@
         "@knyazevai/dsh-client-ui-layout",
         "@knyazevai/dsh-client-ui-session",
         "@knyazevai/dsh-client-shortcuts",
-        "@knyazevai/dsh-client-ui-context-menu"
+        "@knyazevai/dsh-client-ui-context-menu",
+        "@knyazevai/dsh-client-ui-responsive"
       ],
       "platform": "web"
     }
@@ -65,15 +66,16 @@
     "@knyazevai/dsh-session": "workspace:*",
     "@testing-library/react": "^16.3.3",
     "@types/picomatch": "^4.0.3",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "picomatch": "^4.0.7",
     "clsx": "^2.0.0",
     "@knyazevai/dsh-util-crypto": "workspace:*",
     "zod": "4.6.6",
     "@knyazevai/dsh-client-shortcuts": "workspace:*",
     "@knyazevai/dsh-brand": "workspace:*",
-    "@knyazevai/dsh-client-ui-context-menu": "workspace:*"
+    "@knyazevai/dsh-client-ui-context-menu": "workspace:*",
+    "@knyazevai/dsh-client-ui-responsive": "workspace:*"
   },
   "files": [
     "locale/*.json",

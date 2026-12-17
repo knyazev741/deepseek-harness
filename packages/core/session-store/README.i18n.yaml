@@ -1,0 +1,106 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/core/session-store/README.md
+/:
+  en: 54dedea99ec5492c
+  zh: 23b29cb5d738dadb
+/knyazevai-dsh-session-store:
+  en: 68138965853bbe94
+  zh: d026e770dc57671a
+/knyazevai-dsh-session-store/summary:
+  en: 5f6d384bd5498705
+  zh: 3dc9178ad7bf8770
+/knyazevai-dsh-session-store/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 09388d293f9be9cb
+/knyazevai-dsh-session-store/use-this-package:
+  en: b232ed4c2a1e600d
+  zh: a63878568941525d
+/knyazevai-dsh-session-store/use-this-package/when-to-choose-it:
+  en: b3419cdc3523ff5e
+  zh: 53d47930591eaa97
+/knyazevai-dsh-session-store/use-this-package/minimal-configuration:
+  en: 790f11673eb73bd3
+  zh: 5132c0ca6a4ae160
+/knyazevai-dsh-session-store/use-this-package/exports:
+  en: 2e873f988d62ff02
+  zh: e5efd0a91815b08b
+/knyazevai-dsh-session-store/use-this-package/create-and-inspect-sessions:
+  en: 3154d51706eea404
+  zh: f1f86c7f833cc021
+/knyazevai-dsh-session-store/use-this-package/interface-and-class-names:
+  en: c7dd347b78f98542
+  zh: 96fa7b49247cf27b
+/knyazevai-dsh-session-store/use-this-package/validate-a-log:
+  en: 26016510ed0e75b4
+  zh: 76bd6be90a5f630f
+/knyazevai-dsh-session-store/use-this-package/append-and-derive:
+  en: 6d6ee31bef17c81a
+  zh: 9fca8aa09c369b5d
+/knyazevai-dsh-session-store/use-this-package/read-the-log:
+  en: 5d99dbe4918f12c7
+  zh: c2c0d2d74a729ec7
+/knyazevai-dsh-session-store/use-this-package/write-experimental-plugin-records:
+  en: 5b9c9e95f60e9518
+  zh: 22209e0c34c55e1c
+/knyazevai-dsh-session-store/use-this-package/fork-a-session:
+  en: a369759ca957dc09
+  zh: ba1998bb99519fc3
+/knyazevai-dsh-session-store/use-this-package/flush-durable-state:
+  en: 70a7673145c851ad
+  zh: 0dd1667d9518993d
+/knyazevai-dsh-session-store/understand-the-implementation:
+  en: ce7e776e9d516bdb
+  zh: 59d2751743db7795
+/knyazevai-dsh-session-store/understand-the-implementation/design-concept:
+  en: 45399e9efb4c51a7
+  zh: 1a9b2dc3497c1e39
+/knyazevai-dsh-session-store/understand-the-implementation/source-map:
+  en: e64abfa237027f1b
+  zh: 74dc367754faf0bc
+/knyazevai-dsh-session-store/understand-the-implementation/append-validation:
+  en: 6a3c112126fb8db7
+  zh: 995e299f87426ceb
+/knyazevai-dsh-session-store/understand-the-implementation/derived-history:
+  en: bec13b42722b238d
+  zh: 05a587a33df11a2d
+/knyazevai-dsh-session-store/understand-the-implementation/the-request-header:
+  en: 62056d72ff5c78be
+  zh: 2024bc62bc381bc1
+/knyazevai-dsh-session-store/further-exploration:
+  en: 23bbe2a7b1853cb4
+  zh: 2bb9c86a8df57922
+/knyazevai-dsh-session-store/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/knyazevai-dsh-session-store/model-experience/derived-message-history:
+  en: 3005f28ded3b28ea
+  zh: daaddc6df470b396
+/knyazevai-dsh-session-store/model-experience/derived-message-history/what-the-model-sees:
+  en: 30ccd8296306b132
+  zh: 19efa5a43745585c
+/knyazevai-dsh-session-store/model-experience/derived-message-history/token-effect:
+  en: 05e088199dac7f98
+  zh: 35868b5fb768e240
+/knyazevai-dsh-session-store/model-experience/derived-message-history/kv-cache-effect:
+  en: 6c8079c7de029ed4
+  zh: 634d6f93ce6373c4
+/knyazevai-dsh-session-store/model-experience/logged-request-header:
+  en: 5397f067293a55cd
+  zh: 1dcc30d0c214f175
+/knyazevai-dsh-session-store/model-experience/logged-request-header/what-the-model-sees:
+  en: a12dc8e1bf74f244
+  zh: 7f4a3d4ef8379925
+/knyazevai-dsh-session-store/model-experience/logged-request-header/token-effect:
+  en: 310b8f36a86443e5
+  zh: 906c4da8d03c5966
+/knyazevai-dsh-session-store/model-experience/logged-request-header/kv-cache-effect:
+  en: 5eb30cfb410d52c0
+  zh: da56365b8ab896da
+/knyazevai-dsh-session-store/known-limitations-and-deferred-work:
+  en: b67ed986feddd0e9
+  zh: a8acef2b2f18b603
+/knyazevai-dsh-session-store/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 3bb0c20c93f16f98

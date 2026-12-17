@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-subagent-claude-code",
   "description": "One-shot Claude Code subagent provider over the official Agent SDK",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -74,7 +74,8 @@
     "@knyazevai/dsh-timeout": "workspace:*",
     "@knyazevai/dsh-tool-jobs": "workspace:*",
     "@knyazevai/dsh-tools": "workspace:*",
-    "@knyazevai/dsh-agent-loop-testkit": "workspace:*"
+    "@knyazevai/dsh-agent-loop-testkit": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*"
   },
   "icon": "./icon.svg"
 }

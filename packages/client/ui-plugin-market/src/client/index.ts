@@ -18,7 +18,7 @@ import { DiscoverController } from './market-store.ts'
 export type { DiscoverFace, DiscoverState } from './market-store.ts'
 export type { PluginMarketLocaleKey } from './locales.ts'
 
-declare module '@knyazevai/dsh-client-ui-slots' {
+declare module '@knyazevai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** Discover tab copy. */
     'pluginMarket': PluginMarketLocaleKey

@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-terminal-bash",
   "description": "Persistent shell PTY backend over the DeepSeek Harness subprocess terminal primitive",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -55,10 +55,12 @@
     "@knyazevai/dsh-sandbox": "workspace:*",
     "@knyazevai/dsh-sandbox-policy": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
     "@knyazevai/dsh-subprocess": "workspace:*",
     "@knyazevai/dsh-subprocess-local": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~",
-    "@knyazevai/dsh-working-directory": "workspace:*"
+    "@knyazevai/dsh-working-directory": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*"
   }
 }

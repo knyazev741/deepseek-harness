@@ -16,7 +16,7 @@ Each package entry labels its data with three identifiers: `inject` lists the se
 
 - `inject`: `agents` · `llm` · `sessionPersistence` · `sessions`
 - `refs`: `Stream` (`@agentclientprotocol/sdk`)
-- `source`: [`packages/acp/acp/src/index.ts:74`](../packages/acp/acp/src/index.ts)
+- `source`: [`packages/acp/acp/src/index.ts`](../packages/acp/acp/src/index.ts)
 
 ```ts config-catalog
 /** Plugin config: the provider/model selection used for each ACP-created agent. */
@@ -33,13 +33,35 @@ export interface AcpConfig {
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-acp -->
 
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-action-cards -->
+<a id="knyazevaidsh-action-cards"></a>
+
+## `@knyazevai/dsh-action-cards`
+
+- `inject`: `agents` · `sessionProjections` · `remoteAccess`
+- `refs`: `Volatile` (`@deepseek-ai/cordis`)
+- `source`: [`packages/interaction/action-cards/src/index.ts`](../packages/interaction/action-cards/src/index.ts)
+
+```ts config-catalog
+/** The user switch for the skills that offer cards. */
+export interface Config {
+  /**
+   * List the skills that kinds register through `skillProvider` in later skill catalogs; Settings → General edits it.
+   * Off, those skills can be neither listed nor loaded, while a card block the model still writes becomes a card.
+   * Defaults to `true`.
+   */
+  enabled: Volatile<boolean>
+}
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-action-cards -->
+
 <!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-agent-default-model -->
 <a id="knyazevaidsh-agent-default-model"></a>
 
 ## `@knyazevai/dsh-agent-default-model`
 
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/core/agent-default-model/src/index.ts:25`](../packages/core/agent-default-model/src/index.ts)
+- `source`: [`packages/core/agent-default-model/src/index.ts`](../packages/core/agent-default-model/src/index.ts)
 
 ```ts config-catalog
 /** Default model selection supplied by plugin configuration. */
@@ -60,7 +82,7 @@ export interface Config {
 ## `@knyazevai/dsh-agent-instructions`
 
 - `inject`: `agents` · `workingDirectory`
-- `source`: [`packages/context/agent-instructions/src/config.ts:18`](../packages/context/agent-instructions/src/config.ts)
+- `source`: [`packages/context/agent-instructions/src/config.ts`](../packages/context/agent-instructions/src/config.ts)
 
 ```ts config-catalog
 /** User-facing workspace instruction loader configuration. */
@@ -94,9 +116,9 @@ export interface Config {
 
 ## `@knyazevai/dsh-agent-loop`
 
-- `inject`: `agents` · `sessions` · `llm` · `tools` · `systemPrompt` · `sessionProjections`
-- `refs`: [`AgentOptions`](subsystems/core.md) · [`SessionId`](subsystems/core.md) · `Volatile` (`@deepseek-ai/cosmokit`)
-- `source`: [`packages/core/agent-loop/src/index.ts:252`](../packages/core/agent-loop/src/index.ts)
+- `inject`: `agents` · `sessions` · `llm` · `tools` · `systemPrompt` · `sessionProjections` · `sessionData`
+- `refs`: `Volatile` (`@deepseek-ai/cosmokit`)
+- `source`: [`packages/core/agent-loop/src/index.ts`](../packages/core/agent-loop/src/index.ts)
 
 ```ts config-catalog
 /** Agent-loop plugin configuration. */
@@ -106,17 +128,11 @@ export interface Config {
    * omission defaults to {@link DEFAULT_MAX_PARALLEL_TOOL_CALLS}.
    */
   maxParallelToolCalls: Volatile<number>
-  /** Agents created or resumed at plugin startup; a resumed agent records its configured route as the Session's model selection. */
-  agents: (AgentOptions & {
-    /** Stable config label used in logs and as the fresh combined-id prefix. */
-    id: string
-    /** Optional stable identity; remounts resume its materialized history, while first use creates it fresh. */
-    sessionId?: SessionId
-    /** Optional workspace for a fresh session. */
-    cwd?: string
-    /** Persisted session to resume instead of creating a fresh session. */
-    resumeSessionId?: SessionId
-  })[]
+  /**
+   * Ignored at startup. Falsy values and empty arrays are silent. Other values produce one warning per load.
+   * @deprecated Create and resume Agents through `ctx.agents`.
+   */
+  agents?: unknown
 }
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-agent-loop -->
@@ -128,7 +144,7 @@ export interface Config {
 
 - `inject`: `agentPresets`
 - `refs`: [`PresetDefinition`](../packages/preset/agent-preset-registry/src/index.ts)
-- `source`: [`packages/preset/agent-preset/src/index.ts:9`](../packages/preset/agent-preset/src/index.ts)
+- `source`: [`packages/preset/agent-preset/src/index.ts`](../packages/preset/agent-preset/src/index.ts)
 
 ```ts config-catalog
 /** Definition submitted to the preset registry. */
@@ -143,13 +159,13 @@ export type Config = PresetDefinition
 
 - `inject`: `loader` · `sessionProjections` · `agents`
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/preset/agent-preset-registry/src/preset.ts:13`](../packages/preset/agent-preset-registry/src/preset.ts)
+- `source`: [`packages/preset/agent-preset-registry/src/preset.ts`](../packages/preset/agent-preset-registry/src/preset.ts)
 
 ```ts config-catalog
 /** Registry selection policy. */
 export interface Config {
-  /** Deployment default when the caller omits a preset. */
-  default: string
+  /** Deployment default when the caller omits a preset. Without one, such a caller fails. */
+  default?: string
   /** User-selected default; edited through Settings. */
   selectedDefault: Volatile<string | undefined>
 }
@@ -162,7 +178,7 @@ export interface Config {
 ## `@knyazevai/dsh-agent-team`
 
 - `inject`: `agents` · `sessions` · `sessionPersistence` · `sessionProjections` · `subagents`
-- `source`: [`packages/team/agent-team/src/types.ts:136`](../packages/team/agent-team/src/types.ts)
+- `source`: [`packages/team/agent-team/src/types.ts`](../packages/team/agent-team/src/types.ts)
 
 ```ts config-catalog
 /** Team-service defaults and deployment limits. */
@@ -181,12 +197,12 @@ export interface Config {
 ## `@knyazevai/dsh-agent-tool-presentation`
 
 - `inject`: `tools`
-- `source`: [`packages/core/agent-tool-presentation/src/index.ts:25`](../packages/core/agent-tool-presentation/src/index.ts)
+- `source`: [`packages/core/agent-tool-presentation/src/index.ts`](../packages/core/agent-tool-presentation/src/index.ts)
 
 ```ts config-catalog
 /**
  * Plugin config.
- * @deprecated Select the native or PTC executor plugin directly instead of configuring a mode.
+ * @deprecated Select the native or PTC root registry plugin directly instead of configuring a mode.
  */
 export interface Config {
   /**
@@ -207,7 +223,7 @@ export interface Config {
 ## `@knyazevai/dsh-api-gateway`
 
 - `inject`: `typert` · `remoteAccess`
-- `source`: [`packages/api/gateway/src/index.ts:158`](../packages/api/gateway/src/index.ts)
+- `source`: [`packages/api/gateway/src/index.ts`](../packages/api/gateway/src/index.ts)
 
 ```ts config-catalog
 /** Gateway transport configuration. */
@@ -233,7 +249,7 @@ export interface Config {
 ## `@knyazevai/dsh-api-job-controller`
 
 - `inject`: `jobs` · `typert`
-- `source`: [`packages/api/job-controller/src/index.ts:35`](../packages/api/job-controller/src/index.ts)
+- `source`: [`packages/api/job-controller/src/index.ts`](../packages/api/job-controller/src/index.ts)
 
 ```ts config-catalog
 /** Job Controller deployment policy. */
@@ -251,14 +267,14 @@ export interface Config {
 
 ## `@knyazevai/dsh-api-session-controller`
 
-- `inject`: `agentDefaultModel` · `agents` · `attachments` · `fileUploads` · `fs` · `llm` · `remoteAccess` · `sessions` · `sessionProjections` · `sessionQuery` · `typert` · `typertGateway` · `workspaceRegistry`
-- `source`: [`packages/api/session-controller/src/index.ts:83`](../packages/api/session-controller/src/index.ts)
+- `inject`: `agentDefaultModel` · `agents` · `attachments` · `fileUploads` · `llm` · `remoteAccess` · `sessions` · `sessionProjections` · `sessionQuery` · `typert` · `typertGateway` · `workspaceRegistry`
+- `source`: [`packages/api/session-controller/src/index.ts`](../packages/api/session-controller/src/index.ts)
 
 ```ts config-catalog
 /** Session Controller deployment policy. */
 export interface Config {
-  /** Override platform desktop-opener detection. */
-  readonly nativeOpen?: boolean
+  /** Moved to the `workspace-files` plugin; a value here fails configuration loading. */
+  readonly nativeOpen?: never
   /** Positive integral milliseconds of list work before yielding between complete rows. */
   readonly listWorkSliceMs?: number
 }
@@ -270,7 +286,7 @@ export interface Config {
 
 ## `@knyazevai/dsh-api-settings-controller`
 
-- `source`: [`packages/api/settings-controller/src/index.ts:35`](../packages/api/settings-controller/src/index.ts)
+- `source`: [`packages/api/settings-controller/src/index.ts`](../packages/api/settings-controller/src/index.ts)
 
 ```ts config-catalog
 /** Host integrations replaceable by direct unit tests. */
@@ -287,7 +303,7 @@ export interface SettingsControllerInternals {
 ## `@knyazevai/dsh-api-terminal-controller`
 
 - `inject`: `subprocess` · `sandboxPolicy` · `workingDirectory` · `typert`
-- `source`: [`packages/api/terminal-controller/src/index.ts:32`](../packages/api/terminal-controller/src/index.ts)
+- `source`: [`packages/api/terminal-controller/src/index.ts`](../packages/api/terminal-controller/src/index.ts)
 
 ```ts config-catalog
 /** Deployment limits and an optional shell profile. */
@@ -338,7 +354,7 @@ export interface Config {
 ## `@knyazevai/dsh-api-workspace-controller`
 
 - `inject`: `remoteAccess` · `typert` · `workspaceRegistry`
-- `source`: [`packages/api/workspace-controller/src/index.ts:37`](../packages/api/workspace-controller/src/index.ts)
+- `source`: [`packages/api/workspace-controller/src/index.ts`](../packages/api/workspace-controller/src/index.ts)
 
 ```ts config-catalog
 /** First-use directory policy for the Host account. */
@@ -357,11 +373,13 @@ export interface Config {
 ## `@knyazevai/dsh-api-workspace-files`
 
 - `inject`: `fs` · `sandboxPolicy` · `sessions` · `typert`
-- `source`: [`packages/api/workspace-files/src/index.ts:100`](../packages/api/workspace-files/src/index.ts)
+- `source`: [`packages/api/workspace-files/src/index.ts`](../packages/api/workspace-files/src/index.ts)
 
 ```ts config-catalog
-/** Deployment caps on one page, one listing, or one search. */
+/** Desktop-opener override and deployment caps on one page, one listing, or one search. */
 export interface Config {
+  /** Override platform desktop-opener detection for `desktopFiles`. */
+  readonly nativeOpen?: boolean
   /**
    * Inclusive byte cap on one page's text and on one byte window.
    *
@@ -384,7 +402,10 @@ export interface Config {
 export interface SearchLimits {
   /** Cap on returned matches; additional matches report truncation after the bounded scan. */
   readonly maxResults: number
-  /** Cap on files considered from rg output; an extra file terminates rg and reports the search incomplete. */
+  /**
+   * Cap on files considered from rg output. An extra file in the unsorted listing starts a path-sorted listing;
+   * an extra file there terminates rg and reports the search incomplete.
+   */
   readonly maxEntries: number
   /** Search process termination grace in milliseconds. */
   readonly graceMs: number
@@ -396,12 +417,52 @@ export interface SearchLimits {
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-api-workspace-files -->
 
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-app-cast -->
+<a id="knyazevaidsh-app-cast"></a>
+
+## `@knyazevai/dsh-app-cast`
+
+- `inject`: `subprocess` · `agents`
+- `refs`: `Volatile` (`@deepseek-ai/cordis`)
+- `source`: [`packages/computer-use/app-cast/src/config.ts`](../packages/computer-use/app-cast/src/config.ts)
+
+```ts config-catalog
+/** Deployment-specific capture limits, independent of model screenshot dimensions. */
+export interface Config extends AppCastClientConfig {
+  /** Maximum captured frames per second while visible. */
+  frameRate: number
+  /** Delay before applying changed capture dimensions; visibility changes apply immediately. */
+  resizeSettleMs: number
+  /** Maximum recent windows displayed in a Session. */
+  maxWindowsPerSession: number
+  /** Smallest width and height, in points, that a window needs to open a preview of its own. */
+  minWindowSize: number
+  /** Time a preview remains visible after its last operation finishes, in milliseconds. */
+  idleTimeoutMs: number
+  /** Time visible previews remain open after their Session's turn ends, in milliseconds. */
+  turnEndTimeoutMs: number
+  /** Deadline for helper readiness, commands and graceful shutdown. */
+  helperTimeoutMs: number
+  /** Maximum duration of one macOS accessibility message during document lookup. */
+  axTimeoutMs: number
+  /** Deadline for connecting a producer to its frame-forwarding receiver. */
+  connectTimeoutMs: number
+}
+
+/** Subscription timing published to the Desktop client. */
+export interface AppCastClientConfig {
+  /** Delay before reopening an interrupted preview subscription. */
+  reconnectDelayMs: Volatile<number>
+}
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-app-cast -->
+
 <!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-attachment-local -->
 <a id="knyazevaidsh-attachment-local"></a>
 
 ## `@knyazevai/dsh-attachment-local`
 
-- `source`: [`packages/attachment/attachment-local/src/index.ts:65`](../packages/attachment/attachment-local/src/index.ts)
+- `source`: [`packages/attachment/attachment-local/src/index.ts`](../packages/attachment/attachment-local/src/index.ts)
 
 ```ts config-catalog
 /** Local attachment backend configuration. */
@@ -429,6 +490,10 @@ export interface Config {
   normalizedImageMaxBytes?: number
   /** Maximum simultaneous normalization or request-image transformations in this service instance. */
   imageCompressionConcurrency?: number
+  /** Minimum long-edge shrink divisor after a request image exceeds its hard byte limit; must be greater than one. Default: 1.1. */
+  requestImageMinShrinkFactor?: number
+  /** Fraction of the hard byte limit used to estimate the next request-image size; in (0, 1]. Default: 0.95. */
+  requestImageByteHeadroom?: number
 }
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-attachment-local -->
@@ -440,7 +505,7 @@ export interface Config {
 
 - `inject`: `subprocess`
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/shell/bash-local/src/index.ts:41`](../packages/shell/bash-local/src/index.ts)
+- `source`: [`packages/shell/bash-local/src/index.ts`](../packages/shell/bash-local/src/index.ts)
 
 ```ts config-catalog
 /** Validated plugin configuration with live command budgets. */
@@ -468,7 +533,7 @@ export interface Config {
 
 - `inject`: `subprocess` · `sandbox` · `sandboxPolicy`
 - `refs`: [`LocalConfig`](#knyazevaidsh-bash-local)
-- `source`: [`packages/shell/bash-sandbox/src/index.ts:36`](../packages/shell/bash-sandbox/src/index.ts)
+- `source`: [`packages/shell/bash-sandbox/src/index.ts`](../packages/shell/bash-sandbox/src/index.ts)
 
 ```ts config-catalog
 /**
@@ -488,7 +553,7 @@ export type Config = LocalConfig
 ## `@knyazevai/dsh-cli-account`
 
 - `inject`: `subprocess` · `systemPrompt`
-- `source`: [`packages/connector/cli-account/src/index.ts:33`](../packages/connector/cli-account/src/index.ts)
+- `source`: [`packages/connector/cli-account/src/index.ts`](../packages/connector/cli-account/src/index.ts)
 
 ```ts config-catalog
 /** Settings that apply to every registered CLI. */
@@ -505,7 +570,7 @@ export interface Config {
 ## `@knyazevai/dsh-client-connection`
 
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/client/connection/src/types.ts:6`](../packages/client/connection/src/types.ts)
+- `source`: [`packages/client/connection/src/types.ts`](../packages/client/connection/src/types.ts)
 
 ```ts config-catalog
 /** Browser authentication, request limits, and connection recovery configuration. */
@@ -523,7 +588,7 @@ export interface ConnectionConfig {
   maxRequestBodyBytes?: number
 }
 
-/** Timing for generation readiness and automatic reconnection. */
+/** Timing for generation readiness and automatic reconnection, and whether browser network reports pause it. */
 export interface ConnectionRecoveryConfig {
   /** First-retry delay cap in ms; actual delay is 50–100% of the cap. Default: 500. */
   backoffBaseMs?: number
@@ -538,6 +603,12 @@ export interface ConnectionRecoveryConfig {
   generationReadyWarnMs?: number
   /** Deadline in ms for readiness, including physical connection setup. Default: 15000. */
   generationReadyTimeoutMs?: number
+  /**
+   * Whether browser `offline` reports suspend automatic attempts until the next `online` report, and an initially
+   * offline browser waits before the first attempt. Default: true. Disable it for a carrier that answers without the
+   * network, such as a page whose Host answers come from the page itself.
+   */
+  followBrowserNetwork?: boolean
 }
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-client-connection -->
@@ -548,7 +619,7 @@ export interface ConnectionRecoveryConfig {
 ## `@knyazevai/dsh-client-hmr`
 
 - `inject`: `clientModules`
-- `source`: [`packages/client/hmr/src/index.ts:26`](../packages/client/hmr/src/index.ts)
+- `source`: [`packages/client/hmr/src/index.ts`](../packages/client/hmr/src/index.ts)
 
 ```ts config-catalog
 /** Plugin config, validated by the same-named schemastery schema. */
@@ -566,14 +637,14 @@ export interface Config {
 
 - `inject`: `deepseekAccount` · `productTelemetry`
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/client/product-analytics/src/index.ts:15`](../packages/client/product-analytics/src/index.ts)
+- `source`: [`packages/client/product-analytics/src/index.ts`](../packages/client/product-analytics/src/index.ts)
 
 ```ts config-catalog
 /** Application-owned collection policy; no user settings surface. */
 export interface Config {
-  /** Live application collection policy; ordinary Web does not mount this service. */
+  /** Live application collection policy for Web and Desktop. */
   enabled: Volatile<boolean>
-  /** Running Desktop release, absent when unavailable. */
+  /** Running application release, absent when unavailable. */
   appVersion?: string
   /** Maximum execution time per static environment query, in milliseconds. */
   environmentQueryTimeoutMillis: number
@@ -583,13 +654,58 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-client-product-analytics -->
 
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-client-remote-connection -->
+<a id="knyazevaidsh-client-remote-connection"></a>
+
+## `@knyazevai/dsh-client-remote-connection`
+
+- `inject`: `connection` · `connection.authentication` · `credentials` · `webServer` · `webApp`
+- `refs`: `LogoutMode` (`@knyazevai/dsh-device-hub/types`)
+- `source`: [`packages/client/remote-connection/src/index.ts`](../packages/client/remote-connection/src/index.ts)
+
+```ts config-catalog
+/** Deployment timing and limits for remote browser login. */
+export interface Config {
+  /** Absolute lifetime in days for Remote browser credentials; default 30. */
+  cookieMaxAgeDays: number
+  /** Whether Remote revokes the selected device's browser credentials. Defaults to revoke. */
+  browserLogout?: LogoutMode
+  /** Stable name for this listener's credential bindings when its port changes. */
+  logoutRealm?: string
+  /** Time allowed for the login's WebSockets to close during logout. */
+  logoutCloseTimeoutMs?: number
+  /** Invitation lifetime in milliseconds; expiry never renews an existing browser session. */
+  ticketLifetimeMs: number
+  /** Interval in milliseconds between the settings panel's status reads. */
+  pollIntervalMs: number
+  /** Limits for anonymous requests and approval delivery. */
+  pairing: {
+    /** Lifetime in milliseconds, including retries of approved delivery. Default: 300000. */
+    requestTtlMs: number
+    /** Maximum retained requests, including terminal requests until expiry. Default: 32. */
+    maxRequests: number
+    /** Minimum interval between anonymous creations across this process. Default: 1000. */
+    requestIntervalMs: number
+    /** Minimum applicant polling interval and periodic approval-list refresh interval. Default: 2000. */
+    pollIntervalMs: number
+    /** Complete anonymous HTTP request timeout in milliseconds. Default: 10000. */
+    requestTimeoutMs: number
+    /** Additional attempts after network, timeout, rate-limit, or server failures. Default: 3. */
+    maxRetries: number
+    /** Maximum exponential retry delay in milliseconds; at least pollIntervalMs. Default: 10000. */
+    retryMaxDelayMs: number
+  }
+}
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-client-remote-connection -->
+
 <!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-client-shortcuts -->
 <a id="knyazevaidsh-client-shortcuts"></a>
 
 ## `@knyazevai/dsh-client-shortcuts`
 
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/client/shortcuts/src/index.ts:7`](../packages/client/shortcuts/src/index.ts)
+- `source`: [`packages/client/shortcuts/src/index.ts`](../packages/client/shortcuts/src/index.ts)
 
 ```ts config-catalog
 /** Fixed shortcut sequence timing; the browser receives it through its synced Config. */
@@ -609,7 +725,7 @@ export interface ShortcutsConfig {
 ## `@knyazevai/dsh-client-ui-account-notifications`
 
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/client/ui-account-notifications/src/index.ts:7`](../packages/client/ui-account-notifications/src/index.ts)
+- `source`: [`packages/client/ui-account-notifications/src/index.ts`](../packages/client/ui-account-notifications/src/index.ts)
 
 ```ts config-catalog
 /** Initial polling interval; the browser receives it through its synced Config. */
@@ -629,7 +745,7 @@ export interface AccountNotificationsConfig {
 ## `@knyazevai/dsh-client-ui-context-menu`
 
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/client/ui-context-menu/src/index.ts:7`](../packages/client/ui-context-menu/src/index.ts)
+- `source`: [`packages/client/ui-context-menu/src/index.ts`](../packages/client/ui-context-menu/src/index.ts)
 
 ```ts config-catalog
 /** Live preparation budget; the browser receives it through its synced Config. */
@@ -643,12 +759,73 @@ export interface ContextMenuConfig {
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-client-ui-context-menu -->
 
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-client-ui-office-frame-forwarding -->
+<a id="knyazevaidsh-client-ui-office-frame-forwarding"></a>
+
+## `@knyazevai/dsh-client-ui-office-frame-forwarding`
+
+- `inject`: `fs` · `sandboxPolicy`
+- `source`: [`packages/experimental/client-ui-office-frame-forwarding/src/config.ts`](../packages/experimental/client-ui-office-frame-forwarding/src/config.ts)
+
+```ts config-catalog
+/** Resolved settings passed to the Host service. */
+export interface Config {
+  /** Render-window margin on each side, as a fraction of the visible viewport, from 0 to 1. */
+  overscanViewports: number
+  /** Fraction of the overscan margin reserved before reanchoring, from 0 to 1. */
+  reanchorHysteresis: number
+  /** Milliseconds without a zoom change before requesting a new render window; 0 redraws immediately. */
+  zoomSettleMs: number
+  /** Consecutive texture-credit timeouts before requesting a visibility reset to reclaim idle surfaces. */
+  creditRetryLimit: number
+  /**
+   * Kit's editor output limit: maximum RGBA bytes in one painted frame and in one page preview, and total bytes
+   * retained in the document's page-preview cache. The Client shrinks overscan margins to keep each frame within it,
+   * then lowers render DPR when the visible area alone exceeds it.
+   */
+  maxPagePreviewBytes: number
+  /**
+   * Native GPU rendering backend: `ganesh` selects Skia Ganesh and `graphite` selects Skia Graphite through WebGPU.
+   * Opening fails when the selected GPU backend is unavailable; the view uses its format-specific fallback.
+   */
+  renderBackend: OfficeRenderBackend
+  /** Native slideshow scheduling target in frames per second; delivery may be slower. */
+  presentationFrameRate: number
+  /** Maximum source document size in bytes. */
+  maxDocumentBytes: number
+  /** Milliseconds an open document can wait for its first or next renderer lease. */
+  orphanRetentionMs: number
+  /** Deadline for the initial open and for each native operation after an editor has started. */
+  operationTimeoutMs: number
+  /**
+   * Deadline for an engine to connect to its frame-forwarding channel; shorter than `operationTimeoutMs`, whose expiry
+   * ends the engine.
+   */
+  channelConnectTimeoutMs: number
+  /** Renderer deadline for a requested frame and for the first slideshow frame of each viewport, in milliseconds. */
+  frameTimeoutMs: number
+  /**
+   * Channels a document may replace without the user asking within `automaticReconnectWindowMs`, after Desktop lost
+   * its frames; 0 leaves every replacement to the user. A frame of the new channel can crash Chromium's GPU process
+   * again, and Chromium stops compositing on the GPU after 3 recent crashes, forgiving one every 5 minutes; one
+   * replacement per 10 minutes keeps the crashes such replacements cause below that limit.
+   */
+  automaticReconnects: number
+  /** Sliding window of `automaticReconnects`, in milliseconds. */
+  automaticReconnectWindowMs: number
+}
+
+/** Native GPU drawing backend: Skia Ganesh or Skia Graphite through WebGPU. */
+export type OfficeRenderBackend = 'ganesh' | 'graphite'
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-client-ui-office-frame-forwarding -->
+
 <!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-client-ui-plugin-manager -->
 <a id="knyazevaidsh-client-ui-plugin-manager"></a>
 
 ## `@knyazevai/dsh-client-ui-plugin-manager`
 
-- `source`: [`packages/client/ui-plugin-manager/src/index.ts:15`](../packages/client/ui-plugin-manager/src/index.ts)
+- `source`: [`packages/client/ui-plugin-manager/src/index.ts`](../packages/client/ui-plugin-manager/src/index.ts)
 
 ```ts config-catalog
 /** Registry-probe deadline and process-local cache policy. */
@@ -669,7 +846,7 @@ export interface Config {
 ## `@knyazevai/dsh-client-ui-settings-account`
 
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/client/ui-settings-account/src/index.ts:9`](../packages/client/ui-settings-account/src/index.ts)
+- `source`: [`packages/client/ui-settings-account/src/index.ts`](../packages/client/ui-settings-account/src/index.ts)
 
 ```ts config-catalog
 /** Public contact options and live device-local onboarding progress. */
@@ -715,7 +892,7 @@ export type OnboardingProcess = 'compact' | 'standard' | 'detailed'
 ## `@knyazevai/dsh-client-ui-settings-models`
 
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/client/ui-settings-models/src/index.ts:7`](../packages/client/ui-settings-models/src/index.ts)
+- `source`: [`packages/client/ui-settings-models/src/index.ts`](../packages/client/ui-settings-models/src/index.ts)
 
 ```ts config-catalog
 /** Credential-onboarding choice synced to the browser. */
@@ -735,7 +912,7 @@ export interface ModelsConfig {
 ## `@knyazevai/dsh-client-ui-sidebar-documentpreview`
 
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/client/ui-sidebar-documentpreview/src/index.ts:8`](../packages/client/ui-sidebar-documentpreview/src/index.ts)
+- `source`: [`packages/client/ui-sidebar-documentpreview/src/index.ts`](../packages/client/ui-sidebar-documentpreview/src/index.ts)
 
 ```ts config-catalog
 /** Preview limits synced to the browser. */
@@ -747,6 +924,8 @@ export interface DocumentPreviewConfig {
   office: Volatile<OfficeLimits>
   /** Browser spreadsheet parser limits. */
   excel: Volatile<ExcelLimits>
+  /** Show code in the read-only CodeMirror editor instead of the default code body; the browser observes changes without reloading. */
+  newFilePreview: Volatile<boolean>
 }
 
 /** Retained PDF limits; pending conversions share cancellation by reader lifetime. */
@@ -779,7 +958,7 @@ export interface ExcelLimits {
 ## `@knyazevai/dsh-client-ui-theme`
 
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/client/ui-theme/src/index.ts:20`](../packages/client/ui-theme/src/index.ts)
+- `source`: [`packages/client/ui-theme/src/index.ts`](../packages/client/ui-theme/src/index.ts)
 
 ```ts config-catalog
 /** Runtime preferences projected to the browser. */
@@ -811,7 +990,7 @@ export type ThemePreference = typeof THEME_PREFERENCES[number]
 ## `@knyazevai/dsh-client-ui-trajectory`
 
 - `inject`: `sessions` · `typert`
-- `source`: [`packages/client/ui-trajectory/src/index.ts:25`](../packages/client/ui-trajectory/src/index.ts)
+- `source`: [`packages/client/ui-trajectory/src/index.ts`](../packages/client/ui-trajectory/src/index.ts)
 
 ```ts config-catalog
 /** Count limit for each live Session's transient tool results. */
@@ -828,7 +1007,7 @@ export interface Config {
 ## `@knyazevai/dsh-compaction-basic`
 
 - `inject`: `llm` · `tokenMeter` · `sessions` · `sessionProjections`
-- `source`: [`packages/compaction/compaction-basic/src/types.ts:57`](../packages/compaction/compaction-basic/src/types.ts)
+- `source`: [`packages/compaction/compaction-basic/src/types.ts`](../packages/compaction/compaction-basic/src/types.ts)
 
 ```ts config-catalog
 /** Basic compaction configuration with an optional exact-target policy table. */
@@ -888,7 +1067,7 @@ export interface ModelCompactPolicyConfig extends CompactionPolicyConfig {
 ## `@knyazevai/dsh-compaction-tool-result-pruner`
 
 - `inject`: `tokenMeter`
-- `source`: [`packages/compaction/compaction-tool-result-pruner/src/types.ts:5`](../packages/compaction/compaction-tool-result-pruner/src/types.ts)
+- `source`: [`packages/compaction/compaction-tool-result-pruner/src/types.ts`](../packages/compaction/compaction-tool-result-pruner/src/types.ts)
 
 ```ts config-catalog
 /** Character-budget policy for deterministic tool-result pruning. */
@@ -909,7 +1088,7 @@ export interface ToolResultPruneConfig {
 ## `@knyazevai/dsh-cordis-host-runner`
 
 - `inject`: `tools`
-- `source`: [`packages/extensions/cordis-host-runner/src/index.ts:106`](../packages/extensions/cordis-host-runner/src/index.ts)
+- `source`: [`packages/extensions/cordis-host-runner/src/index.ts`](../packages/extensions/cordis-host-runner/src/index.ts)
 
 ```ts config-catalog
 /** Runner configuration. */
@@ -927,7 +1106,7 @@ export interface Config {
 
 ## `@knyazevai/dsh-credentials-local`
 
-- `source`: [`packages/credentials/credentials-local/src/index.ts:64`](../packages/credentials/credentials-local/src/index.ts)
+- `source`: [`packages/credentials/credentials-local/src/index.ts`](../packages/credentials/credentials-local/src/index.ts)
 
 ```ts config-catalog
 /** Plugin config: file location and hot-reload behavior. */
@@ -944,18 +1123,72 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-credentials-local -->
 
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-cua -->
+<a id="knyazevaidsh-cua"></a>
+
+## `@knyazevai/dsh-cua`
+
+- `refs`: `Volatile` (`@deepseek-ai/cordis`)
+- `source`: [`packages/computer-use/cua/src/index.ts`](../packages/computer-use/cua/src/index.ts)
+
+```ts config-catalog
+/** Settings owned by the ui-cua profile entry. */
+export interface Config {
+  /** Load the native provider and window previews for this profile. */
+  enabled: Volatile<boolean>
+  /** Hide and reject explicit requests for the system mouse or keyboard. */
+  blockSystemInput: Volatile<boolean>
+  /** Stop the window previews that other plugins display for CUA operations. */
+  blockPreview: Volatile<boolean>
+  /** Switch the border and pointer animations that other plugins display for CUA operations to static reduced motion. */
+  blockAnimations: Volatile<boolean>
+}
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-cua -->
+
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-cua-animations -->
+<a id="knyazevaidsh-cua-animations"></a>
+
+## `@knyazevai/dsh-cua-animations`
+
+- `inject`: `subprocess`
+- `source`: [`packages/computer-use/cua-animations/src/index.ts`](../packages/computer-use/cua-animations/src/index.ts)
+
+```ts config-catalog
+/** Animation limits. */
+export interface Config {
+  /**
+   * Longest time in milliseconds that one pointer animation holds back the input of its operation, and the time an
+   * animator has to exit after the plugin stops it.
+   */
+  timeoutMs: number
+}
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-cua-animations -->
+
 <!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-cua-macos -->
 <a id="knyazevaidsh-cua-macos"></a>
 
 ## `@knyazevai/dsh-cua-macos`
 
 - `inject`: `computerUse` · `tools` · `systemPrompt` · `subprocess` · `agents`
-- `refs`: [`CuaConfig`](../packages/experimental/cua/src/index.ts)
-- `source`: [`packages/experimental/cua-macos/src/index.ts:34`](../packages/experimental/cua-macos/src/index.ts)
+- `refs`: [`CuaConfig`](../packages/computer-use/cua/src/index.ts)
+- `source`: [`packages/computer-use/cua-macos/src/index.ts`](../packages/computer-use/cua-macos/src/index.ts)
 
 ```ts config-catalog
 /** Native preparation, source-build signing, operation bounds, and profile-local application grants. */
 export interface Config extends CuaConfig {
+  /** Window watch lifetime in milliseconds after each use. The literal "off" disables watches for this connection. */
+  recentActivityWindowMs: number | 'off'
+  /** Desktop input checked before dispatching each foreground action. */
+  inputGap: {
+    /** Before showing an application or window. */
+    show: InputGap
+    /** Before bringing an application to the foreground. */
+    activate: InputGap
+    /** Before dispatching system keyboard or pointer input. */
+    useSystemInput: InputGap
+  }
   /** Interval in milliseconds between permission and position checks while the native guide is open. */
   permissionPollIntervalMs: number
   /**
@@ -964,6 +1197,15 @@ export interface Config extends CuaConfig {
    * Installed packages and `helperPath` keep their own signature.
    */
   sourceSigning: SourceSigning
+}
+
+interface InputGap {
+  /** Required idle time and recheck interval, in milliseconds. */
+  quietForMs: number
+  /** Maximum time to wait before dispatch, in milliseconds. */
+  maxWaitMs: number
+  /** Input events that restart the idle interval. */
+  events: 'keyboard' | 'all'
 }
 
 /** Signature selected for source builds; certificates are created and unlocked by the developer. */
@@ -982,7 +1224,7 @@ export type SourceSigning = 'ad-hoc' | {
 ## `@knyazevai/dsh-cua-mcp`
 
 - `inject`: `cmdlineArgs` · `appReady` · `appExit` · `profileContext` · `agents` · `agentPresets` · `tools` · `systemPrompt` · `attachments`
-- `source`: [`packages/experimental/cua-mcp/src/index.ts:25`](../packages/experimental/cua-mcp/src/index.ts)
+- `source`: [`packages/computer-use/cua-mcp/src/index.ts`](../packages/computer-use/cua-mcp/src/index.ts)
 
 ```ts config-catalog
 /** Connection policy configurable from the profile patch. */
@@ -1011,16 +1253,22 @@ export type ConsentMode = 'allow' | 'elicit'
 ## `@knyazevai/dsh-cua-windows`
 
 - `inject`: `computerUse` · `tools` · `systemPrompt` · `subprocess` · `agents`
-- `refs`: [`CuaConfig`](../packages/experimental/cua/src/index.ts)
-- `source`: [`packages/experimental/cua-windows/src/index.ts:32`](../packages/experimental/cua-windows/src/index.ts)
+- `refs`: [`CuaConfig`](../packages/computer-use/cua/src/index.ts)
+- `source`: [`packages/computer-use/cua-windows/src/index.ts`](../packages/computer-use/cua-windows/src/index.ts)
 
 ```ts config-catalog
 /** Windows native waiting policy, alongside shared CUA resource limits. */
 export interface Config extends CuaConfig {
+  /** Per-action quiet interval, wait budget and input events checked before desktop dispatch. */
+  inputGap: ReturnType<typeof InputGapConfig>
+  /** Window watch duration after a successful read or dispatch, in milliseconds. 'off' retains pre-dispatch input protection. */
+  recentActivityWindowMs: number | 'off'
   /** Windows PowerShell executable used to query WSL interoperation and the Windows architecture. */
   windowsPowerShellPath: string
   /** Milliseconds between application-readiness and clipboard-release observations. */
   pollIntervalMs: number
+  /** Maximum distinct UIA notifications per diff read. The Windows helper defaults to 50. */
+  maxDiffNotifications?: number
 }
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-cua-windows -->
@@ -1031,17 +1279,17 @@ export interface Config extends CuaConfig {
 ## `@knyazevai/dsh-deepseek-account`
 
 - `inject`: `credentials` · `authorization`
-- `source`: [`packages/account/deepseek-account/src/index.ts:39`](../packages/account/deepseek-account/src/index.ts)
+- `source`: [`packages/account/deepseek-account/src/index.ts`](../packages/account/deepseek-account/src/index.ts)
 
 ```ts config-catalog
 /** Deployment-specific platform and request deadlines. */
 export interface Config {
   /** Platform origin serving auth-api and browser pages. */
   platformOrigin?: string
-  /** Harness API origin for account notifications. */
+  /** Harness API origin for account notifications and chat-history export. */
   harnessOrigin?: string
-  /** Native desktop identity for Host API and embedded Platform requests; null identifies the client as web. */
-  desktopPlatform?: 'darwin' | 'win32' | null
+  /** Native desktop identity for account and embedded Platform requests; null identifies the client as web. */
+  desktopPlatform?: 'darwin' | 'win32' | 'linux' | null
   /** Optional frontend deployment selector for embedded Usage and Top-up pages. */
   embeddedPageDist?: string
   /** Exact HTTP(S) origin allowed to receive account tokens for inference and files. */
@@ -1075,23 +1323,249 @@ export interface Config {
 
 ## `@knyazevai/dsh-deepseek-chat-import`
 
-- `inject`: `typert` · `connection` · `sessionPersistence` · `workspaceRegistry`
-- `source`: [`packages/experimental/deepseek-chat-import/src/index.ts:36`](../packages/experimental/deepseek-chat-import/src/index.ts)
+- `inject`: `typert` · `connection` · `agents` · `sessionData` · `sessionPersistence` · `workspaceRegistry`
+- `source`: [`packages/account/deepseek-chat-import/src/index.ts`](../packages/account/deepseek-chat-import/src/index.ts)
 
 ```ts config-catalog
 /** Deployment limits of the importer. */
 export interface Config {
   /** Most Sessions one import writes, choosing the conversations the export index lists as most recently updated. */
   maxSessions: number
-  /** Largest export archive, in bytes, one upload may carry; the whole archive is held in memory while it is imported. */
+  /** Largest export archive, in bytes, one upload or account download may carry. */
   maxUploadBytes: number
+  /**
+   * Directory an archive is staged in while it is imported; it needs free space for one archive of `maxUploadBytes`.
+   * The staged file has no name, and its bytes are freed when the import ends or the Host process exits.
+   */
+  stagingDirectory: string
   /** Largest declared uncompressed size, in bytes, of one archive entry; larger entries are not decompressed. */
   maxEntryBytes: number
   /** Largest UTF-8 size, in bytes, of an imported title, matching the session-title service's limit of the composition. */
   maxTitleBytes: number
+  /** Account import: wait, in milliseconds, between two reads of the server's export task. */
+  exportPollIntervalMs: number
+  /** Account import: longest wait, in milliseconds, for the server to finish the export; the server-side export continues after it. */
+  exportWaitTimeoutMs: number
 }
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-deepseek-chat-import -->
+
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-device-hub -->
+<a id="knyazevaidsh-device-hub"></a>
+
+## `@knyazevai/dsh-device-hub`
+
+- `inject`: `connection`
+- `source`: [`packages/host/device-hub/src/index.ts`](../packages/host/device-hub/src/index.ts)
+
+```ts config-catalog
+/** Deployment limits for the Host's device directory. */
+export interface Config {
+  /** Mount the built-in browser profile recognition provider. Defaults to true. */
+  browserProfileRecognition?: boolean
+  /** Maximum number of device rows without a Peer binding, including pending requests. */
+  maxDevices: number
+  /** Delay between directory reads and between presence attempts while the Hub is reloading. */
+  pollIntervalMs: number
+}
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-device-hub -->
+
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-dingtalk -->
+<a id="knyazevaidsh-dingtalk"></a>
+
+## `@knyazevai/dsh-dingtalk`
+
+- `inject`: `cliAccounts` · `skills`
+- `source`: [`packages/connector/dingtalk/src/index.ts`](../packages/connector/dingtalk/src/index.ts)
+
+```ts config-catalog
+/** Where dws and its skills come from, and how long one download may take. */
+export interface Config {
+  /** Absolute directory holding the `dws` executable; when set, dws is not downloaded. */
+  binDir?: string
+  /** Directory holding the upstream skills laid out as `multi/` in the release's `dws-skills.zip`; when set, they are not downloaded. */
+  skillsDir?: string
+  /** Release download prefixes tried in order for what `binDir` and `skillsDir` do not provide; each serves `v<version>/<asset name>`. */
+  releaseUrls: string[]
+  /** How long one prefix may take to deliver an asset before the next one is tried. */
+  releaseTimeoutMs: number
+}
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-dingtalk -->
+
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-exec-host -->
+<a id="knyazevaidsh-exec-host"></a>
+
+## `@knyazevai/dsh-exec-host`
+
+- `source`: [`packages/experimental/exec-host/src/index.ts`](../packages/experimental/exec-host/src/index.ts)
+
+```ts config-catalog
+/** Connection and execution bounds shared by registered execution hosts. */
+export interface Config {
+  /** Largest frame in either direction; a larger message travels as several frames. At least 1024 and at most `maxMessageBytes`. */
+  maxFrameBytes: number
+  /**
+   * Largest encoded message in either direction: a run's source, arguments and method names, its result, or one origin
+   * call or result. It also sizes the output tails `exec` keeps. At least 1024.
+   */
+  maxMessageBytes: number
+  /** Largest number of outstanding runs, and of outstanding host calls from the daemon. */
+  maxPending: number
+  /**
+   * Time the daemon has to answer a cancelled run before the connection closes and the next run reconnects. The daemon
+   * terminates the worker thread of a run that has not stopped within half of it, and answers only once the run's
+   * `exec` process groups have ended, which takes up to `killGraceMs` while a command still runs; below `killGraceMs`
+   * the connection closes before such a run's answer arrives, and the run is reported as an unknown outcome.
+   */
+  cancelGraceMs: number
+  /** Time between SIGTERM and SIGKILL for the process groups of a run's remaining `exec` calls. */
+  killGraceMs: number
+  /** Time to open a channel and complete the handshake, excluding time a person spends confirming trust. */
+  connectTimeoutMs: number
+}
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-exec-host -->
+
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-exec-host-local -->
+<a id="knyazevaidsh-exec-host-local"></a>
+
+## `@knyazevai/dsh-exec-host-local`
+
+- `inject`: `execHosts` · `subprocess`
+- `source`: [`packages/experimental/exec-host-local/src/index.ts`](../packages/experimental/exec-host-local/src/index.ts)
+
+```ts config-catalog
+/** One local execution host. */
+export interface Config {
+  /** Stable provider-owned registry key. */
+  handle: string
+  /** Name shown to users. */
+  displayName: string
+  /** Absolute working directory of the execution process. */
+  cwd: string
+  /** Node executable used to start the execution process. */
+  node: string
+  /** Daemon entry; omission uses the installed execution host package's bundle. */
+  daemon?: string
+  /** Additional daemon termination grace after allowing its exec process groups their negotiated grace. */
+  killGraceMs: number
+  /** Retained bytes of daemon standard error. */
+  maxStderrBytes: number
+}
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-exec-host-local -->
+
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-exec-host-ssh -->
+<a id="knyazevaidsh-exec-host-ssh"></a>
+
+## `@knyazevai/dsh-exec-host-ssh`
+
+- `inject`: `execHosts` · `subprocess`
+- `source`: [`packages/experimental/exec-host-ssh/src/index.ts`](../packages/experimental/exec-host-ssh/src/index.ts)
+
+```ts config-catalog
+/** One SSH execution host; no model argument selects these values. */
+export interface Config {
+  /** Provider-owned registry key; omission derives it from the SSH destination. */
+  handle?: string
+  /** User-facing name; omission uses the SSH destination. */
+  displayName?: string
+  /** OpenSSH configuration file; omission uses the normal OpenSSH search. */
+  configFile?: string
+  /** OpenSSH destination or `ssh_config` alias; user, key and proxy settings come from the user's OpenSSH configuration. */
+  host: string
+  /**
+   * Absolute daemon destination. Omission uses `~/.cache/dsh/daemon/daemon-<protocol major>.js` on the remote
+   * machine, so releases of different protocol majors share one destination.
+   */
+  daemonPath?: string
+  /**
+   * Use this destination executable. Omission uses the Node on the destination's `PATH` when its version satisfies the
+   * daemon's engine range, and managed Node otherwise. Incompatible with a local Node file.
+   */
+  node?: string
+  /**
+   * Managed executable options. They apply only when the destination's `PATH` supplies no usable executable, except
+   * that `node.version` must always satisfy the daemon's engine range. Each omitted field uses its default.
+   */
+  bootstrap?: {
+    /** Node sources are HTTPS distribution bases. The first supplies checksums for unpinned releases. */
+    node?: BinaryBootstrapConfig & {
+      /** Exact managed Node release, including when a local executable is supplied. */
+      version?: string
+    }
+    /** Ripgrep sources are HTTP(S) npm registry bases for the pinned `@vscode/ripgrep` tarball. */
+    ripgrep?: BinaryBootstrapConfig & {
+      /**
+       * Total ripgrep setup budget in milliseconds: every download attempt, verification, upload and installation.
+       * Keep below the registry's `connectTimeoutMs`. When it expires, the daemon starts without ripgrep.
+       */
+      setupTimeoutMs?: number
+    }
+    /**
+     * Node source and checksum probe budget, time the `rg` on the destination's `PATH` may take to report its version,
+     * and maximum time without data during a ripgrep download, in milliseconds.
+     */
+    downloadStallTimeoutMs?: number
+  }
+  /** `SHA256:` host-key fingerprints trusted without confirmation when the host is not yet in known_hosts. */
+  hostKeys: string[]
+  /** Absolute known_hosts file where trusted keys are recorded; read before the user's own files. Omission uses the DSH state directory. */
+  knownHostsFile?: string
+  /** `ssh` argv prefix; it cannot contain options, so the transport's host-key options always apply. Use ssh_config for options. */
+  ssh: string[]
+  /** `ssh-keygen` argv prefix. */
+  sshKeygen: string[]
+  /**
+   * `scp` argv prefix without options, such as `['scp']`, which copies files with OpenSSH `scp`. The default, an empty
+   * prefix, copies through the daemon, as a missing executable does.
+   */
+  scp?: string[]
+  /** Grace between termination and forced kill of OpenSSH processes. */
+  killGraceMs: number
+  /** Retained bytes of OpenSSH standard error and helper output. */
+  maxOutputBytes: number
+}
+
+/** Acquisition options shared by the managed executables. */
+interface BinaryBootstrapConfig {
+  /** At least one source base URL, tried in order. */
+  sources?: string[]
+  /** Absolute local path (or `~/` path) to a destination executable. Supplying a file skips downloads. */
+  file?: string
+  /** Download budget in milliseconds on the destination and then on this host. */
+  downloadTimeoutMs?: number
+}
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-exec-host-ssh -->
+
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-exec-host-ssh-config -->
+<a id="knyazevaidsh-exec-host-ssh-config"></a>
+
+## `@knyazevai/dsh-exec-host-ssh-config`
+
+- `inject`: `execHosts`
+- `refs`: [`SshExecHost`](../packages/experimental/exec-host-ssh/src/index.ts)
+- `source`: [`packages/experimental/exec-host-ssh-config/src/index.ts`](../packages/experimental/exec-host-ssh-config/src/index.ts)
+
+```ts config-catalog
+/** Discovery source and common SSH-provider configuration. */
+export interface Config {
+  /** User SSH configuration; Include paths follow OpenSSH's user-directory rules. */
+  file: string
+  /** Stable prefix used before each declared Host alias. */
+  handlePrefix?: string
+  /** Optional alias allowlist; an empty list selects all concrete aliases. */
+  hosts: string[]
+  /** Milliseconds without further changes to the watched files and directories before discovery runs again. */
+  debounceMs: number
+  /** Common daemon and transport settings; each alias supplies host, handle, displayName and configFile. */
+  ssh: Omit<Partial<SshExecHost.Config>, 'host' | 'handle' | 'displayName' | 'configFile'>
+}
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-exec-host-ssh-config -->
 
 <!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-experimental-api-speech-to-text -->
 <a id="knyazevaidsh-experimental-api-speech-to-text"></a>
@@ -1099,7 +1573,7 @@ export interface Config {
 ## `@knyazevai/dsh-experimental-api-speech-to-text`
 
 - `inject`: `speechToText` · `typert`
-- `source`: [`packages/experimental/api-speech-to-text/src/index.ts:20`](../packages/experimental/api-speech-to-text/src/index.ts)
+- `source`: [`packages/experimental/api-speech-to-text/src/index.ts`](../packages/experimental/api-speech-to-text/src/index.ts)
 
 ```ts config-catalog
 /** Limits applied before decoding or calling a provider. */
@@ -1119,7 +1593,7 @@ export interface Config {
 
 - `inject`: `browserUse` · `agents` · `tools` · `systemPrompt` · `workingDirectory`
 - `refs`: `BrowserMcpConfig` (`@knyazevai/dsh-experimental-browser-use-runtime/mcp`)
-- `source`: [`packages/experimental/browser-use-chrome-devtools-mcp/src/index.ts:15`](../packages/experimental/browser-use-chrome-devtools-mcp/src/index.ts)
+- `source`: [`packages/experimental/browser-use-chrome-devtools-mcp/src/index.ts`](../packages/experimental/browser-use-chrome-devtools-mcp/src/index.ts)
 
 ```ts config-catalog
 /** Fixed Chromium launch or existing-browser attachment settings. */
@@ -1134,7 +1608,7 @@ export type Config = BrowserMcpConfig
 
 - `inject`: `browserUse` · `agents` · `tools` · `systemPrompt` · `workingDirectory`
 - `refs`: `BrowserMcpConfig` (`@knyazevai/dsh-experimental-browser-use-runtime/mcp`)
-- `source`: [`packages/experimental/browser-use-playwright-mcp/src/index.ts:16`](../packages/experimental/browser-use-playwright-mcp/src/index.ts)
+- `source`: [`packages/experimental/browser-use-playwright-mcp/src/index.ts`](../packages/experimental/browser-use-playwright-mcp/src/index.ts)
 
 ```ts config-catalog
 /** Fixed Chromium launch or existing-browser attachment settings. */
@@ -1149,7 +1623,7 @@ export type Config = BrowserMcpConfig
 
 - `inject`: `browserUse` · `agents` · `tools` · `systemPrompt`
 - `refs`: `ModelConfig` (`@browserbasehq/stagehand`)
-- `source`: [`packages/experimental/browser-use-stagehand-native/src/index.ts:32`](../packages/experimental/browser-use-stagehand-native/src/index.ts)
+- `source`: [`packages/experimental/browser-use-stagehand-native/src/index.ts`](../packages/experimental/browser-use-stagehand-native/src/index.ts)
 
 ```ts config-catalog
 /** Profile-owned browser connection and independent Stagehand model credentials. */
@@ -1188,7 +1662,7 @@ export interface StagehandModelConfig {
 ## `@knyazevai/dsh-experimental-claude-code-mods`
 
 - `inject`: `workingDirectory` · `agents`
-- `source`: [`packages/experimental/claude-code-mods/src/index.ts:55`](../packages/experimental/claude-code-mods/src/index.ts)
+- `source`: [`packages/experimental/claude-code-mods/src/index.ts`](../packages/experimental/claude-code-mods/src/index.ts)
 
 ```ts config-catalog
 /** Plugin config: the limits mod hooks run under. */
@@ -1216,7 +1690,7 @@ export interface Config {
 
 - `inject`: `translator` · `typert` · `sessionController`
 - `refs`: [`TranslationProvider`](subsystems/translation.md) · `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/experimental/client-ui-cot-translation/src/index.ts:14`](../packages/experimental/client-ui-cot-translation/src/index.ts)
+- `source`: [`packages/experimental/client-ui-cot-translation/src/index.ts`](../packages/experimental/client-ui-cot-translation/src/index.ts)
 
 ```ts config-catalog
 /** Live preferences presented on the bundle's Plugins page. */
@@ -1243,7 +1717,7 @@ export interface CotTranslationPreferences {
 ## `@knyazevai/dsh-experimental-client-ui-forge`
 
 - `inject`: `forge` · `forgeSession` · `sessionProjections` · `workingDirectory` · `fs` · `subprocess` · `sandbox` · `sandboxPolicy` · `agents`
-- `source`: [`packages/experimental/client-ui-forge/src/types.ts:587`](../packages/experimental/client-ui-forge/src/types.ts)
+- `source`: [`packages/experimental/client-ui-forge/src/types.ts`](../packages/experimental/client-ui-forge/src/types.ts)
 
 ```ts config-catalog
 /** Host settings of the forge panel Remote. */
@@ -1283,13 +1757,22 @@ export interface Config {
    * `testPaths` and before the built-in rules.
    */
   interfacePaths?: string[]
-  /** Most UTF-8 bytes, as JSON, of change request review threads kept in memory for later reads at the same head commit and update time. */
+  /**
+   * Most UTF-8 bytes, as JSON, of change request review threads kept in memory for later reads at the same head commit
+   * and update time, and, counted apart, of viewed marks kept for later reads at the same head commit.
+   */
   maxCachedReviewBytes?: number
   /**
-   * Age in milliseconds at which review threads kept in memory are read from the code host again; a GitHub pull
-   * request's update time does not change when a thread is resolved.
+   * Age in milliseconds at which review threads and viewed marks kept in memory are read from the code host again; a
+   * GitHub pull request's update time does not change when a thread is resolved, and nothing announces a mark changed
+   * on the code host itself.
    */
   reviewRefreshMs?: number
+  /**
+   * Age in milliseconds past which the status of a change request is read at once when a Session's panel or the
+   * review page starts to show it.
+   */
+  statusMaxAgeMs?: number
   /** Deadline in milliseconds for one lens `classify` call. */
   lensTimeoutMs?: number
   /** Most UTF-8 bytes of file text one lens `classify` call may read. */
@@ -1298,11 +1781,14 @@ export interface Config {
   maxCachedLensBytes?: number
   /** Most line annotations a changes view shows in one file, across every annotation source. */
   maxAnnotationsPerFile?: number
-  /** Milliseconds between two reads of the review page's lists while the page is open. */
+  /**
+   * Milliseconds between two reads of the review page's lists while the page is open, and how old a host's lists may
+   * be when the page opens again without reading them anew.
+   */
   reviewListIntervalMs?: number
   /** Milliseconds between two reads of the review page's navigation count while it is shown. */
   reviewCountIntervalMs?: number
-  /** Largest delay in milliseconds between two reads of the review page's lists or count after consecutive failures. */
+  /** Largest delay in milliseconds between two reads of the review page's lists or count on one host after its consecutive failed reads. */
   reviewMaxBackoffMs?: number
   /** Most change requests one review page list shows, capped by each provider's own limit. */
   reviewPageSize?: number
@@ -1317,7 +1803,7 @@ export interface Config {
 
 - `inject`: `computerUse` · `tools`
 - `refs`: [`McpClient`](../packages/mcp/mcp-client/src/index.ts)
-- `source`: [`packages/experimental/computer-use-cua-driver-mcp/src/index.ts:21`](../packages/experimental/computer-use-cua-driver-mcp/src/index.ts)
+- `source`: [`packages/experimental/computer-use-cua-driver-mcp/src/index.ts`](../packages/experimental/computer-use-cua-driver-mcp/src/index.ts)
 
 ```ts config-catalog
 /** Installed executable and MCP connection overrides. */
@@ -1339,18 +1825,18 @@ export interface Config {
 
 ## `@knyazevai/dsh-experimental-forge`
 
-- `source`: [`packages/experimental/forge/src/types.ts:767`](../packages/experimental/forge/src/types.ts)
+- `source`: [`packages/experimental/forge/src/types.ts`](../packages/experimental/forge/src/types.ts)
 
 ```ts config-catalog
 /** Poll cadence and fetch deadline for watched change requests. */
 export interface Config {
-  /** Poll interval in milliseconds while checks run or mergeability is unknown. */
+  /** Poll interval in milliseconds while checks run, and for one poll after a status first reports an unknown mergeability. */
   activeIntervalMs?: number
   /** Poll interval in milliseconds for a closed request or an open request whose checks have settled. */
   idleIntervalMs?: number
   /** Largest delay in milliseconds between polls after consecutive failures. */
   maxBackoffMs?: number
-  /** Deadline in milliseconds for one provider fetch. */
+  /** Deadline in milliseconds for one provider fetch: one polling call, or one read of complete checks. */
   fetchTimeoutMs?: number
 }
 ```
@@ -1362,15 +1848,19 @@ export interface Config {
 ## `@knyazevai/dsh-experimental-forge-github`
 
 - `inject`: `forge`
-- `source`: [`packages/experimental/forge-github/src/index.ts:19`](../packages/experimental/forge-github/src/index.ts)
+- `refs`: `Volatile` (`@deepseek-ai/cordis`)
+- `source`: [`packages/experimental/forge-github/src/index.ts`](../packages/experimental/forge-github/src/index.ts)
 
 ```ts config-catalog
 /** GitHub CLI executable, served hosts, and invocation limits. */
 export interface Config {
   /** GitHub CLI executable name or absolute host path. */
   ghCommand?: string
-  /** Host names this provider serves; list GitHub Enterprise hosts explicitly. */
-  hosts?: string[]
+  /**
+   * Host names this provider serves, at least one; list GitHub Enterprise hosts explicitly. Editable live: the
+   * provider registers again with the new list.
+   */
+  hosts: Volatile<string[]>
   /** Deadline in milliseconds for one `gh` invocation. */
   timeoutMs?: number
   /** Maximum captured bytes per `gh` output stream and combined JSON bytes of one complete check read or review read. */
@@ -1380,6 +1870,13 @@ export interface Config {
    * one review read, which reports itself truncated past it.
    */
   maxReviewThreads?: number
+  /**
+   * Most pull requests one snapshot query reads. The forge registry polls that many pull requests of a host per call,
+   * each call within its own fetch deadline; a read of more pull requests on one host sends several queries in turn.
+   */
+  snapshotBatchSize?: number
+  /** The same bound for one brief query. */
+  briefBatchSize?: number
   /** Most commits one pull request commit listing returns; GitHub lists at most 250 commits of a pull request. */
   maxCommits?: number
   /** Most files whose viewed marks one read lists; GitHub lists at most 3,000 files of a pull request. */
@@ -1396,7 +1893,7 @@ export interface Config {
 ## `@knyazevai/dsh-experimental-forge-session`
 
 - `inject`: `forge` · `sessions` · `sessionProjections`
-- `source`: [`packages/experimental/forge-session/src/types.ts:160`](../packages/experimental/forge-session/src/types.ts)
+- `source`: [`packages/experimental/forge-session/src/types.ts`](../packages/experimental/forge-session/src/types.ts)
 
 ```ts config-catalog
 /** Deployment settings of `forgeSession`. */
@@ -1413,13 +1910,40 @@ export interface Config {
 ## `@knyazevai/dsh-experimental-inspector`
 
 - `inject`: `webServer` · `connection`
-- `source`: [`packages/experimental/inspector/src/index.ts:66`](../packages/experimental/inspector/src/index.ts)
+- `refs`: `Volatile` (`@deepseek-ai/cordis`)
+- `source`: [`packages/experimental/inspector/src/index.ts`](../packages/experimental/inspector/src/index.ts)
 
 ```ts config-catalog
 /** Host plugin configuration. Fetch capture is enabled by default. */
-export interface Config extends Omit<InspectorOptions, 'clientOrigins'> {
+export interface Config extends HostPluginConfig {}
+
+/**
+ * Configuration consumed by the Host implementation after package-entry validation.
+ * A `Volatile` field applies to the running Inspector without restarting its Worker; every other field is fixed when
+ * the Worker starts.
+ */
+export interface HostPluginConfig extends Omit<InspectorOptions, 'clientOrigins' | LiveOption> {
   /** Browser origins allowed to open the Client ingest WebSocket. */
   clientOrigins?: string[]
+  /** Whether to observe calls through `globalThis.fetch`; switching it off keeps the Network records already retained. */
+  captureFetch: Volatile<boolean>
+  /**
+   * Whether to keep a rolling CPU profile of the Host main thread and retain the profile covering each stall;
+   * switching it off drops the retained captures.
+   */
+  profileStalls: Volatile<boolean>
+  /** Host main-thread heartbeat gap, in milliseconds, that counts as a stall. */
+  stallThresholdMs: Volatile<number>
+  /** Host heartbeat and Worker polling interval in milliseconds; smaller than `stallThresholdMs`. */
+  stallHeartbeatIntervalMs: Volatile<number>
+  /** Stall-free profile length, in milliseconds, after which the profile is discarded and restarted. */
+  stallWindowMs: Volatile<number>
+  /** Stall length, in milliseconds, at which the profile is captured while the stall continues. */
+  stallMaxCaptureMs: Volatile<number>
+  /** Captured stall profiles retained for DevTools connections; lowering it evicts the oldest captures. */
+  maxStallProfiles: Volatile<number>
+  /** Whether to register the `inspector-trace` skill, which adds one entry to every Agent's skill catalog. */
+  traceSkill: Volatile<boolean>
 }
 
 /** User-facing Host options; every memory and lifecycle bound is configurable. */
@@ -1472,7 +1996,25 @@ export interface InspectorOptions {
   readonly maxCordisNodes?: number
   /** Disconnected Cordis snapshots retained after their live realm closes. */
   readonly maxDisconnectedCordisTrees?: number
+  /** Whether to keep a rolling CPU profile of the Host main thread and retain the profile covering each stall. */
+  readonly profileStalls?: boolean
+  /** Host main-thread heartbeat gap, in milliseconds, that counts as a stall. */
+  readonly stallThresholdMs?: number
+  /** Host heartbeat and Worker polling interval in milliseconds; smaller than `stallThresholdMs`. */
+  readonly stallHeartbeatIntervalMs?: number
+  /** V8 sampling interval, in microseconds, of the stall profile. */
+  readonly stallSamplingIntervalUs?: number
+  /** Stall-free profile length, in milliseconds, after which the profile is discarded and restarted. */
+  readonly stallWindowMs?: number
+  /** Stall length, in milliseconds, at which the profile is captured while the stall continues. */
+  readonly stallMaxCaptureMs?: number
+  /** Captured stall profiles retained for DevTools connections. */
+  readonly maxStallProfiles?: number
 }
+
+/** Inspector options that the Host plugin reads again on every `loader/volatile-update`. */
+type LiveOption = 'captureFetch' | 'profileStalls' | 'stallThresholdMs' | 'stallHeartbeatIntervalMs' | 'stallWindowMs'
+  | 'stallMaxCaptureMs' | 'maxStallProfiles'
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-experimental-inspector -->
 
@@ -1482,13 +2024,15 @@ export interface InspectorOptions {
 ## `@knyazevai/dsh-experimental-speech-to-text`
 
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/experimental/speech-to-text/src/index.ts:20`](../packages/experimental/speech-to-text/src/index.ts)
+- `source`: [`packages/experimental/speech-to-text/src/index.ts`](../packages/experimental/speech-to-text/src/index.ts)
 
 ```ts config-catalog
 /** Live selection read before a transcription starts; `configure()` writes it through the profile. */
 export interface Config {
-  /** Registered provider selected when the caller omits an id. */
+  /** Registered provider selected when the caller omits an id, or `auto` to follow `autoOrder`. */
   defaultProvider: Volatile<string>
+  /** Provider ids considered by automatic selection, in preference order; required while `defaultProvider` is `auto`. */
+  autoOrder: string[]
   /** Provider language hint selected when the caller omits one. */
   language: Volatile<string>
 }
@@ -1501,7 +2045,7 @@ export interface Config {
 ## `@knyazevai/dsh-experimental-speech-to-text-sensevoice`
 
 - `inject`: `speechToText` · `subprocess`
-- `source`: [`packages/experimental/speech-to-text-sensevoice/src/config.ts:6`](../packages/experimental/speech-to-text-sensevoice/src/config.ts)
+- `source`: [`packages/experimental/speech-to-text-sensevoice/src/config.ts`](../packages/experimental/speech-to-text-sensevoice/src/config.ts)
 
 ```ts config-catalog
 /** Local runtime, inference, and retention settings. */
@@ -1562,7 +2106,7 @@ export interface Config {
 ## `@knyazevai/dsh-experimental-subagent-oar`
 
 - `inject`: `subagents`
-- `source`: [`packages/experimental/subagent-oar/src/index.ts:27`](../packages/experimental/subagent-oar/src/index.ts)
+- `source`: [`packages/experimental/subagent-oar/src/index.ts`](../packages/experimental/subagent-oar/src/index.ts)
 
 ```ts config-catalog
 /** Native runtime selection and deployment settings for one provider instance. */
@@ -1591,7 +2135,7 @@ export interface Config {
 ## `@knyazevai/dsh-experimental-tool-subagent-oar`
 
 - `inject`: `tools` · `subagents`
-- `source`: [`packages/experimental/tool-subagent-oar/src/index.ts:12`](../packages/experimental/tool-subagent-oar/src/index.ts)
+- `source`: [`packages/experimental/tool-subagent-oar/src/index.ts`](../packages/experimental/tool-subagent-oar/src/index.ts)
 
 ```ts config-catalog
 /** Deployment-owned runtime choices exposed by the external delegation tool. */
@@ -1609,7 +2153,7 @@ export interface Config {
 
 ## `@knyazevai/dsh-experimental-translator`
 
-- `source`: [`packages/experimental/translator/src/index.ts:25`](../packages/experimental/translator/src/index.ts)
+- `source`: [`packages/experimental/translator/src/index.ts`](../packages/experimental/translator/src/index.ts)
 
 ```ts config-catalog
 /** Routing and bounds for anonymous requests and independent native model translation. */
@@ -1650,7 +2194,7 @@ export type PaidTranslationProvider = 'deepseek-account' | 'deepseek-official'
 
 - `inject`: `workingDirectory` · `fs` · `subprocess` · `sandbox` · `sandboxPolicy` · `sessionProjections`
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/experimental/worktree/src/index.ts:45`](../packages/experimental/worktree/src/index.ts)
+- `source`: [`packages/experimental/worktree/src/index.ts`](../packages/experimental/worktree/src/index.ts)
 
 ```ts config-catalog
 /** Worktree location, generated names, executables, subprocess resource limits, and the archive cleanup switch. */
@@ -1679,13 +2223,33 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-experimental-worktree -->
 
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-feishu -->
+<a id="knyazevaidsh-feishu"></a>
+
+## `@knyazevai/dsh-feishu`
+
+- `inject`: `cliAccounts` · `skills` · `subprocess`
+- `source`: [`packages/connector/feishu/src/index.ts`](../packages/connector/feishu/src/index.ts)
+
+```ts config-catalog
+/** Where lark-cli is. */
+export interface Config {
+  /**
+   * Absolute directory holding the `lark-cli` executable, which the plugin then never downloads. Defaults to the
+   * installed `@larksuite/cli` package.
+   */
+  binDir?: string
+}
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-feishu -->
+
 <!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-file-reference-local -->
 <a id="knyazevaidsh-file-reference-local"></a>
 
 ## `@knyazevai/dsh-file-reference-local`
 
 - `inject`: `agents` · `workingDirectory`
-- `source`: [`packages/context/file-reference-local/src/index.ts:27`](../packages/context/file-reference-local/src/index.ts)
+- `source`: [`packages/context/file-reference-local/src/index.ts`](../packages/context/file-reference-local/src/index.ts)
 
 ```ts config-catalog
 /** Local file-reference discovery configuration. */
@@ -1706,15 +2270,20 @@ export interface Config {
 ## `@knyazevai/dsh-forge-gitlab`
 
 - `inject`: `forge`
-- `source`: [`packages/experimental/forge-gitlab/src/index.ts:19`](../packages/experimental/forge-gitlab/src/index.ts)
+- `refs`: `Volatile` (`@deepseek-ai/cordis`)
+- `source`: [`packages/experimental/forge-gitlab/src/index.ts`](../packages/experimental/forge-gitlab/src/index.ts)
 
 ```ts config-catalog
 /** GitLab CLI executable, served hosts, and read limits. */
 export interface Config {
   /** GitLab CLI executable name or absolute host path. */
   glabCommand?: string
-  /** Host names this provider serves; list self-managed GitLab hosts explicitly. */
-  hosts?: string[]
+  /**
+   * Host names this provider serves, at least one. The provider also serves the hosts the GitLab CLI is signed in to
+   * when the CLI reports them as JSON, which glab does from version 1.122.0; list every other self-managed GitLab host
+   * here. Editable live: the provider registers again with the new list.
+   */
+  hosts: Volatile<string[]>
   /** Deadline in milliseconds for one `glab` invocation. */
   timeoutMs?: number
   /** Maximum captured bytes per `glab` output stream and combined JSON bytes of one complete check read or review read. */
@@ -1723,7 +2292,11 @@ export interface Config {
   maxReviewThreads?: number
   /** Most commits one merge request commit listing returns, the oldest ones when there are more. */
   maxCommits?: number
-  /** Most merge requests one status query reads; GitLab refuses a query over its complexity limit, which halves the batch. */
+  /**
+   * Most merge requests one status query reads, 1 by default: in a query that reads several, GitLab 19.5 reports a
+   * mergeable merge request after the first as conflicting. GitLab refuses a query over its complexity limit, which
+   * halves the batch.
+   */
   statusBatchSize?: number
   /** Most `glab` processes one status fetch runs at once. */
   maxConcurrentRequests?: number
@@ -1739,7 +2312,7 @@ export interface Config {
 ## `@knyazevai/dsh-fork-llm-first-chunk-timeout`
 
 - `inject`: `llm`
-- `source`: [`packages/fork/llm-first-chunk-timeout/src/index.ts:24`](../packages/fork/llm-first-chunk-timeout/src/index.ts)
+- `source`: [`packages/fork/llm-first-chunk-timeout/src/index.ts`](../packages/fork/llm-first-chunk-timeout/src/index.ts)
 
 ```ts config-catalog
 /** Configuration for the first result deadline and its compaction recovery. */
@@ -1758,7 +2331,7 @@ export interface Config {
 ## `@knyazevai/dsh-fork-llm-rate-limit-cooldown`
 
 - `inject`: `agents`
-- `source`: [`packages/fork/llm-rate-limit-cooldown/src/index.ts:21`](../packages/fork/llm-rate-limit-cooldown/src/index.ts)
+- `source`: [`packages/fork/llm-rate-limit-cooldown/src/index.ts`](../packages/fork/llm-rate-limit-cooldown/src/index.ts)
 
 ```ts config-catalog
 /** Configuration for provider failure cooldown retries. */
@@ -1777,7 +2350,7 @@ export interface Config {
 ## `@knyazevai/dsh-fork-session-source`
 
 - `inject`: `sessions`
-- `source`: [`packages/fork/session-source/src/index.ts:29`](../packages/fork/session-source/src/index.ts)
+- `source`: [`packages/fork/session-source/src/index.ts`](../packages/fork/session-source/src/index.ts)
 
 ```ts config-catalog
 /** Configuration for selecting the environment variable that enables the marker. */
@@ -1795,7 +2368,7 @@ export interface Config {
 
 - `inject`: `settings` · `workspaceRegistry`
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/fork/workspace-session-state/src/index.ts:49`](../packages/fork/workspace-session-state/src/index.ts)
+- `source`: [`packages/fork/workspace-session-state/src/index.ts`](../packages/fork/workspace-session-state/src/index.ts)
 
 ```ts config-catalog
 /** Live legacy pin settings imported into native Workspace persistence. */
@@ -1814,12 +2387,49 @@ interface StoredState {
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-fork-workspace-session-state -->
 
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-frame-forwarding -->
+<a id="knyazevaidsh-frame-forwarding"></a>
+
+## `@knyazevai/dsh-frame-forwarding`
+
+- `source`: [`packages/shared-texture/frame-forwarding/src/config.ts`](../packages/shared-texture/frame-forwarding/src/config.ts)
+
+```ts config-catalog
+/** Receiver limits passed to the Host service. */
+export interface Config {
+  /** Maximum surfaces per channel. Video needs one displayed surface, one in flight and one for the producer to render into. */
+  maxFrames: number
+  /**
+   * Native surface allocation budget that every channel of the Desktop window shares, including idle pooled surfaces:
+   * `auto` is half of physical memory and at least 256 MiB. The budget never exceeds physical memory; a larger byte
+   * count is reduced to it with a Host warning when the first channel opens. A producer whose allocation does not fit
+   * waits until other channels return surfaces.
+   */
+  maxBytes: 'auto' | number
+  /**
+   * Deadline for adapter detection, native frame delivery including each Desktop shared-texture exchange, producer
+   * handshakes, and producer acknowledgements, in milliseconds. A frame's presentation through Desktop waits at most
+   * 30000 of them, Desktop's limit.
+   */
+  requestTimeoutMs: number
+  /** Maximum control requests per producer connection awaiting acknowledgement. */
+  maxPendingRequests: number
+  /**
+   * Channel events retained for a renderer that has not read them yet. A newer state of a channel replaces its queued
+   * one; beyond the limit the unread events become one snapshot of every channel's state, including unread closures of
+   * channels already torn down, and unread frame errors are dropped.
+   */
+  maxQueuedEvents: number
+}
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-frame-forwarding -->
+
 <!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-fs-local -->
 <a id="knyazevaidsh-fs-local"></a>
 
 ## `@knyazevai/dsh-fs-local`
 
-- `source`: [`packages/fs/fs-local/src/index.ts:52`](../packages/fs/fs-local/src/index.ts)
+- `source`: [`packages/fs/fs-local/src/index.ts`](../packages/fs/fs-local/src/index.ts)
 
 ```ts config-catalog
 /** Configuration for the local filesystem backend. */
@@ -1842,7 +2452,7 @@ export interface Config {
 
 - `inject`: `sandboxPolicy`
 - `refs`: [`LocalConfig`](#knyazevaidsh-fs-local)
-- `source`: [`packages/fs/fs-sandbox/src/index.ts:45`](../packages/fs/fs-sandbox/src/index.ts)
+- `source`: [`packages/fs/fs-sandbox/src/index.ts`](../packages/fs/fs-sandbox/src/index.ts)
 
 ```ts config-catalog
 /**
@@ -1861,7 +2471,7 @@ export type Config = LocalConfig
 ## `@knyazevai/dsh-goal`
 
 - `inject`: `agents` · `sessionProjections`
-- `source`: [`packages/goal/goal/src/index.ts:169`](../packages/goal/goal/src/index.ts)
+- `source`: [`packages/goal/goal/src/index.ts`](../packages/goal/goal/src/index.ts)
 
 ```ts config-catalog
 /** Deployment defaults for goal creation. */
@@ -1879,7 +2489,7 @@ export interface Config {
 
 - `inject`: `agentDefaultModel` · `agents` · `sessions`
 - `refs`: [`ApprovalPolicy`](subsystems/approval.md)
-- `source`: [`packages/bundle/headless/src/index.ts:49`](../packages/bundle/headless/src/index.ts)
+- `source`: [`packages/bundle/headless/src/index.ts`](../packages/bundle/headless/src/index.ts)
 
 ```ts config-catalog
 /** Plugin config: the task and run options resolved from this app's injected provider service. */
@@ -1904,7 +2514,7 @@ export interface Config {
 ## `@knyazevai/dsh-hmr`
 
 - `refs`: `ChokidarOptions` (`chokidar`)
-- `source`: [`packages/boot/hmr/src/index.ts:56`](../packages/boot/hmr/src/index.ts)
+- `source`: [`packages/boot/hmr/src/index.ts`](../packages/boot/hmr/src/index.ts)
 
 ```ts config-catalog
 /** Module roots and watcher timing, with Chokidar deployment options. */
@@ -1927,7 +2537,7 @@ export interface HmrConfig extends ChokidarOptions {
 ## `@knyazevai/dsh-hooks-claude-code`
 
 - `inject`: `shell` · `agents` · `workingDirectory`
-- `source`: [`packages/experimental/hooks-claude-code/src/index.ts:54`](../packages/experimental/hooks-claude-code/src/index.ts)
+- `source`: [`packages/experimental/hooks-claude-code/src/index.ts`](../packages/experimental/hooks-claude-code/src/index.ts)
 
 ```ts config-catalog
 /** Plugin config: where the CC hook config lives + substitution roots. */
@@ -1966,7 +2576,7 @@ export interface Config {
 ## `@knyazevai/dsh-hooks-codex`
 
 - `inject`: `shell` · `agents` · `workingDirectory`
-- `source`: [`packages/experimental/hooks-codex/src/index.ts:53`](../packages/experimental/hooks-codex/src/index.ts)
+- `source`: [`packages/experimental/hooks-codex/src/index.ts`](../packages/experimental/hooks-codex/src/index.ts)
 
 ```ts config-catalog
 /** Plugin config: where the Codex hooks.json lives + the model name for payloads. */
@@ -1994,7 +2604,7 @@ export interface Config {
 ## `@knyazevai/dsh-host-authentication-desktop`
 
 - `inject`: `connection` · `connection.authentication`
-- `source`: [`packages/host/authentication-desktop/src/index.ts:12`](../packages/host/authentication-desktop/src/index.ts)
+- `source`: [`packages/host/authentication-desktop/src/index.ts`](../packages/host/authentication-desktop/src/index.ts)
 
 ```ts config-catalog
 /** In-memory startup input supplied by the Desktop process owner. */
@@ -2011,13 +2621,20 @@ export interface Config {
 ## `@knyazevai/dsh-host-authentication-token`
 
 - `inject`: `connection` · `connection.authentication` · `credentials`
-- `source`: [`packages/host/authentication-token/src/index.ts:16`](../packages/host/authentication-token/src/index.ts)
+- `refs`: `LogoutMode` (`@knyazevai/dsh-device-hub/types`)
+- `source`: [`packages/host/authentication-token/src/index.ts`](../packages/host/authentication-token/src/index.ts)
 
 ```ts config-catalog
 /** Default browser and API cookie lifetime. */
 export interface Config {
   /** Absolute cookie lifetime in days; default 30. */
   cookieMaxAgeDays: number
+  /** Whether Token revokes the selected device's browser credentials. Defaults to revoke. */
+  browserLogout?: LogoutMode
+  /** Optional stable name for this listener's credential directory when its port changes. */
+  logoutRealm?: string
+  /** Time to wait for graceful mux closure after Token commits a device revocation. */
+  logoutCloseTimeoutMs?: number
 }
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-host-authentication-token -->
@@ -2027,7 +2644,7 @@ export interface Config {
 
 ## `@knyazevai/dsh-host-directory-picker-browse`
 
-- `source`: [`packages/host/directory-picker-browse/src/index.ts:181`](../packages/host/directory-picker-browse/src/index.ts)
+- `source`: [`packages/host/directory-picker-browse/src/index.ts`](../packages/host/directory-picker-browse/src/index.ts)
 
 ```ts config-catalog
 /** Validated plugin configuration. */
@@ -2044,7 +2661,7 @@ export interface Config {
 ## `@knyazevai/dsh-host-frontend-static`
 
 - `inject`: `webServer` · `connection`
-- `source`: [`packages/host/frontend-static/src/index.ts:34`](../packages/host/frontend-static/src/index.ts)
+- `source`: [`packages/host/frontend-static/src/index.ts`](../packages/host/frontend-static/src/index.ts)
 
 ```ts config-catalog
 /** Plugin config: the dist anchor. */
@@ -2061,7 +2678,7 @@ export interface Config {
 ## `@knyazevai/dsh-host-open-in-app`
 
 - `inject`: `webServer` · `subprocess`
-- `source`: [`packages/host/open-in-app/src/index.ts:46`](../packages/host/open-in-app/src/index.ts)
+- `source`: [`packages/host/open-in-app/src/index.ts`](../packages/host/open-in-app/src/index.ts)
 
 ```ts config-catalog
 /** Open-in-app host configuration. */
@@ -2093,7 +2710,7 @@ export interface Config {
 ## `@knyazevai/dsh-host-product-telemetry-otel`
 
 - `inject`: `otel`
-- `source`: [`packages/host/product-telemetry-otel/src/index.ts:18`](../packages/host/product-telemetry-otel/src/index.ts)
+- `source`: [`packages/host/product-telemetry-otel/src/index.ts`](../packages/host/product-telemetry-otel/src/index.ts)
 
 ```ts config-catalog
 /** Collector routing, application identity, and bounded in-memory batch settings. */
@@ -2129,7 +2746,7 @@ export interface Config {
 
 ## `@knyazevai/dsh-host-webserver`
 
-- `source`: [`packages/host/webserver/src/index.ts:171`](../packages/host/webserver/src/index.ts)
+- `source`: [`packages/host/webserver/src/index.ts`](../packages/host/webserver/src/index.ts)
 
 ```ts config-catalog
 /** Web server listen, TLS, and response-compression config. */
@@ -2177,12 +2794,140 @@ export interface TlsConfig {
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-host-webserver -->
 
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-im -->
+<a id="knyazevaidsh-im"></a>
+
+## `@knyazevai/dsh-im`
+
+- `inject`: `satori` · `agents` · `sessions` · `sessionPersistence` · `storageDomain` · `attachments`
+- `source`: [`packages/experimental/im/src/api.ts`](../packages/experimental/im/src/api.ts)
+
+```ts config-catalog
+/**
+ * Deployment configuration of the IM host: the limits the store, the send pipeline and the `im_*` tools enforce.
+ * Admission rules are not configured here; plugins provide them through `ctx.im.sources.provide`. The schemastery
+ * value with the field defaults lives in `config.ts`.
+ */
+export interface ImConfig {
+  /** Minimum age before settled records may expire, ms. */
+  retentionMs: number
+  /** Maximum retained message records per chat. */
+  maxRecords: number
+  /** Maximum UTF-8 bytes of one stored inbound record. */
+  maxInputBytes: number
+  /** Interval of the dispatch loop, delivery recovery and retention sweep, ms. */
+  retryIntervalMs: number
+  /** Deadline of one platform request this service makes (a message re-read, the text of a quoted reply), ms. */
+  platformTimeoutMs: number
+  /**
+   * Delay in ms before logging a warning when the Loader composition has not settled and IM intake and delivery
+   * recovery remain held (default 30 s).
+   */
+  compositionWarnMs: number
+  /**
+   * How long after start a pending message whose source is not registered stays pending, ms: plugins that provide
+   * sources start after the host, and a message they admitted before a restart waits for its rule instead of settling
+   * as `ignored`. Once the wait has passed, such a message settles as `ignored` with reason `source <id> removed`.
+   */
+  sourceWaitMs: number
+  /** Inbound media admission: whether admitted images and files are downloaded for the model, and their bounds. */
+  media: {
+    /** Download admitted images and files so the model can read them; `false` keeps only their labels. */
+    download: boolean
+    /** Maximum bytes of one downloaded resource (default 10 MiB). */
+    maxBytes: number
+    /** Maximum resources downloaded for one message (default 9). */
+    maxItems: number
+    /** Deadline of the address lookup of one inbound fetch, and then of the fetch with its body, ms (default 30 s). */
+    timeoutMs: number
+    /**
+     * Sources a received message may make this host fetch. A message is written by a chat member, not by the session
+     * that reads it, so the two sources that reach past the platform are off by default.
+     */
+    source: {
+      /** Accept a `file:` source, which names a path of this host the chat member chose (default off). */
+      file: boolean
+      /** Accept an http(s) source whose host is, or resolves to, a loopback, private, link-local or multicast
+       * address (default off). */
+      internal: boolean
+    }
+  }
+  /** Outbound publication limits. */
+  send: {
+    /** Maximum bytes inlined for a media file of another execution world (default 10 MiB). */
+    maxMediaBytes: number
+    /** Deadline of one publication operation in milliseconds (default 30 s). */
+    operationTimeoutMs: number
+  }
+  /** `im_*` tools (registered when the `tools` service exists). */
+  tools: {
+    /** Register only the read tools, so the session never publishes or records a task status. */
+    readOnly: boolean
+    /** Maximum UTF-8 bytes of one tool result text (default 64 KiB). */
+    maxReadBytes: number
+    /** Maximum messages of one `im_history` page (default 50). */
+    maxHistoryItems: number
+    /** Maximum members one `im_members` call lists, across platform pages (default 200). */
+    maxMembers: number
+    /** Maximum platform roster pages one `im_members` call reads before stopping (default 10). */
+    maxMemberPages: number
+    /**
+     * Session-relative directory `im_read_file` writes a downloaded file into (default
+     * `.dsh/im`); the path a chat file is staged at stays inside the working directory so
+     * the model's own file tools and its subagents can read it.
+     */
+    fileDir: string
+  }
+}
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-im -->
+
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-im-session-commands -->
+<a id="knyazevaidsh-im-session-commands"></a>
+
+## `@knyazevai/dsh-im-session-commands`
+
+- `inject`: `im` · `commands` · `agents` · `storageDomain`
+- `source`: [`packages/experimental/im-session-commands/src/config.ts`](../packages/experimental/im-session-commands/src/config.ts)
+
+```ts config-catalog
+/** Operator configuration of the slash commands: who may act, which names pass through, reply language, and receipt retention. */
+export interface SessionCommandsConfig {
+  /** `all` lets every sender act; `admins` restricts privileged commands to {@link admins}. */
+  allow: SessionCommandAllow
+  /**
+   * Sender ids allowed to run privileged commands when `allow` is `admins`: a bare platform user id
+   * (`ou_xxx`), or `botId|userId` to pin one platform.
+   */
+  admins: string[]
+  /** Command names forwarded to the dsh command registry (`/compact` by default). */
+  passthrough: string[]
+  /** Session owners `/clear` and `/new` may reset (the default dispatch session is owned by `dispatcher`). */
+  resettable: string[]
+  /** Reply language; `zh` by default. */
+  locale: SessionCommandsLocale
+  /** How long recorded command receipts (`done` and `pending`) are kept before pruning (ms). */
+  retentionMs: number
+}
+
+/** Who may run a privileged command (`/stop`, `/clear`, `/new`, passthrough). */
+export type SessionCommandAllow = 'all' | 'admins'
+
+/**
+ * Reply strings of the session-commands plugin: every reply the plugin publishes goes through one table so an operator
+ * can switch language with `config.locale` (`zh` by default).
+ */
+
+export type SessionCommandsLocale = 'zh' | 'en'
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-im-session-commands -->
+
 <!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-invariants -->
 <a id="knyazevaidsh-invariants"></a>
 
 ## `@knyazevai/dsh-invariants`
 
-- `source`: [`packages/runtime-diagnostics/invariants/src/index.ts:15`](../packages/runtime-diagnostics/invariants/src/index.ts)
+- `source`: [`packages/runtime-diagnostics/invariants/src/index.ts`](../packages/runtime-diagnostics/invariants/src/index.ts)
 
 ```ts config-catalog
 /** Runtime invariant selection configured on the service plugin. */
@@ -2202,7 +2947,7 @@ export interface Config {
 
 ## `@knyazevai/dsh-jobs-local`
 
-- `source`: [`packages/jobs/jobs-local/src/index.ts:47`](../packages/jobs/jobs-local/src/index.ts)
+- `source`: [`packages/jobs/jobs-local/src/index.ts`](../packages/jobs/jobs-local/src/index.ts)
 
 ```ts config-catalog
 /** Configuration for the process-local job registry. */
@@ -2226,13 +2971,35 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-jobs-local -->
 
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-latest-reminder -->
+<a id="knyazevaidsh-latest-reminder"></a>
+
+## `@knyazevai/dsh-latest-reminder`
+
+- `inject`: `agents`
+- `source`: [`packages/context/latest-reminder/src/index.ts`](../packages/context/latest-reminder/src/index.ts)
+
+```ts config-catalog
+/** Reminder language and fallback zone. Invalid values fail plugin load. */
+export interface Config {
+  /** Language of the weekday and language segments. Omit to use the Host process language, or English when it has no entry. */
+  language?: ReminderLanguage
+  /** Zone of the date when the user input reports no browser zone. Omit to use the process zone. */
+  timeZone?: string
+}
+
+/** One language the reminder can be written in. */
+export type ReminderLanguage = typeof REMINDER_LANGUAGES[number]
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-latest-reminder -->
+
 <!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-linear -->
 <a id="knyazevaidsh-linear"></a>
 
 ## `@knyazevai/dsh-linear`
 
 - `inject`: `mcpManager` · `systemPrompt`
-- `source`: [`packages/connector/linear/src/index.ts:29`](../packages/connector/linear/src/index.ts)
+- `source`: [`packages/connector/linear/src/index.ts`](../packages/connector/linear/src/index.ts)
 
 ```ts config-catalog
 /** Linear MCP endpoint and tool loading for the managed server entry. */
@@ -2252,7 +3019,7 @@ export interface Config {
 
 - `inject`: `llm` · `deepseekAuth`
 - `refs`: [`ModelListingConfig`](../packages/llm/llm-deepseek/src/index.ts) · [`ModelOverride`](../packages/llm/llm-deepseek/src/index.ts) · [`ProtocolConfig`](../packages/llm/llm-deepseek/src/index.ts) · `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/llm/llm-deepseek-account/src/config.ts:15`](../packages/llm/llm-deepseek-account/src/config.ts)
+- `source`: [`packages/llm/llm-deepseek-account/src/config.ts`](../packages/llm/llm-deepseek-account/src/config.ts)
 
 ```ts config-catalog
 /** Account route configuration; authentication comes exclusively from the account service. */
@@ -2270,7 +3037,7 @@ export interface Config extends Omit<ProtocolConfig, 'models'>, ModelListingConf
 
 - `inject`: `llm` · `deepseekAuth`
 - `refs`: [`ModelListingConfig`](../packages/llm/llm-deepseek/src/index.ts) · [`ProtocolConfig`](../packages/llm/llm-deepseek/src/index.ts) · `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/llm/llm-deepseek-api-key/src/config.ts:18`](../packages/llm/llm-deepseek-api-key/src/config.ts)
+- `source`: [`packages/llm/llm-deepseek-api-key/src/config.ts`](../packages/llm/llm-deepseek-api-key/src/config.ts)
 
 ```ts config-catalog
 /** Messages configuration with a per-request API-key reference. */
@@ -2281,14 +3048,31 @@ export interface Config extends ProtocolConfig, ModelListingConfig {
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-llm-deepseek-api-key -->
 
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-llm-mock -->
+<a id="knyazevaidsh-llm-mock"></a>
+
+## `@knyazevai/dsh-llm-mock`
+
+- `inject`: `llm`
+- `source`: [`packages/experimental/llm-mock/src/index.ts`](../packages/experimental/llm-mock/src/index.ts)
+
+```ts config-catalog
+/** Mock route settings. */
+export interface Config {
+  /** Text every model call returns. */
+  reply: string
+}
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-llm-mock -->
+
 <!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-llm-pi-ai -->
 <a id="knyazevaidsh-llm-pi-ai"></a>
 
 ## `@knyazevai/dsh-llm-pi-ai`
 
 - `inject`: `llm`
-- `refs`: `Api` (`@earendil-works/pi-ai`) · `CacheRetention` (`@earendil-works/pi-ai`) · `Model` (`@earendil-works/pi-ai`) · `ModelThinkingLevel` (`@earendil-works/pi-ai`) · `OpenAICompletionsCompat` (`@earendil-works/pi-ai`) · [`RetryPolicyConfig`](../packages/llm/llm/src/index.ts) · `ThinkingBudgets` (`@earendil-works/pi-ai`) · `Transport` (`@earendil-works/pi-ai`) · `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/llm/llm-pi-ai/src/config.ts:268`](../packages/llm/llm-pi-ai/src/config.ts)
+- `refs`: `Api` (`@earendil-works/pi-ai`) · `CacheRetention` (`@earendil-works/pi-ai`) · `ChatTemplateKwargValue` (`@earendil-works/pi-ai`) · `Model` (`@earendil-works/pi-ai`) · `ModelThinkingLevel` (`@earendil-works/pi-ai`) · `OpenAICompletionsCompat` (`@earendil-works/pi-ai`) · [`RetryPolicyConfig`](../packages/llm/llm/src/index.ts) · `ThinkingBudgets` (`@earendil-works/pi-ai`) · `Transport` (`@earendil-works/pi-ai`) · `Volatile` (`@deepseek-ai/cordis`)
+- `source`: [`packages/llm/llm-pi-ai/src/config.ts`](../packages/llm/llm-pi-ai/src/config.ts)
 
 ```ts config-catalog
 /** Plugin configuration: the provider routes this instance owns. */
@@ -2402,11 +3186,16 @@ export interface PiAiProviderProfile {
    * steps rewrite the request prefix less often.
    */
   imageOffloadCountQuantum?: number
+  /** Fixed divisor of maxRequestImageBytes when allocating hard per-image budgets; independent of current image count. Default: 20. */
+  requestImageBudgetCount?: number
   /** Total-pixel budget for each deterministic inline request version. */
   requestImagePixelBudget?: number
+  /** Sets both request image limits in pixels. Omission uses the catalog width and height, defaulting each missing limit to 2000. */
+  requestImageMaxDimension?: number
   /**
-   * Raw encoded-byte target for each deterministic inline request version;
-   * the smallest quality-ladder output is used when no quality fits.
+   * Hard per-image encoded-byte cap overriding the selected model's base64 budget.
+   * The effective cap is the smaller of this value and the route's equal share of maxRequestImageBytes.
+   * Omission uses the catalog budget converted to raw bytes, or 1 MiB without catalog metadata.
    */
   requestImageMaxBytes?: number
   /** Provider-owned model-request retry policy; omission uses normal mode with five retries. */
@@ -2470,7 +3259,7 @@ export type PiAiModelOverride = Omit<PiAiModelProfile, 'id'>
  * not recognize the detection answers as though it were OpenAI itself, which
  * is wrong for most OpenAI-compatible gateways. So every field here is one a
  * deployment must be able to state because nothing can infer it, while the
- * fields pi-ai's catalog sets for a named vendor stay withheld.
+ * other fields pi-ai's catalog sets for a named vendor stay withheld.
  *
  * A field belongs to the protocols whose upstream compat type declares it: a
  * model-level switch its protocol does not take fails resolution, and a
@@ -2485,7 +3274,8 @@ export interface PiAiCompatProfile {
   /**
    * Whether the endpoint accepts the `developer` role for the system prompt,
    * which pi-ai sends only to a reasoning model; `false` keeps `system`.
-   * `openai-completions` and the three Responses protocols.
+   * Unset, `openai-completions` sends `developer` only to `api.openai.com`
+   * and the three Responses protocols send it to every endpoint.
    */
   supportsDeveloperRole?: boolean
   /** Whether the endpoint accepts `reasoning_effort`; `openai-completions`. */
@@ -2503,6 +3293,18 @@ export interface PiAiCompatProfile {
   requiresToolResultName?: boolean
   /** Whether a user message after tool results needs an assistant message between; `openai-completions`. */
   requiresAssistantAfterToolResult?: boolean
+  /**
+   * Whether a replayed assistant message without text, such as one carrying
+   * only tool calls, sends `""` instead of `null` content; `openai-completions`.
+   */
+  requiresNonNullAssistantContent?: boolean
+  /**
+   * Whether a request without tools sends `"tools": []` once the conversation
+   * holds tool calls or tool results; unset omits the field. Some proxies in
+   * front of Anthropic, such as older LiteLLM versions, reject such a request
+   * without it. `openai-completions`.
+   */
+  requiresToolsWithToolHistory?: boolean
   /** Whether thinking blocks must travel as text in `<thinking>` delimiters; `openai-completions`. */
   requiresThinkingAsText?: boolean
   /** Whether replayed assistant messages need an empty `reasoning_content` while reasoning is on; `openai-completions`. */
@@ -2516,9 +3318,9 @@ export interface PiAiCompatProfile {
    * entry or from pi-ai's own baseURL detection, neither of which resolution
    * can read, so kwargs set beside another format are sent nowhere.
    */
-  chatTemplateKwargs?: NonNullable<OpenAICompletionsCompat['chatTemplateKwargs']>
+  chatTemplateKwargs?: Record<string, PiAiChatTemplateKwarg>
   /** Arguments sent as `chat_template_args` under the `baseten` thinking format; `openai-completions`. */
-  chatTemplateArgs?: NonNullable<OpenAICompletionsCompat['chatTemplateArgs']>
+  chatTemplateArgs?: Record<string, PiAiChatTemplateKwarg>
   /** Alias for `thinkingTokenBudgetField: "thinking_token_budget"`; an explicit field wins. `openai-completions`. */
   supportsThinkingTokenBudget?: boolean
   /** Request field carrying the reasoning budget from `thinkingBudgets`; omitted unless configured. `openai-completions`. */
@@ -2528,12 +3330,24 @@ export interface PiAiCompatProfile {
   /** Whether `openai-responses` accepts `max_output_tokens`; `false` omits it. Azure and Codex ignore this shared compat field. */
   supportsMaxOutputTokens?: boolean
   /**
-   * Whether the endpoint accepts `strict` in tool definitions;
-   * `openai-completions`, the three Responses protocols, `bedrock-converse-stream`.
+   * Whether the endpoint accepts strict tool schemas; `openai-completions`,
+   * the three Responses protocols, `bedrock-converse-stream`,
+   * `mistral-conversations`, `google-generative-ai`, `google-vertex`.
+   * Unset, the two Google protocols decide from the model id and
+   * `mistral-conversations` sends no strict tool.
    */
   supportsStrictMode?: boolean
   /** Prompt-cache marker convention; `openai-completions`. */
   cacheControlFormat?: NonNullable<OpenAICompletionsCompat['cacheControlFormat']>
+  /**
+   * When the request carries `prompt_cache_key`: `enabled` sends it whenever
+   * caching is active, `disabled` never sends it, and `auto` keeps the
+   * protocol's default, which on `openai-completions` sends it only to
+   * `api.openai.com` or under long cache retention. `openai-completions`,
+   * `openai-responses`, and `azure-openai-responses`; Codex ignores this
+   * shared compat field and always sends the key.
+   */
+  promptCacheKeyMode?: PiAiPromptCacheKeyMode
   /**
    * Whether the endpoint accepts long prompt-cache retention;
    * `openai-completions`, the three Responses protocols, `anthropic-messages`.
@@ -2551,6 +3365,32 @@ export interface PiAiCompatProfile {
   allowEmptySignature?: boolean
   /** Whether the endpoint accepts Anthropic strict tool schemas; `anthropic-messages`. */
   supportsStrictTools?: boolean
+  /**
+   * Whether the endpoint continues Anthropic message threads, where a request
+   * carrying a Session id sends only the messages after the previous reply.
+   * Unset, pi-ai uses threads for a `baseURL` on `api.anthropic.com` and for
+   * no other endpoint; `anthropic-messages`.
+   */
+  supportsMessageThreads?: boolean
+  /**
+   * Whether the endpoint reads a `system` message placed after the first user
+   * message. `true` sends later system prompts as `system` messages in history
+   * order; `false` sends each as a user message wrapped in `<system-reminder>`.
+   * Unset keeps the installed catalog entry's value, and is `false` for a model
+   * the catalog does not list. `anthropic-messages`.
+   */
+  supportsMidConvoSystemMessages?: boolean
+  /**
+   * Whether the endpoint accepts `tool_addition` and `tool_removal` blocks.
+   * `true` keeps the request's `tools` list unchanged when tools change during
+   * a conversation and sends each change in a later `system` message; the
+   * endpoint must then also accept the `inline-tools-2026-09-15` beta. Takes
+   * effect only beside `supportsMidConvoSystemMessages: true`. `false` sends
+   * the current tools in `tools` on every request. Unset keeps the installed
+   * catalog entry's value, and is `false` for a model the catalog does not
+   * list. `anthropic-messages`.
+   */
+  supportsMidConvoToolChanges?: boolean
 }
 
 /** One request modality a pi-ai model may accept. */
@@ -2559,18 +3399,42 @@ export type PiAiModality = Model<Api>['input'][number]
 /**
  * Selectable reasoning efforts for one model: each key is a level the model
  * offers (and selectors show), and its value is the wire spelling dispatch
- * sends for it. `off` alone may leave its value empty — "supported, send
- * nothing" — because for most providers not thinking is the parameter's
- * absence; every other declared level must name a wire value. A level absent
- * from the dict is not offered.
+ * sends for it. Declaring `off` states that the model can turn reasoning off;
+ * it alone may leave its value empty. What a request that names no effort
+ * then carries is pi-ai's decision per protocol. The Responses protocols send
+ * `reasoning.effort: "none"` and Anthropic Messages sends `thinking: {type:
+ * "disabled"}` with `off` declared, and no reasoning parameter without it.
+ * Chat Completions sends nothing unless `compat.thinkingFormat` selects a
+ * vendor form: `deepseek` and `openrouter` send their off instruction only
+ * with `off` declared, while `zai`, `qwen`, and `qwen-chat-template` send
+ * theirs either way. Gemini sends a zero thinking budget, or the lowest level
+ * for a model that takes levels and declares no `off`. Every other declared
+ * level must name a wire value. A level absent from the dict is not offered.
  */
 export type PiAiReasoningEfforts = Partial<Record<ModelThinkingLevel, string | null>>
 
 /** One reasoning-dispatch wire format a profile may name. */
 export type PiAiThinkingFormat = NonNullable<OpenAICompletionsCompat['thinkingFormat']>
 
+/** One `chat_template_kwargs` or `chat_template_args` value: a literal or a placeholder. */
+export type PiAiChatTemplateKwarg = string | number | boolean | null | PiAiChatTemplatePlaceholder
+
 /** The reasoning-budget field spellings pi-ai accepts. */
 export type PiAiThinkingTokenBudgetField = NonNullable<OpenAICompletionsCompat['thinkingTokenBudgetField']>
+
+/** The conditions under which pi-ai sends `prompt_cache_key`. */
+export type PiAiPromptCacheKeyMode = NonNullable<OpenAICompletionsCompat['promptCacheKeyMode']>
+
+/** A template value that dispatch fills from the request's thinking state. */
+export interface PiAiChatTemplatePlaceholder {
+  /** Thinking state whose value dispatch sends in this entry's place. */
+  $var: PiAiChatTemplateVar
+  /** Whether dispatch leaves the entry out while thinking is off. */
+  omitWhenOff?: boolean
+}
+
+/** The request-state placeholders a `chat_template_kwargs` value may name. */
+export type PiAiChatTemplateVar = Extract<ChatTemplateKwargValue, object>['$var']
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-llm-pi-ai -->
 
@@ -2581,7 +3445,7 @@ export type PiAiThinkingTokenBudgetField = NonNullable<OpenAICompletionsCompat['
 
 - `inject`: `llm`
 - `refs`: [`LlmModelBadge`](../packages/llm/llm/src/index.ts) · [`ModelModality`](../packages/llm/llm/src/index.ts) · [`RetryPolicyConfig`](../packages/llm/llm/src/index.ts) · [`SystemPromptUpdate`](../packages/llm/llm/src/index.ts) · [`ToolUpdate`](../packages/llm/llm/src/index.ts)
-- `source`: [`packages/test-support/llm-replay/src/index.ts:1116`](../packages/test-support/llm-replay/src/index.ts)
+- `source`: [`packages/test-support/llm-replay/src/index.ts`](../packages/test-support/llm-replay/src/index.ts)
 
 ```ts config-catalog
 /** Plugin config: the {@link ReplayConfig} inputs, each defaulting to its `DSH_SNAPSHOT_*` env var in `apply`. */
@@ -2663,7 +3527,7 @@ export interface ReplayModelConfig {
 ## `@knyazevai/dsh-llm-retry`
 
 - `inject`: `agents` · `sessionProjections`
-- `source`: [`packages/llm/llm-retry/src/index.ts:26`](../packages/llm/llm-retry/src/index.ts)
+- `source`: [`packages/llm/llm-retry/src/index.ts`](../packages/llm/llm-retry/src/index.ts)
 
 ```ts config-catalog
 /** This policy executor has no config; providers own `retryPolicy`. */
@@ -2677,7 +3541,7 @@ export type Config = Readonly<Record<string, never>>
 ## `@knyazevai/dsh-lsp-stdio`
 
 - `inject`: `fs` · `lsp` · `subprocess`
-- `source`: [`packages/lsp/lsp-stdio/src/index.ts:71`](../packages/lsp/lsp-stdio/src/index.ts)
+- `source`: [`packages/lsp/lsp-stdio/src/index.ts`](../packages/lsp/lsp-stdio/src/index.ts)
 
 ```ts config-catalog
 /** Plugin configuration: provider id → local language-server configuration. */
@@ -2720,7 +3584,7 @@ export interface LspLocalServerConfig {
 ## `@knyazevai/dsh-mcp-client`
 
 - `inject`: `tools`
-- `source`: [`packages/mcp/mcp-client/src/index.ts:136`](../packages/mcp/mcp-client/src/index.ts)
+- `source`: [`packages/mcp/mcp-client/src/index.ts`](../packages/mcp/mcp-client/src/index.ts)
 
 ```ts config-catalog
 /** Configuration for one stdio or Streamable HTTP MCP server. */
@@ -2835,7 +3699,7 @@ export interface McpOAuthConfig {
 
 - `inject`: `tools`
 - `refs`: [`McpOAuthConfigInput`](../packages/mcp/mcp-client/src/index.ts) · [`ReconnectConfig`](../packages/mcp/mcp-client/src/index.ts) · `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/mcp/mcp-manager/src/index.ts:77`](../packages/mcp/mcp-manager/src/index.ts)
+- `source`: [`packages/mcp/mcp-manager/src/index.ts`](../packages/mcp/mcp-manager/src/index.ts)
 
 ```ts config-catalog
 /** Manager configuration with live server entries. */
@@ -2888,8 +3752,8 @@ export interface McpManagedServerEntry {
 
 ## `@knyazevai/dsh-message-feedback`
 
-- `inject`: `sessionPersistence` · `sessions`
-- `source`: [`packages/feedback/message-feedback/src/index.ts:40`](../packages/feedback/message-feedback/src/index.ts)
+- `inject`: `sessions` · `sessionProjections`
+- `source`: [`packages/feedback/message-feedback/src/index.ts`](../packages/feedback/message-feedback/src/index.ts)
 
 ```ts config-catalog
 /** Required deployment policy for optional notes. */
@@ -2906,7 +3770,7 @@ export interface Config {
 ## `@knyazevai/dsh-notion`
 
 - `inject`: `mcpManager` · `systemPrompt`
-- `source`: [`packages/connector/notion/src/index.ts:29`](../packages/connector/notion/src/index.ts)
+- `source`: [`packages/connector/notion/src/index.ts`](../packages/connector/notion/src/index.ts)
 
 ```ts config-catalog
 /** Notion MCP endpoint and tool loading for the managed server entry. */
@@ -2924,7 +3788,7 @@ export interface Config {
 
 ## `@knyazevai/dsh-office-kit`
 
-- `source`: [`packages/document/office-kit/src/index.ts:38`](../packages/document/office-kit/src/index.ts)
+- `source`: [`packages/document/office-kit/src/index.ts`](../packages/document/office-kit/src/index.ts)
 
 ```ts config-catalog
 /** Provider concurrency and kit rendering/font configuration. */
@@ -2951,7 +3815,7 @@ export interface Config {
   outputRetentionMs: number
   /** Maximum bytes across retained converted and recalculated files; the oldest leave first. */
   maxOutputStoreBytes: number
-  /** Conversion deadline in milliseconds; excludes the DSH queue. */
+  /** Deadline in milliseconds of one conversion, or of all Poppler processes of one rendering; excludes the DSH queue. */
   timeoutMs: number
   /** Maximum authorized source bytes. */
   maxInputBytes: number
@@ -2973,9 +3837,52 @@ export interface Config {
   maxFontFileBytes: number
   /** Maximum original font bytes loaded for a conversion. */
   maxLoadedFontBytes: number
+  /**
+   * Image rendering backends tried in order for requests without `renderer`, per input type. Each list is nonempty
+   * and duplicate-free.
+   */
+  renderers: {
+    /** Order for every input except PDF; excludes `poppler`, which renders only PDF. */
+    office: DocumentRenderer[]
+    /** Order for PDF input. */
+    pdf: DocumentRenderer[]
+  }
+  /** Poppler executables used by the `poppler` renderer. */
+  poppler: {
+    /** `pdftoppm` executable: a bare name looked up on the subprocess provider's PATH, or an absolute path there. */
+    pdftoppm: string
+    /** `pdfinfo` executable: a bare name looked up on the subprocess provider's PATH, or an absolute path there. */
+    pdfinfo: string
+  }
 }
+
+/**
+ * Image rendering backend: `libreoffice` renders every image input in the provider's LibreOffice Kit converter;
+ * `poppler` renders PDF only, through short-lived `pdfinfo` and `pdftoppm` subprocesses.
+ */
+export type DocumentRenderer = 'libreoffice' | 'poppler'
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-office-kit -->
+
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-otel -->
+<a id="knyazevaidsh-otel"></a>
+
+## `@knyazevai/dsh-otel`
+
+- `source`: [`packages/telemetry/otel/src/index.ts`](../packages/telemetry/otel/src/index.ts)
+
+```ts config-catalog
+/** Probe budgets for cached execution-environment snapshots. */
+export interface Config {
+  /** One-time shell executable probe budget in milliseconds. Defaults to 5000. */
+  probeTimeoutMs?: number
+  /** Maximum collected bytes per probe output stream. Defaults to 4096. */
+  probeMaxOutputBytes?: number
+  /** Delay before retrying a failed shell probe. Defaults to 30000. */
+  probeRetryIntervalMs?: number
+}
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-otel -->
 
 <!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-permission-presets -->
 <a id="knyazevaidsh-permission-presets"></a>
@@ -2984,7 +3891,7 @@ export interface Config {
 
 - `inject`: `shell` · `approval` · `sessions` · `agents` · `sessionProjections`
 - `refs`: [`ApprovalPolicy`](subsystems/approval.md) · [`SandboxMode`](subsystems/sandbox.md) · `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/interaction/permission-presets/src/index.ts:163`](../packages/interaction/permission-presets/src/index.ts)
+- `source`: [`packages/interaction/permission-presets/src/index.ts`](../packages/interaction/permission-presets/src/index.ts)
 
 ```ts config-catalog
 /** The {@link PermissionPresetService} config: preset table and composition default. */
@@ -3023,7 +3930,7 @@ export interface PresetSpec {
 ## `@knyazevai/dsh-persona`
 
 - `inject`: `systemPrompt`
-- `source`: [`packages/preset/persona/src/index.ts:30`](../packages/preset/persona/src/index.ts)
+- `source`: [`packages/preset/persona/src/index.ts`](../packages/preset/persona/src/index.ts)
 
 ```ts config-catalog
 /** Plugin config: the persona text this composition contributes. */
@@ -3053,7 +3960,7 @@ export interface Config {
 ## `@knyazevai/dsh-plan-mode`
 
 - `inject`: `tools` · `systemPrompt` · `sessionProjections` · `agents`
-- `source`: [`packages/plan/plan-mode/src/index.ts:69`](../packages/plan/plan-mode/src/index.ts)
+- `source`: [`packages/plan/plan-mode/src/index.ts`](../packages/plan/plan-mode/src/index.ts)
 
 ```ts config-catalog
 /** Deployment-owned plan guidance. */
@@ -3071,7 +3978,7 @@ export interface PlanModeConfig {
 
 - `inject`: `loader` · `profileContext`
 - `refs`: [`NpmFileSource`](subsystems/boot.md)
-- `source`: [`packages/boot/plugin-manager/src/index.ts:56`](../packages/boot/plugin-manager/src/index.ts)
+- `source`: [`packages/boot/plugin-manager/src/index.ts`](../packages/boot/plugin-manager/src/index.ts)
 
 ```ts config-catalog
 /** The pnpm executable, registries, and limits for diagnostics, lookups and connection checks. */
@@ -3121,7 +4028,7 @@ export interface Config {
 
 - `inject`: `pluginManager`
 - `refs`: [`NpmFileSource`](subsystems/boot.md) · `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/boot/plugin-market/src/index.ts:45`](../packages/boot/plugin-market/src/index.ts)
+- `source`: [`packages/boot/plugin-market/src/index.ts`](../packages/boot/plugin-market/src/index.ts)
 
 ```ts config-catalog
 /** Index sources and fetch limits. */
@@ -3160,7 +4067,7 @@ export interface Config {
 ## `@knyazevai/dsh-plugin-package-inventory-deepseek`
 
 - `inject`: `agents` · `deepseekLlmApiExtensions` · `loader`
-- `source`: [`packages/llm/plugin-package-inventory-deepseek/src/index.ts:32`](../packages/llm/plugin-package-inventory-deepseek/src/index.ts)
+- `source`: [`packages/llm/plugin-package-inventory-deepseek/src/index.ts`](../packages/llm/plugin-package-inventory-deepseek/src/index.ts)
 
 ```ts config-catalog
 /** Plugin-package request contribution configuration. */
@@ -3177,14 +4084,14 @@ export interface Config {
 ## `@knyazevai/dsh-ptc-runtime-node`
 
 - `inject`: `fs` · `subprocess` · `sandbox` · `sandboxPolicy`
-- `source`: [`packages/ptc-runtime/ptc-runtime-node/src/config.ts:8`](../packages/ptc-runtime/ptc-runtime-node/src/config.ts)
+- `source`: [`packages/ptc-runtime/ptc-runtime-node/src/config.ts`](../packages/ptc-runtime/ptc-runtime-node/src/config.ts)
 
 ```ts config-catalog
 /** Deployment-varying runtime bounds and launch choices. */
 export interface Config {
   /** Worker invocation in the subprocess world; omitted selects the local carrier. */
   launch?: LaunchConfig
-  /** per-call uses fresh async function bodies; vm-script uses VM contexts; persistent-in-memory retains a REPL per owner. */
+  /** persistent-in-memory, the default, retains a REPL per owner; per-call uses fresh async function bodies; vm-script uses VM contexts. */
   executionMode?: 'per-call' | 'persistent-in-memory' | 'vm-script'
   /** Retain a Script process and context per stateOwner; only supported with executionMode: vm-script. */
   scriptPersistence?: boolean
@@ -3193,6 +4100,15 @@ export interface Config {
    * omitted, it is `SCOPED_REPL_BY_DEFAULT` from configuration.ts, currently true, with persistent-in-memory and false otherwise.
    */
   replScoped?: boolean
+  /**
+   * Restrict the program-visible API surface in VM-backed modes (`scoped-repl`, `repl`, `vm-script`) by
+   * exposing only ECMAScript built-ins, standard timers, `console`, `inspect`, `Image`, and host bindings,
+   * rejecting `import`/`import()` (unless satisfied by a runner `ProgramImportHandler`), and disabling
+   * string/Wasm code generation in `scoped-repl` and `vm-script`. This is not a security isolation boundary
+   * (host functions share the process, and OS file/process access is enforced by `sandbox`).
+   * Unsupported with `executionMode: per-call` (rejects at load).
+   */
+  disableNodeApi?: boolean
   /** Default elapsed deadline, including nested tool and approval waits. */
   timeoutMs?: number
   /** Maximum numeric elapsed budget accepted by resolve. */
@@ -3235,7 +4151,7 @@ export type LaunchConfig = {
 
 - `inject`: `subprocess`
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/shell/pwsh-local/src/index.ts:58`](../packages/shell/pwsh-local/src/index.ts)
+- `source`: [`packages/shell/pwsh-local/src/index.ts`](../packages/shell/pwsh-local/src/index.ts)
 
 ```ts config-catalog
 /** Validated plugin configuration with live command budgets. */
@@ -3270,7 +4186,7 @@ export interface Config {
 
 - `inject`: `subprocess` · `sandbox` · `sandboxPolicy`
 - `refs`: [`LocalConfig`](#knyazevaidsh-pwsh-local)
-- `source`: [`packages/shell/pwsh-sandbox/src/index.ts:40`](../packages/shell/pwsh-sandbox/src/index.ts)
+- `source`: [`packages/shell/pwsh-sandbox/src/index.ts`](../packages/shell/pwsh-sandbox/src/index.ts)
 
 ```ts config-catalog
 /**
@@ -3285,19 +4201,65 @@ export type Config = LocalConfig
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-pwsh-sandbox -->
 
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-read-aloud -->
+<a id="knyazevaidsh-read-aloud"></a>
+
+## `@knyazevai/dsh-read-aloud`
+
+- `inject`: `textToSpeech` · `typert` · `sessions` · `sessionPersistence`
+- `source`: [`packages/experimental/read-aloud/src/index.ts`](../packages/experimental/read-aloud/src/index.ts)
+
+```ts config-catalog
+/** Pacing of one reading; both values trade cost after an early stop against the number of requests. */
+export interface Config {
+  /** Estimated spoken length, in seconds, of the text one synthesis request carries. */
+  segmentSeconds: number
+  /** The Client requests the next segment once this many seconds of received audio, or fewer, remain unplayed. */
+  dispatchBelowSeconds: number
+}
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-read-aloud -->
+
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-remote-config -->
+<a id="knyazevaidsh-remote-config"></a>
+
+## `@knyazevai/dsh-remote-config`
+
+- `inject`: `storageDomain`
+- `source`: [`packages/boot/remote-config/src/config.ts`](../packages/boot/remote-config/src/config.ts)
+
+```ts config-catalog
+/** Request limits and completion-based refresh scheduling. */
+export interface Config {
+  /** HTTP(S) endpoint without embedded credentials. */
+  endpoint: string
+  /** Interval after a successful retrieval. */
+  refreshIntervalMs: number
+  /** Failure delays in order; the last delay repeats. */
+  retryIntervalsMs: number[]
+  /** Symmetric fractional jitter applied to refresh and retry delays. */
+  jitterRatio: number
+  /** Deadline spanning connection, headers and the complete response body. */
+  timeoutMs: number
+  /** Maximum decompressed response bytes before parsing. */
+  maxResponseBytes: number
+}
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-remote-config -->
+
 <!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-repeat-tool-reminder -->
 <a id="knyazevaidsh-repeat-tool-reminder"></a>
 
 ## `@knyazevai/dsh-repeat-tool-reminder`
 
-- `source`: [`packages/guard/repeat-tool-reminder/src/index.ts:35`](../packages/guard/repeat-tool-reminder/src/index.ts)
+- `source`: [`packages/guard/repeat-tool-reminder/src/index.ts`](../packages/guard/repeat-tool-reminder/src/index.ts)
 
 ```ts config-catalog
 /**
  * Plugin config, validated by the same-named schemastery schema plus the
  * load-time checks in `apply` (misconfiguration fails loud: an empty
  * `thresholds` list, a non-integer, a value below 2, or a duplicate throws at
- * plugin load, never a silent fall-back). `include`/`exclude` entries are
+ * plugin load, never a silent fall-back). `include`/`exclude`/`restartCountAfter` entries are
  * `*`-wildcard predicates over tool names at call time, not references to
  * registry entries — a pattern matching no currently registered tool is valid
  * (`exclude: [mcp_*]` must stay legal in a deployment that loads no MCP tools).
@@ -3309,6 +4271,13 @@ export interface Config {
   include?: string[]
   /** Tool-name patterns transparent to the chain (neither count nor reset). */
   exclude?: string[]
+  /**
+   * Tool-name patterns whose successful calls end the chain without counting,
+   * such as waits and job reads that observe changing state, so repeating them
+   * or repeating a call between them is not reported. Matched before
+   * `include`/`exclude`; a failed call is counted like any other call.
+   */
+  restartCountAfter?: string[]
   /**
    * Maximum characters of canonical arguments quoted in the DETAILED reminder
    * (default 500). Large payloads (a `write` body, a long command) would
@@ -3326,7 +4295,7 @@ export interface Config {
 
 ## `@knyazevai/dsh-sandbox-local`
 
-- `source`: [`packages/sandbox/sandbox-local/src/index.ts:63`](../packages/sandbox/sandbox-local/src/index.ts)
+- `source`: [`packages/sandbox/sandbox-local/src/index.ts`](../packages/sandbox/sandbox-local/src/index.ts)
 
 ```ts config-catalog
 /** Plugin config. All optional — `static Config` supplies the defaults. */
@@ -3362,7 +4331,7 @@ export interface Config {
 
 - `inject`: `sessionProjections`
 - `refs`: [`SandboxMode`](subsystems/sandbox.md)
-- `source`: [`packages/sandbox/sandbox-policy/src/index.ts:96`](../packages/sandbox/sandbox-policy/src/index.ts)
+- `source`: [`packages/sandbox/sandbox-policy/src/index.ts`](../packages/sandbox/sandbox-policy/src/index.ts)
 
 ```ts config-catalog
 /**
@@ -3400,7 +4369,7 @@ export interface Config {
 ## `@knyazevai/dsh-schedule`
 
 - `inject`: `agents` · `sessions` · `storageDomain` · `sessionPersistence`
-- `source`: [`packages/schedule/schedule/src/index.ts:81`](../packages/schedule/schedule/src/index.ts)
+- `source`: [`packages/schedule/schedule/src/index.ts`](../packages/schedule/schedule/src/index.ts)
 
 ```ts config-catalog
 /** Configuration for the Host Schedule domain. */
@@ -3430,7 +4399,7 @@ export interface Config {
 ## `@knyazevai/dsh-sdk-app`
 
 - `inject`: `cmdlineArgs`
-- `source`: [`packages/bundle/sdk-app/src/index.ts:23`](../packages/bundle/sdk-app/src/index.ts)
+- `source`: [`packages/bundle/sdk-app/src/index.ts`](../packages/bundle/sdk-app/src/index.ts)
 
 ```ts config-catalog
 /** SDK stdio startup configuration. */
@@ -3446,24 +4415,63 @@ export interface Config {
 
 ## `@knyazevai/dsh-sdk-jsonrpc-server`
 
-- `inject`: `agents` · `workingDirectory`
+- `inject`: `agents`
 - `refs`: `Readable` (`node:stream`) · `Writable` (`node:stream`)
-- `source`: [`packages/sdk/server/src/index.ts:24`](../packages/sdk/server/src/index.ts)
+- `source`: [`packages/sdk/server/src/index.ts`](../packages/sdk/server/src/index.ts)
 
 ```ts config-catalog
 /** JSON-RPC deployment config plus runtime-only test hooks. */
 export interface JsonRpcConfig {
   /** Report max-token turn/subagent termination as a successful SDK result. */
   maxTokensAsSuccess?: boolean
+  /** Longest `initialize` wait, in milliseconds, for startup work that finishes after Loader settlement; `0` skips it. */
+  startupWaitMs?: number
   /** Transport input override; production uses `process.stdin`. */
   input?: Readable
   /** Transport output override; production uses `process.stdout`. */
   output?: Writable
   /** Process-exit override; production uses `process.exit`. */
   exit?: (code: number) => void
+  /** Process-event override; production uses `process`. */
+  processEvents?: RuntimeProcessEvents
+}
+
+/** The slice of `process` this module observes; `node:events` emitters satisfy it. */
+export interface RuntimeProcessEvents {
+  listenerCount(event: string): number
+  prependListener(event: string, listener: (...args: unknown[]) => void): unknown
+  off(event: string, listener: (...args: unknown[]) => void): unknown
 }
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-sdk-jsonrpc-server -->
+
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-session-auto-resume -->
+<a id="knyazevaidsh-session-auto-resume"></a>
+
+## `@knyazevai/dsh-session-auto-resume`
+
+- `inject`: `agents` · `sessions` · `storageDomain` · `sessionController` · `sessionProjections` · `typert`
+- `source`: [`packages/experimental/session-auto-resume/src/index.ts`](../packages/experimental/session-auto-resume/src/index.ts)
+
+```ts config-catalog
+/** Startup policies and restoration limits. */
+export interface Config {
+  /** What to do with interrupted Sessions after a previous Host process that settled. */
+  policy: SessionAutoResumePolicy
+  /** What to do with interrupted Sessions after a previous Host process that stopped before settling. */
+  unsettledPolicy: SessionAutoResumePolicy
+  /** Milliseconds after startup and after the latest restoration start before the process counts as settled. */
+  settleMs: number
+  /** Most Sessions restored at the same time. */
+  concurrency: number
+  /** Most undecided Sessions the recovery card lists one by one; above it the user continues all or none. */
+  selectionLimit: number
+}
+
+/** What startup does with an interrupted Session: restore and continue it, list it for a decision, or forget it. */
+export type SessionAutoResumePolicy = 'resume' | 'ask' | 'off'
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-session-auto-resume -->
 
 <!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-session-log-deepseek -->
 <a id="knyazevaidsh-session-log-deepseek"></a>
@@ -3472,7 +4480,7 @@ export interface JsonRpcConfig {
 
 - `inject`: `deepseekLlmApiExtensions` · `sessions`
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/session/session-log-deepseek/src/index.ts:47`](../packages/session/session-log-deepseek/src/index.ts)
+- `source`: [`packages/session/session-log-deepseek/src/index.ts`](../packages/session/session-log-deepseek/src/index.ts)
 
 ```ts config-catalog
 /** Session-log request contribution configuration. */
@@ -3485,6 +4493,10 @@ export interface Config {
    * after its acceptance. Defaults to 8 MiB.
    */
   maxBytes: number
+  /** Longest a single host-fact platform query may run, in milliseconds. Defaults to 5000. */
+  environmentQueryTimeoutMillis?: number
+  /** Largest stdout a single host-fact platform query may produce, in bytes. Defaults to 16384. */
+  environmentQueryMaxOutputBytes?: number
 }
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-session-log-deepseek -->
@@ -3495,7 +4507,7 @@ export interface Config {
 ## `@knyazevai/dsh-session-log-export`
 
 - `inject`: `commands` · `connection`
-- `source`: [`packages/session-query/session-log-export/src/index.ts:48`](../packages/session-query/session-log-export/src/index.ts)
+- `source`: [`packages/session-query/session-log-export/src/index.ts`](../packages/session-query/session-log-export/src/index.ts)
 
 ```ts config-catalog
 /** Session-log archive policy. */
@@ -3514,7 +4526,7 @@ export type SessionLogCompressionLevel = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
 
 ## `@knyazevai/dsh-session-persistence-jsonl`
 
-- `source`: [`packages/session/session-persistence-jsonl/src/index.ts:107`](../packages/session/session-persistence-jsonl/src/index.ts)
+- `source`: [`packages/session/session-persistence-jsonl/src/index.ts`](../packages/session/session-persistence-jsonl/src/index.ts)
 
 ```ts config-catalog
 /** Plugin config for the JSONL backend's root, physical encoding, and listing concurrency. */
@@ -3548,18 +4560,19 @@ export type JsonlCompression = 'zstd' | 'none'
 ## `@knyazevai/dsh-session-persistence-sqlite`
 
 - `refs`: [`JsonlConfigOptions`](#knyazevaidsh-session-persistence-jsonl)
-- `source`: [`packages/session/session-persistence-sqlite/src/index.ts:19`](../packages/session/session-persistence-sqlite/src/index.ts)
+- `source`: [`packages/session/session-persistence-sqlite/src/index.ts`](../packages/session/session-persistence-sqlite/src/index.ts)
 
 ```ts config-catalog
-/** Storage root, JSONL settings used when importing legacy Sessions, and the frame size for new writes. */
-export interface Config extends JsonlConfigOptions {
-  /**
-   * Maximum events stored per frame. One frame is the unit of compression and
-   * of decoding, so this bounds both the compression ratio and the cost of
-   * reading a slice; stored frames keep the size they were written with.
-   */
-  frameEvents?: number
+/** Storage root, the JSONL settings used when importing legacy Sessions, and the database recovery mode. */
+export type Config = JsonlConfigOptions & {
+  /** What an open does when the database cannot be used; see {@link Recovery}. */
+  recovery?: Recovery
+  /** Days without an open or append before archiving an idle Session, or `0` to disable archiving. Defaults to `30`. */
+  coldAfterDays?: number
 }
+
+/** How an open recovers a database it cannot use; see {@link SqliteStoreOptions.recovery}. */
+export type Recovery = 'replace' | 'report'
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-session-persistence-sqlite -->
 
@@ -3568,8 +4581,8 @@ export interface Config extends JsonlConfigOptions {
 
 ## `@knyazevai/dsh-session-projection-cache`
 
-- `inject`: `storageDomain` · `sessionProjections` · `sessions`
-- `source`: [`packages/session/session-projection-cache/src/index.ts:76`](../packages/session/session-projection-cache/src/index.ts)
+- `inject`: `storageDomain` · `sessionData` · `sessions`
+- `source`: [`packages/session/session-projection-cache/src/index.ts`](../packages/session/session-projection-cache/src/index.ts)
 
 ```ts config-catalog
 /**
@@ -3595,7 +4608,7 @@ export interface Config {
 
 - `inject`: `sessions` · `sessionProjections`
 - `refs`: [`SessionQueryConfig`](../packages/session-query/session-query/src/index.ts)
-- `source`: [`packages/session-query/session-query-sqlite/src/index.ts:92`](../packages/session-query/session-query-sqlite/src/index.ts)
+- `source`: [`packages/session-query/session-query-sqlite/src/index.ts`](../packages/session-query/session-query-sqlite/src/index.ts)
 
 ```ts config-catalog
 /** Combined session-query configuration backed by SQLite full-text search. */
@@ -3642,7 +4655,7 @@ export type JournalMode = 'wal' | 'delete' | 'truncate' | 'persist'
 ## `@knyazevai/dsh-session-reference`
 
 - `inject`: `sessionQuery` · `sessions` · `sessionProjections`
-- `source`: [`packages/context/session-reference/src/config.ts:11`](../packages/context/session-reference/src/config.ts)
+- `source`: [`packages/context/session-reference/src/config.ts`](../packages/context/session-reference/src/config.ts)
 
 ```ts config-catalog
 /** Session-reference service configuration. */
@@ -3666,7 +4679,7 @@ export interface Config {
 
 - `inject`: `sessions` · `otel`
 - `refs`: [`LogExporterOptions`](../packages/telemetry/otel/src/index.ts) · [`SessionLogProcessorOptions`](../packages/telemetry/otel/src/index.ts)
-- `source`: [`packages/session/session-telemetry-otel/src/index.ts:85`](../packages/session/session-telemetry-otel/src/index.ts)
+- `source`: [`packages/session/session-telemetry-otel/src/index.ts`](../packages/session/session-telemetry-otel/src/index.ts)
 
 ```ts config-catalog
 /**
@@ -3694,8 +4707,18 @@ export interface Config {
   processor?: SessionLogProcessorOptions
   /** Maximum time spent awaiting the SDK provider's complete shutdown path. */
   shutdownTimeoutMillis?: number
+  /** Maximum execution time of each host environment query, in milliseconds. Defaults to 5,000. */
+  environmentQueryTimeoutMillis?: number
+  /** Maximum captured bytes per host environment query output stream. Defaults to 16,384. */
+  environmentQueryMaxOutputBytes?: number
   /** Uncompressed OTLP request byte limit, at most 4,000,000. */
   maxRequestBytes?: number
+  /** Maximum events per record. Defaults to 128. */
+  maxBatchEvents?: number
+  /** Maximum record body JSON bytes; a larger single event still travels as its own batch. Defaults to 1,048,576. */
+  maxBatchBytes?: number
+  /** Maximum age of the oldest buffered event before a record is emitted. Defaults to 1,000. */
+  batchDelayMillis?: number
 }
 
 /** Session-sharing policy selected by {@link Config.mode}. */
@@ -3712,7 +4735,7 @@ export enum SessionTelemetryMode {
 ## `@knyazevai/dsh-session-title`
 
 - `inject`: `sessions` · `sessionProjections` · `agents`
-- `source`: [`packages/session/session-title/src/index.ts:57`](../packages/session/session-title/src/index.ts)
+- `source`: [`packages/session/session-title/src/index.ts`](../packages/session/session-title/src/index.ts)
 
 ```ts config-catalog
 /** Required deterministic fallback and accepted-title limits. */
@@ -3734,7 +4757,7 @@ export interface Config {
 
 - `inject`: `sessionTitle` · `llm` · `sessions`
 - `refs`: [`SessionTitleLlmConfig`](../packages/session/session-title-llm/src/index.ts)
-- `source`: [`packages/experimental/session-title-all-prompts-llm/src/index.ts:30`](../packages/experimental/session-title-all-prompts-llm/src/index.ts)
+- `source`: [`packages/experimental/session-title-all-prompts-llm/src/index.ts`](../packages/experimental/session-title-all-prompts-llm/src/index.ts)
 
 ```ts config-catalog
 /** Required execution controls plus this provider's title-length targets; no defaults. */
@@ -3754,7 +4777,7 @@ export interface Config extends SessionTitleLlmConfig {
 
 - `inject`: `sessionTitle` · `llm` · `sessions`
 - `refs`: [`SessionTitleLlmConfig`](../packages/session/session-title-llm/src/index.ts)
-- `source`: [`packages/session/session-title-first-prompt-llm/src/index.ts:30`](../packages/session/session-title-first-prompt-llm/src/index.ts)
+- `source`: [`packages/session/session-title-first-prompt-llm/src/index.ts`](../packages/session/session-title-first-prompt-llm/src/index.ts)
 
 ```ts config-catalog
 /** Required execution controls plus this provider's title-length targets; no defaults. */
@@ -3772,7 +4795,7 @@ export interface Config extends SessionTitleLlmConfig {
 
 ## `@knyazevai/dsh-shell-env`
 
-- `source`: [`packages/shell/shell-env/src/index.ts:34`](../packages/shell/shell-env/src/index.ts)
+- `source`: [`packages/shell/shell-env/src/index.ts`](../packages/shell/shell-env/src/index.ts)
 
 ```ts config-catalog
 /** Plugin config (all optional — the built-in facts resolve without defaults). */
@@ -3788,7 +4811,7 @@ export interface Config {
 
 ## `@knyazevai/dsh-skill`
 
-- `source`: [`packages/skill/skill/src/index.ts:281`](../packages/skill/skill/src/index.ts)
+- `source`: [`packages/skill/skill/src/index.ts`](../packages/skill/skill/src/index.ts)
 
 ```ts config-catalog
 /** Skill registry configuration. */
@@ -3805,7 +4828,7 @@ export interface Config {
 ## `@knyazevai/dsh-skill-filesystem`
 
 - `inject`: `skills`
-- `source`: [`packages/skill/skill-filesystem/src/index.ts:49`](../packages/skill/skill-filesystem/src/index.ts)
+- `source`: [`packages/skill/skill-filesystem/src/index.ts`](../packages/skill/skill-filesystem/src/index.ts)
 
 ```ts config-catalog
 /** Local filesystem skill provider configuration. */
@@ -3844,20 +4867,20 @@ export interface Config {
 ## `@knyazevai/dsh-skill-office`
 
 - `inject`: `skills`
-- `source`: [`packages/skill/skill-office/src/index.ts:34`](../packages/skill/skill-office/src/index.ts)
+- `source`: [`packages/skill/skill-office/src/index.ts`](../packages/skill/skill-office/src/index.ts)
 
 ```ts config-catalog
 /** Configuration after schema defaults apply. */
 export interface ResolvedConfig extends Config {
-  /** Python environment named in the Python authoring and verification skills. */
+  /** Python environment named at the end of the `office` skill. */
   pythonEnvironment: PythonEnvironment
 }
 
 /** Office skill resources and Python environment. */
 export interface Config {
-  /** Absolute assets directory containing skill folders; defaults to packaged assets. */
+  /** Absolute assets directory containing the `office` skill folder; defaults to packaged assets. */
   assetRoot?: string
-  /** Python environment named in the Python authoring and verification skills. @default 'workspace-dependencies' */
+  /** Python environment named at the end of the `office` skill. @default 'workspace-dependencies' */
   pythonEnvironment?: PythonEnvironment
 }
 
@@ -3869,12 +4892,37 @@ export type PythonEnvironment = 'workspace-dependencies' | 'user'
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-skill-office -->
 
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-speech-to-text-deepseek -->
+<a id="knyazevaidsh-speech-to-text-deepseek"></a>
+
+## `@knyazevai/dsh-speech-to-text-deepseek`
+
+- `inject`: `speechToText` · `deepseekAuth`
+- `source`: [`packages/experimental/speech-to-text-deepseek/src/config.ts`](../packages/experimental/speech-to-text-deepseek/src/config.ts)
+
+```ts config-catalog
+/** Registration id and the limits of one recognition request; `ctx.deepseekAuth` supplies the endpoint and credential. */
+export interface Config {
+  /** Unique registration id; `speech-to-text` selects this exact id. */
+  providerId: string
+  /** Deadline for the request, including its response body. */
+  timeoutMs: number
+  /** Largest recording, in bytes, sent to the service; the service rejects files over 8 MiB. */
+  maxRequestBytes: number
+  /** Longest recording, in seconds, sent to the service; the service rejects recordings over 120 seconds. */
+  maxDurationSeconds: number
+  /** Maximum response body bytes read from the service. */
+  maxResponseBytes: number
+}
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-speech-to-text-deepseek -->
+
 <!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-spill-local -->
 <a id="knyazevaidsh-spill-local"></a>
 
 ## `@knyazevai/dsh-spill-local`
 
-- `source`: [`packages/spill/spill-local/src/index.ts:32`](../packages/spill/spill-local/src/index.ts)
+- `source`: [`packages/spill/spill-local/src/index.ts`](../packages/spill/spill-local/src/index.ts)
 
 ```ts config-catalog
 /** Plugin config (all optional — `static Config` supplies the defaults). */
@@ -3906,7 +4954,7 @@ export interface Config {
 ## `@knyazevai/dsh-spill-policy`
 
 - `inject`: `tools`
-- `source`: [`packages/spill/spill-policy/src/index.ts:26`](../packages/spill/spill-policy/src/index.ts)
+- `source`: [`packages/spill/spill-policy/src/index.ts`](../packages/spill/spill-policy/src/index.ts)
 
 ```ts config-catalog
 /** Optional result-retention budget. */
@@ -3922,7 +4970,7 @@ export interface Config {
 
 ## `@knyazevai/dsh-ssh`
 
-- `source`: [`packages/ssh/ssh/src/index.ts:33`](../packages/ssh/ssh/src/index.ts)
+- `source`: [`packages/ssh/ssh/src/index.ts`](../packages/ssh/ssh/src/index.ts)
 
 ```ts config-catalog
 /** Deployment-owned SSH identity and installed helper; no model argument selects these values. */
@@ -3970,7 +5018,7 @@ export type HelperLaunch = {
 ## `@knyazevai/dsh-storage-domain`
 
 - `inject`: `storage`
-- `source`: [`packages/storage/storage-domain/src/index.ts:52`](../packages/storage/storage-domain/src/index.ts)
+- `source`: [`packages/storage/storage-domain/src/index.ts`](../packages/storage/storage-domain/src/index.ts)
 
 ```ts config-catalog
 /**
@@ -3994,7 +5042,7 @@ export interface Config {
 ## `@knyazevai/dsh-storage-json`
 
 - `inject`: `storage`
-- `source`: [`packages/storage/storage-json/src/index.ts:28`](../packages/storage/storage-json/src/index.ts)
+- `source`: [`packages/storage/storage-json/src/index.ts`](../packages/storage/storage-json/src/index.ts)
 
 ```ts config-catalog
 /**
@@ -4016,7 +5064,7 @@ export interface Config {
 ## `@knyazevai/dsh-storage-sqlite`
 
 - `inject`: `storage`
-- `source`: [`packages/storage/storage-sqlite/src/index.ts:24`](../packages/storage/storage-sqlite/src/index.ts)
+- `source`: [`packages/storage/storage-sqlite/src/index.ts`](../packages/storage/storage-sqlite/src/index.ts)
 
 ```ts config-catalog
 /** Plugin configuration. */
@@ -4058,7 +5106,7 @@ export type JournalMode = 'wal' | 'delete' | 'truncate' | 'persist'
 
 - `inject`: `workingDirectory` · `sessionProjections`
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/subagent/subagent/src/index.ts:186`](../packages/subagent/subagent/src/index.ts)
+- `source`: [`packages/subagent/subagent/src/index.ts`](../packages/subagent/subagent/src/index.ts)
 
 ```ts config-catalog
 /** Host configuration for continuable subagent capacity. */
@@ -4077,7 +5125,7 @@ export interface Config {
 ## `@knyazevai/dsh-subagent-acp`
 
 - `inject`: `subagents` · `subprocess`
-- `source`: [`packages/subagent/subagent-acp/src/index.ts:25`](../packages/subagent/subagent-acp/src/index.ts)
+- `source`: [`packages/subagent/subagent-acp/src/index.ts`](../packages/subagent/subagent-acp/src/index.ts)
 
 ```ts config-catalog
 /** Config: how to spawn and drive the child ACP agent process. */
@@ -4123,7 +5171,7 @@ export type PermissionPolicy = 'allow' | 'reject'
 ## `@knyazevai/dsh-subagent-claude-code`
 
 - `inject`: `subagents` · `subprocess`
-- `source`: [`packages/subagent/subagent-claude-code/src/index.ts:38`](../packages/subagent/subagent-claude-code/src/index.ts)
+- `source`: [`packages/subagent/subagent-claude-code/src/index.ts`](../packages/subagent/subagent-claude-code/src/index.ts)
 
 ```ts config-catalog
 /** Deployment-owned model, permission, environment, and process-release settings. */
@@ -4159,7 +5207,7 @@ export type ClaudeCodePermissionMode = typeof CLAUDE_CODE_PERMISSION_MODES[numbe
 ## `@knyazevai/dsh-subagent-codex`
 
 - `inject`: `subagents` · `subprocess`
-- `source`: [`packages/subagent/subagent-codex/src/index.ts:36`](../packages/subagent/subagent-codex/src/index.ts)
+- `source`: [`packages/subagent/subagent-codex/src/index.ts`](../packages/subagent/subagent-codex/src/index.ts)
 
 ```ts config-catalog
 /** Deployment-owned model, permission, environment, and process-release settings. */
@@ -4193,7 +5241,7 @@ export type CodexPermissionMode =
 ## `@knyazevai/dsh-subagent-dsh-sdk`
 
 - `inject`: `subagents`
-- `source`: [`packages/subagent/subagent-dsh-sdk/src/index.ts:34`](../packages/subagent/subagent-dsh-sdk/src/index.ts)
+- `source`: [`packages/subagent/subagent-dsh-sdk/src/index.ts`](../packages/subagent/subagent-dsh-sdk/src/index.ts)
 
 ```ts config-catalog
 /** Config: how to spawn and drive the child SDK runtime process. */
@@ -4241,7 +5289,7 @@ export interface Config {
 ## `@knyazevai/dsh-subagent-fork-in-process`
 
 - `inject`: `subagents`
-- `source`: [`packages/subagent/subagent-fork-in-process/src/index.ts:29`](../packages/subagent/subagent-fork-in-process/src/index.ts)
+- `source`: [`packages/subagent/subagent-fork-in-process/src/index.ts`](../packages/subagent/subagent-fork-in-process/src/index.ts)
 
 ```ts config-catalog
 /** Config: the registry name to register the provider under. */
@@ -4258,7 +5306,7 @@ export interface Config {
 ## `@knyazevai/dsh-subagent-spawn-in-process`
 
 - `inject`: `subagents`
-- `source`: [`packages/subagent/subagent-spawn-in-process/src/index.ts:23`](../packages/subagent/subagent-spawn-in-process/src/index.ts)
+- `source`: [`packages/subagent/subagent-spawn-in-process/src/index.ts`](../packages/subagent/subagent-spawn-in-process/src/index.ts)
 
 ```ts config-catalog
 /** Config: the registry name to register the provider under. */
@@ -4274,7 +5322,9 @@ export interface Config {
 
 ## `@knyazevai/dsh-system-prompt`
 
-- `source`: [`packages/core/system-prompt/src/index.ts:266`](../packages/core/system-prompt/src/index.ts)
+- `inject`: `sessionProjections`
+- `refs`: `Volatile` (`@deepseek-ai/cordis`)
+- `source`: [`packages/core/system-prompt/src/index.ts`](../packages/core/system-prompt/src/index.ts)
 
 ```ts config-catalog
 /** Plugin config: the deployment-authored fragment of the system prompt (see {@link Config.personaPrefix} for its contract). */
@@ -4284,24 +5334,67 @@ export interface Config {
   /** Include optional runtime-context snapshots in model history (default true); required context remains. */
   includeRuntimeContext?: boolean
   /**
-   * Deployment-wide persona prefix template before first-party guidance. A scoped section named
-   * `deployment:persona-prefix` shadows it; `{{variable}}` references are strict.
+   * Deployment-wide persona prefix template before first-party guidance. A section
+   * named {@link PERSONA_PREFIX_SECTION} can override it; `{{variable}}` references are strict.
+   * Each assembly reads the current value: a configuration update keeps the plugin mounted and
+   * reaches a Session as an ordinary section update. Defaults to empty.
    */
-  personaPrefix?: string
+  personaPrefix: Volatile<string>
   /**
-   * Persona suffix template after first-party guidance. A scoped `deployment:persona-suffix`
-   * section shadows it; `{{variable}}` references are strict. Defaults to empty.
+   * Persona suffix template after first-party guidance. A section named
+   * {@link PERSONA_SUFFIX_SECTION} can override it; `{{variable}}` references are strict.
+   * Each assembly reads the current value, as for {@link Config.personaPrefix}. Defaults to empty.
    */
-  personaSuffix?: string
+  personaSuffix: Volatile<string>
   /**
    * Model-facing tool names in order, with {@link TOOL_ORDER_REST} exactly once.
-   * Invalid fields fail at load and unknown names fail at assembly; known names
-   * hidden in one scope may be absent there. Omitted means lexicographic order.
+   * Invalid fields fail at load. At assembly each listed name must be offered
+   * by the scope's own or inherited contributions or declared by its root, and
+   * any other name fails the assembly; a known name the scope does not declare
+   * is absent from its order. Omitted means lexicographic order.
    */
   toolOrder?: string[]
 }
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-system-prompt -->
+
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-tencent-docs -->
+<a id="knyazevaidsh-tencent-docs"></a>
+
+## `@knyazevai/dsh-tencent-docs`
+
+- `inject`: `mcpManager` · `systemPrompt`
+- `source`: [`packages/connector/tencent-docs/src/index.ts`](../packages/connector/tencent-docs/src/index.ts)
+
+```ts config-catalog
+/** Tencent Docs MCP endpoint and tool loading for the managed server entry. */
+export interface Config {
+  /** Streamable HTTP MCP endpoint; defaults to Tencent Docs' hosted server. */
+  url: string
+  /** `on-demand` (default) keeps Tencent Docs' tools hidden from each agent until it loads them; `eager` sends all of them. */
+  toolLoading: 'eager' | 'on-demand'
+}
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-tencent-docs -->
+
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-tencent-meeting -->
+<a id="knyazevaidsh-tencent-meeting"></a>
+
+## `@knyazevai/dsh-tencent-meeting`
+
+- `inject`: `cliAccounts` · `upstreamSkills`
+- `source`: [`packages/connector/tencent-meeting/src/index.ts`](../packages/connector/tencent-meeting/src/index.ts)
+
+```ts config-catalog
+/** Where tmeet and the upstream guide are. */
+export interface Config {
+  /** Absolute directory holding the `tmeet` executable; defaults to the installed `@tencentcloud/tmeet` executable for this platform. */
+  binDir?: string
+  /** Absolute directory holding the upstream guide at its repository paths; when set, nothing is downloaded. */
+  skillsDir?: string
+}
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-tencent-meeting -->
 
 <!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-terminal-bash -->
 <a id="knyazevaidsh-terminal-bash"></a>
@@ -4309,7 +5402,7 @@ export interface Config {
 ## `@knyazevai/dsh-terminal-bash`
 
 - `inject`: `terminals` · `sandboxPolicy` · `subprocess` · `workingDirectory`
-- `source`: [`packages/terminal/terminal-bash/src/config.ts:10`](../packages/terminal/terminal-bash/src/config.ts)
+- `source`: [`packages/terminal/terminal-bash/src/config.ts`](../packages/terminal/terminal-bash/src/config.ts)
 
 ```ts config-catalog
 /** Public plugin configuration. */
@@ -4369,7 +5462,7 @@ export type ShellDialect = 'bash' | 'pwsh'
 ## `@knyazevai/dsh-terminal-panel`
 
 - `inject`: `terminals` · `terminalController` · `sandboxPolicy` · `tools` · `systemPrompt`
-- `source`: [`packages/experimental/terminal-panel/src/config.ts:6`](../packages/experimental/terminal-panel/src/config.ts)
+- `source`: [`packages/experimental/terminal-panel/src/config.ts`](../packages/experimental/terminal-panel/src/config.ts)
 
 ```ts config-catalog
 /** Public plugin configuration. */
@@ -4404,13 +5497,51 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-terminal-panel -->
 
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-text-to-speech -->
+<a id="knyazevaidsh-text-to-speech"></a>
+
+## `@knyazevai/dsh-text-to-speech`
+
+- `refs`: `Volatile` (`@deepseek-ai/cordis`)
+- `source`: [`packages/experimental/text-to-speech/src/index.ts`](../packages/experimental/text-to-speech/src/index.ts)
+
+```ts config-catalog
+/** Composition choice and the live voice preference, both read when a synthesis is resolved. */
+export interface Config {
+  /** Id of the registered provider that speaks every request. */
+  defaultProvider: string
+  /** Saved voice id, written by `configure()`; absent, or a voice the provider does not offer, selects the provider's default. */
+  voice: Volatile<string | undefined>
+}
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-text-to-speech -->
+
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-text-to-speech-deepseek -->
+<a id="knyazevaidsh-text-to-speech-deepseek"></a>
+
+## `@knyazevai/dsh-text-to-speech-deepseek`
+
+- `inject`: `textToSpeech` · `deepseekAuth`
+- `source`: [`packages/experimental/text-to-speech-deepseek/src/config.ts`](../packages/experimental/text-to-speech-deepseek/src/config.ts)
+
+```ts config-catalog
+/** Registration id and the wait bound of one synthesis request; `ctx.deepseekAuth` supplies the endpoint and credential. */
+export interface Config {
+  /** Unique registration id; `text-to-speech` selects this exact id. */
+  providerId: string
+  /** Longest wait, in milliseconds, for the next audio bytes while a consumer is asking, the first bytes included. */
+  idleTimeoutMs: number
+}
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-text-to-speech-deepseek -->
+
 <!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-time-context -->
 <a id="knyazevaidsh-time-context"></a>
 
 ## `@knyazevai/dsh-time-context`
 
 - `inject`: `agents` · `sessionProjections`
-- `source`: [`packages/context/time-context/src/index.ts:52`](../packages/context/time-context/src/index.ts)
+- `source`: [`packages/context/time-context/src/index.ts`](../packages/context/time-context/src/index.ts)
 
 ```ts config-catalog
 /** Request-preparation clock formatting and append scheduling. Invalid values fail plugin load. */
@@ -4430,7 +5561,7 @@ export interface Config {
 
 - `inject`: `agents` · `sessions` · `sessionProjections` · `tools` · `llm` · `systemPrompt`
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/experimental/timeline/src/config.ts:53`](../packages/experimental/timeline/src/config.ts)
+- `source`: [`packages/experimental/timeline/src/config.ts`](../packages/experimental/timeline/src/config.ts)
 
 ```ts config-catalog
 /** Loader input with live references for settings that can change without a restart. */
@@ -4505,7 +5636,7 @@ export interface Config {
   reportReasoningEffort?: string
 }
 
-/** A fixed output language or the app preference. */
+/** A fixed output language, the app preference, or the language the agent chooses from the chat. */
 export type Language = (typeof languages)[number]
 
 /** One language supported for Timeline model output. */
@@ -4522,7 +5653,7 @@ export type ProgressPrecision = (typeof progressPrecisions)[number]
 ## `@knyazevai/dsh-tmux-context`
 
 - `inject`: `agents` · `sessionProjections`
-- `source`: [`packages/context/tmux-context/src/index.ts:47`](../packages/context/tmux-context/src/index.ts)
+- `source`: [`packages/context/tmux-context/src/index.ts`](../packages/context/tmux-context/src/index.ts)
 
 ```ts config-catalog
 /** Per-turn tmux-location scheduling. Invalid values fail plugin load. */
@@ -4539,7 +5670,7 @@ export interface Config {
 ## `@knyazevai/dsh-token-meter`
 
 - `inject`: `sessionProjections`
-- `source`: [`packages/llm/token-meter/src/types.ts:13`](../packages/llm/token-meter/src/types.ts)
+- `source`: [`packages/llm/token-meter/src/types.ts`](../packages/llm/token-meter/src/types.ts)
 
 ```ts config-catalog
 /** Token-meter plugin configuration; the fixed estimator has no settings. */
@@ -4552,8 +5683,8 @@ export type TokenMeterConfig = Record<string, never>
 
 ## `@knyazevai/dsh-tool-agent-team`
 
-- `inject`: `agentTeams` · `subagents` · `tools` · `systemPrompt`
-- `source`: [`packages/team/tool-agent-team/src/index.ts:18`](../packages/team/tool-agent-team/src/index.ts)
+- `inject`: `agentTeams` · `subagents` · `tools` · `systemPrompt` · `agents`
+- `source`: [`packages/team/tool-agent-team/src/index.ts`](../packages/team/tool-agent-team/src/index.ts)
 
 ```ts config-catalog
 /** The Team tool plugin takes no configuration. */
@@ -4567,7 +5698,7 @@ export type Config = Record<never, never>
 ## `@knyazevai/dsh-tool-ask-user`
 
 - `inject`: `tools` · `userQuestions`
-- `source`: [`packages/interaction/tool-ask-user/src/index.ts:16`](../packages/interaction/tool-ask-user/src/index.ts)
+- `source`: [`packages/interaction/tool-ask-user/src/index.ts`](../packages/interaction/tool-ask-user/src/index.ts)
 
 ```ts config-catalog
 /** Cordis row selecting the tool schema and its default foreground wait. */
@@ -4586,7 +5717,7 @@ export interface Config {
 ## `@knyazevai/dsh-tool-bash`
 
 - `inject`: `tools` · `shell` · `systemPrompt` · `shellEnv` · `workingDirectory`
-- `source`: [`packages/shell/tool-bash/src/index.ts:39`](../packages/shell/tool-bash/src/index.ts)
+- `source`: [`packages/shell/tool-bash/src/index.ts`](../packages/shell/tool-bash/src/index.ts)
 
 ```ts config-catalog
 /** Configuration for the bash tool. */
@@ -4616,7 +5747,7 @@ export interface Config {
 ## `@knyazevai/dsh-tool-bash-persistent`
 
 - `inject`: `tools` · `terminals` · `workingDirectory`
-- `source`: [`packages/shell/tool-bash-persistent/src/index.ts:448`](../packages/shell/tool-bash-persistent/src/index.ts)
+- `source`: [`packages/shell/tool-bash-persistent/src/index.ts`](../packages/shell/tool-bash-persistent/src/index.ts)
 
 ```ts config-catalog
 /** Configuration for the persistent Bash tool. */
@@ -4633,24 +5764,64 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-tool-bash-persistent -->
 
-<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-tool-executor-ptc -->
-<a id="knyazevaidsh-tool-executor-ptc"></a>
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-tool-document -->
+<a id="knyazevaidsh-tool-document"></a>
 
-## `@knyazevai/dsh-tool-executor-ptc`
+## `@knyazevai/dsh-tool-document`
 
-- `inject`: `tools` · `systemPrompt` · `ptcRuntime`
-- `source`: [`packages/core/tool-executor-ptc/src/config.ts:5`](../packages/core/tool-executor-ptc/src/config.ts)
+- `inject`: `tools` · `fs` · `workingDirectory` · `agents`
+- `source`: [`packages/document/tool-document/src/index.ts`](../packages/document/tool-document/src/index.ts)
 
 ```ts config-catalog
-/** Program execution limits. */
+/** Activation skills and render bounds; lower deployment attachment limits take precedence. */
 export interface Config {
-  /** Nested tool-call attempts per minute of resolved runtime timeout, including failed calls. */
-  maxSubCallsPerMinute: number
-  /** Maximum overlapping concurrency-safe program subcalls. */
-  maxParallelSubCalls: number
+  /** Skill names whose successful loading admits all three tools from the following step. */
+  activationSkills: string[]
+  /** Maximum images one render returns, including worksheet fragments. */
+  maxImages: number
+  /** Maximum pixels of each image. */
+  maxImagePixels: number
+  /** Maximum width and height of each image in pixels. */
+  maxImageDimension: number
+  /** Maximum PNG bytes across all images of one render. */
+  maxImageBytes: number
 }
 ```
-<!-- END GENERATED config-catalog:@knyazevai/dsh-tool-executor-ptc -->
+<!-- END GENERATED config-catalog:@knyazevai/dsh-tool-document -->
+
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-tool-exec-host -->
+<a id="knyazevaidsh-tool-exec-host"></a>
+
+## `@knyazevai/dsh-tool-exec-host`
+
+- `inject`: `tools` · `execHosts` · `sessionProjections` · `systemPrompt` · `workingDirectory`
+- `source`: [`packages/experimental/tool-exec-host/src/index.ts`](../packages/experimental/tool-exec-host/src/index.ts)
+
+```ts config-catalog
+/** Execution-host style, host names, and whether the model may switch hosts. */
+export interface Config {
+  /**
+   * How the model chooses an execution host. `switch`: the `change_host` tool selects the host of the
+   * following calls. `parameter`: bound tools take an optional parameter naming the host. `prefix`:
+   * each execution host receives a copy of every bound tool under a prefixed name.
+   */
+  style: 'switch' | 'parameter' | 'prefix'
+  /** Name of the host parameter of the `parameter` style. */
+  parameter: string
+  /** Separator between execution host name and tool name in the `prefix` style. */
+  separator: string
+  /** Name the model uses for the local host. */
+  localAlias: string
+  /**
+   * Whether the switch style offers `list_host` and `change_host`, shows the selected host in the model's runtime context,
+   * and lets workspace instructions and skills name the host of their paths. Without it, model context treats a selected
+   * execution host as the agent's only machine. False by default; a Host plugin can still select the host through
+   * `ctx.toolExecHosts`.
+   */
+  allowHostSwitch: boolean
+}
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-tool-exec-host -->
 
 <!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-tool-fs -->
 <a id="knyazevaidsh-tool-fs"></a>
@@ -4658,7 +5829,7 @@ export interface Config {
 ## `@knyazevai/dsh-tool-fs`
 
 - `inject`: `tools` · `fs` · `systemPrompt` · `workingDirectory`
-- `source`: [`packages/fs/tool-fs/src/index.ts:27`](../packages/fs/tool-fs/src/index.ts)
+- `source`: [`packages/fs/tool-fs/src/index.ts`](../packages/fs/tool-fs/src/index.ts)
 
 ```ts config-catalog
 /** Plugin config (all optional — `Config` supplies the defaults). */
@@ -4671,7 +5842,7 @@ export interface Config {
   write?: boolean
   /** Register `edit` and its guidance. Defaults to true. */
   edit?: boolean
-  /** Register `apply_patch` and its guidance beside `edit`. Defaults to false; shipped compositions set it on their `tool-fs` rows. */
+  /** Register `apply_patch` and its guidance. Defaults to the resolved `edit` value. */
   applyPatch?: boolean
   /** Default and maximum number of lines returned by one `read` call. */
   readLimit?: number
@@ -4691,7 +5862,7 @@ export interface Config {
 ## `@knyazevai/dsh-tool-fs-search`
 
 - `inject`: `tools` · `systemPrompt` · `subprocess` · `workingDirectory`
-- `source`: [`packages/fs/tool-fs-search/src/index.ts:74`](../packages/fs/tool-fs-search/src/index.ts)
+- `source`: [`packages/fs/tool-fs-search/src/index.ts`](../packages/fs/tool-fs-search/src/index.ts)
 
 ```ts config-catalog
 /** Plugin config; over-cap glob sampling is an explicit deployment choice and the remaining fields have defaults. */
@@ -4710,7 +5881,10 @@ export interface Config {
   rawOutputMaxBytes?: number
   /** Terminate-escalation grace (ms), handed to the subprocess seam and bounded by `MAX_TIMER_DELAY_MS`. */
   graceMs?: number
-  /** Max bytes retained for one search's stderr tail; the excerpt is embedded in `SEARCH_*` error messages, never shown on success. */
+  /**
+   * Max bytes retained for one search's stderr tail; the excerpt rides in
+   * `SEARCH_*` error messages and in a partial search's model-facing result.
+   */
   stderrMaxBytes?: number
   /**
    * Cooperative tool-call timeout budget (ms) on both tools, enforced by
@@ -4726,8 +5900,8 @@ export interface Config {
 
 ## `@knyazevai/dsh-tool-goal`
 
-- `inject`: `agents` · `goals` · `tools` · `systemPrompt`
-- `source`: [`packages/goal/tool-goal/src/index.ts:32`](../packages/goal/tool-goal/src/index.ts)
+- `inject`: `agents` · `goals` · `tools` · `systemPrompt` · `sessionProjections`
+- `source`: [`packages/goal/tool-goal/src/index.ts`](../packages/goal/tool-goal/src/index.ts)
 
 ```ts config-catalog
 /** Model policy and hard lower bounds for goal-state updates. */
@@ -4744,7 +5918,7 @@ export interface Config {
 ## `@knyazevai/dsh-tool-jobs`
 
 - `inject`: `tools` · `jobs` · `systemPrompt`
-- `source`: [`packages/jobs/tool-jobs/src/index.ts:44`](../packages/jobs/tool-jobs/src/index.ts)
+- `source`: [`packages/jobs/tool-jobs/src/index.ts`](../packages/jobs/tool-jobs/src/index.ts)
 
 ```ts config-catalog
 /** Configures bounded `job_output` waits and completion-notice delivery. */
@@ -4788,7 +5962,7 @@ export type CompletionDelivery = 'quiet' | 'wakeup'
 ## `@knyazevai/dsh-tool-lsp`
 
 - `inject`: `tools` · `lsp` · `systemPrompt` · `workingDirectory`
-- `source`: [`packages/lsp/tool-lsp/src/index.ts:56`](../packages/lsp/tool-lsp/src/index.ts)
+- `source`: [`packages/lsp/tool-lsp/src/index.ts`](../packages/lsp/tool-lsp/src/index.ts)
 
 ```ts config-catalog
 /** Plugin configuration: result caps and the timeout budget. */
@@ -4803,38 +5977,13 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-tool-lsp -->
 
-<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-tool-office -->
-<a id="knyazevaidsh-tool-office"></a>
-
-## `@knyazevai/dsh-tool-office`
-
-- `inject`: `tools` · `fs` · `workingDirectory` · `agents`
-- `source`: [`packages/document/tool-office/src/index.ts:43`](../packages/document/tool-office/src/index.ts)
-
-```ts config-catalog
-/** Activation skills and render bounds; lower deployment attachment limits take precedence. */
-export interface Config {
-  /** Skill names whose successful loading admits all three tools from the following step. */
-  activationSkills: string[]
-  /** Maximum images one render returns, including worksheet fragments. */
-  maxImages: number
-  /** Maximum pixels of each image. */
-  maxImagePixels: number
-  /** Maximum width and height of each image in pixels. */
-  maxImageDimension: number
-  /** Maximum PNG bytes across all images of one render. */
-  maxImageBytes: number
-}
-```
-<!-- END GENERATED config-catalog:@knyazevai/dsh-tool-office -->
-
 <!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-tool-present -->
 <a id="knyazevaidsh-tool-present"></a>
 
 ## `@knyazevai/dsh-tool-present`
 
 - `inject`: `tools` · `fs` · `agents` · `workingDirectory`
-- `source`: [`packages/deliverables/tool-present/src/index.ts:15`](../packages/deliverables/tool-present/src/index.ts)
+- `source`: [`packages/deliverables/tool-present/src/index.ts`](../packages/deliverables/tool-present/src/index.ts)
 
 ```ts config-catalog
 /** Per-call delivery limit. */
@@ -4851,7 +6000,7 @@ export interface Config {
 ## `@knyazevai/dsh-tool-pwsh`
 
 - `inject`: `tools` · `shell` · `systemPrompt` · `shellEnv` · `workingDirectory`
-- `source`: [`packages/shell/tool-pwsh/src/index.ts:56`](../packages/shell/tool-pwsh/src/index.ts)
+- `source`: [`packages/shell/tool-pwsh/src/index.ts`](../packages/shell/tool-pwsh/src/index.ts)
 
 ```ts config-catalog
 /** Configuration for the pwsh tool. */
@@ -4881,7 +6030,7 @@ export interface Config {
 ## `@knyazevai/dsh-tool-pwsh-persistent`
 
 - `inject`: `tools` · `terminals` · `workingDirectory`
-- `source`: [`packages/shell/tool-pwsh-persistent/src/index.ts:458`](../packages/shell/tool-pwsh-persistent/src/index.ts)
+- `source`: [`packages/shell/tool-pwsh-persistent/src/index.ts`](../packages/shell/tool-pwsh-persistent/src/index.ts)
 
 ```ts config-catalog
 /** Configuration for the persistent pwsh tool. */
@@ -4904,7 +6053,7 @@ export interface Config {
 ## `@knyazevai/dsh-tool-ralph`
 
 - `inject`: `tools` · `workflowEngine` · `subagents` · `systemPrompt`
-- `source`: [`packages/experimental/tool-ralph/src/index.ts:24`](../packages/experimental/tool-ralph/src/index.ts)
+- `source`: [`packages/experimental/tool-ralph/src/index.ts`](../packages/experimental/tool-ralph/src/index.ts)
 
 ```ts config-catalog
 /** Deployment policy for the fixed Ralph workflow. */
@@ -4921,13 +6070,49 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-tool-ralph -->
 
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-tool-registry-native -->
+<a id="knyazevaidsh-tool-registry-native"></a>
+
+## `@knyazevai/dsh-tool-registry-native`
+
+- `inject`: `tools`
+- `source`: [`packages/core/tool-registry-native/src/index.ts`](../packages/core/tool-registry-native/src/index.ts)
+
+```ts config-catalog
+/** Limits on the tools offered by this root. */
+export interface Config {
+  /** Names this root may declare and execute. Omit to offer all visible tools or pass an empty list to offer none. */
+  allow?: string[] | undefined
+}
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-tool-registry-native -->
+
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-tool-registry-ptc -->
+<a id="knyazevaidsh-tool-registry-ptc"></a>
+
+## `@knyazevai/dsh-tool-registry-ptc`
+
+- `inject`: `tools` · `systemPrompt` · `ptcRuntime`
+- `source`: [`packages/core/tool-registry-ptc/src/config.ts`](../packages/core/tool-registry-ptc/src/config.ts)
+
+```ts config-catalog
+/** Program execution limits. */
+export interface Config {
+  /** Nested tool-call attempts per minute of resolved runtime timeout, including failed calls. */
+  maxSubCallsPerMinute: number
+  /** Maximum overlapping concurrency-safe program subcalls. */
+  maxParallelSubCalls: number
+}
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-tool-registry-ptc -->
+
 <!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-tool-session-query -->
 <a id="knyazevaidsh-tool-session-query"></a>
 
 ## `@knyazevai/dsh-tool-session-query`
 
 - `inject`: `tools` · `systemPrompt` · `sessionQuery` · `agents`
-- `source`: [`packages/experimental/tool-session-query/src/index.ts:28`](../packages/experimental/tool-session-query/src/index.ts)
+- `source`: [`packages/experimental/tool-session-query/src/index.ts`](../packages/experimental/tool-session-query/src/index.ts)
 
 ```ts config-catalog
 /** Deployment-owned search count and timeout bounds. */
@@ -4946,13 +6131,15 @@ export interface Config {
 ## `@knyazevai/dsh-tool-skill`
 
 - `inject`: `agents` · `tools` · `skills` · `workingDirectory`
-- `source`: [`packages/skill/tool-skill/src/index.ts:65`](../packages/skill/tool-skill/src/index.ts)
+- `source`: [`packages/skill/tool-skill/src/index.ts`](../packages/skill/tool-skill/src/index.ts)
 
 ```ts config-catalog
 /** Model-facing skill catalog configuration. */
 export interface Config {
   /** Maximum normalized description length rendered in the session catalog; minimum 3. */
   catalogDescriptionMaxLength?: number
+  /** Exact skill names omitted from this tool's catalog, named loads and user invocations. */
+  excludedSkills?: string[]
 }
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-tool-skill -->
@@ -4963,7 +6150,7 @@ export interface Config {
 ## `@knyazevai/dsh-tool-str-replace-editor`
 
 - `inject`: `tools` · `fs`
-- `source`: [`packages/fs/tool-str-replace-editor/src/index.ts:511`](../packages/fs/tool-str-replace-editor/src/index.ts)
+- `source`: [`packages/fs/tool-str-replace-editor/src/index.ts`](../packages/fs/tool-str-replace-editor/src/index.ts)
 
 ```ts config-catalog
 /** Configuration for the string-replacement editor tool. */
@@ -4983,7 +6170,7 @@ export interface Config {
 
 - `inject`: `tools` · `subagents` · `systemPrompt`
 - `refs`: [`AgentOptions`](subsystems/core.md)
-- `source`: [`packages/subagent/tool-subagent/src/index.ts:46`](../packages/subagent/tool-subagent/src/index.ts)
+- `source`: [`packages/subagent/tool-subagent/src/index.ts`](../packages/subagent/tool-subagent/src/index.ts)
 
 ```ts config-catalog
 /** Config: which registered provider this tool delegates to, plus child defaults. */
@@ -5040,7 +6227,7 @@ export interface PresetSelectionConfig {
 ## `@knyazevai/dsh-tool-subagent-control`
 
 - `inject`: `tools` · `subagents` · `agents` · `systemPrompt`
-- `source`: [`packages/subagent/tool-subagent-control/src/index.ts:25`](../packages/subagent/tool-subagent-control/src/index.ts)
+- `source`: [`packages/subagent/tool-subagent-control/src/index.ts`](../packages/subagent/tool-subagent-control/src/index.ts)
 
 ```ts config-catalog
 /** Optional subagent control tools. */
@@ -5057,7 +6244,7 @@ export interface Config {
 ## `@knyazevai/dsh-tool-terminal`
 
 - `inject`: `terminals` · `tools` · `systemPrompt` · `workingDirectory`
-- `source`: [`packages/experimental/tool-terminal/src/index.ts:38`](../packages/experimental/tool-terminal/src/index.ts)
+- `source`: [`packages/experimental/tool-terminal/src/index.ts`](../packages/experimental/tool-terminal/src/index.ts)
 
 ```ts config-catalog
 /** Model-facing terminal tool configuration. */
@@ -5076,7 +6263,7 @@ export interface Config {
 ## `@knyazevai/dsh-tool-todo`
 
 - `inject`: `tools` · `sessionProjections`
-- `source`: [`packages/todo/tool-todo/src/index.ts:29`](../packages/todo/tool-todo/src/index.ts)
+- `source`: [`packages/todo/tool-todo/src/index.ts`](../packages/todo/tool-todo/src/index.ts)
 
 ```ts config-catalog
 /** Model-facing todo tool configuration. */
@@ -5089,6 +6276,18 @@ export interface Config {
    * rejected.
    */
   allowParallelInProgress: boolean
+  /** Optional stale-list update reminder policy; disabled by default until opted in. */
+  reminder?: ReminderConfig
+}
+
+/** Advisory stale-list reminder configuration. */
+export interface ReminderConfig {
+  /** Whether to inject stale-list update reminders on accepted steps; defaults to false. */
+  enabled?: boolean
+  /** Completed model steps (`assistant/message` events) between reminders; defaults to 64. */
+  intervalSteps?: number
+  /** Maximum characters in one complete model-visible reminder; defaults to 16384. */
+  maxReminderChars?: number
 }
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-tool-todo -->
@@ -5098,8 +6297,8 @@ export interface Config {
 
 ## `@knyazevai/dsh-tool-web`
 
-- `inject`: `tools` · `web` · `systemPrompt`
-- `source`: [`packages/web/tool-web/src/index.ts:39`](../packages/web/tool-web/src/index.ts)
+- `inject`: `tools` · `web` · `systemPrompt` · `agents`
+- `source`: [`packages/web/tool-web/src/index.ts`](../packages/web/tool-web/src/index.ts)
 
 ```ts config-catalog
 /** Plugin config: which web tools to register, search bounds, per-tool budgets, and the fetch output cap. */
@@ -5130,7 +6329,7 @@ export interface Config {
 ## `@knyazevai/dsh-tool-workflow`
 
 - `inject`: `tools` · `workflowEngine` · `systemPrompt`
-- `source`: [`packages/workflow/tool-workflow/src/index.ts:46`](../packages/workflow/tool-workflow/src/index.ts)
+- `source`: [`packages/workflow/tool-workflow/src/index.ts`](../packages/workflow/tool-workflow/src/index.ts)
 
 ```ts config-catalog
 /** Config: the model-facing tool name plus result rendering caps. */
@@ -5157,7 +6356,7 @@ export interface Config {
 ## `@knyazevai/dsh-tool-workspace-dependencies`
 
 - `inject`: `tools`
-- `source`: [`packages/skill/tool-workspace-dependencies/src/index.ts:18`](../packages/skill/tool-workspace-dependencies/src/index.ts)
+- `source`: [`packages/skill/tool-workspace-dependencies/src/index.ts`](../packages/skill/tool-workspace-dependencies/src/index.ts)
 
 ```ts config-catalog
 /** Payload location and optional installation directory. */
@@ -5180,7 +6379,7 @@ export interface Config {
 ## `@knyazevai/dsh-typert-loader`
 
 - `inject`: `typert` · `loader`
-- `source`: [`packages/typert/loader/src/index.ts:48`](../packages/typert/loader/src/index.ts)
+- `source`: [`packages/typert/loader/src/index.ts`](../packages/typert/loader/src/index.ts)
 
 ```ts config-catalog
 /** Additional package artifacts whose owning plugins are nested behind another Loader entry. */
@@ -5197,7 +6396,7 @@ export interface Config {
 ## `@knyazevai/dsh-upstream-skills`
 
 - `inject`: `skills`
-- `source`: [`packages/connector/upstream-skills/src/index.ts:32`](../packages/connector/upstream-skills/src/index.ts)
+- `source`: [`packages/connector/upstream-skills/src/index.ts`](../packages/connector/upstream-skills/src/index.ts)
 
 ```ts config-catalog
 /** Where every registered plugin's upstream files are downloaded from. */
@@ -5216,7 +6415,7 @@ export interface Config {
 ## `@knyazevai/dsh-user-approval`
 
 - `inject`: `sessionProjections`
-- `source`: [`packages/interaction/user-approval/src/index.ts:153`](../packages/interaction/user-approval/src/index.ts)
+- `source`: [`packages/interaction/user-approval/src/index.ts`](../packages/interaction/user-approval/src/index.ts)
 
 ```ts config-catalog
 /** Plugin config. All optional — `static Config` supplies the defaults. */
@@ -5250,7 +6449,7 @@ export type ApprovalPolicy = 'ask' | 'never'
 ## `@knyazevai/dsh-wake-scheduler`
 
 - `inject`: `agents` · `storageDomain` · `tools`
-- `source`: [`packages/schedule/wake-scheduler/src/index.ts:26`](../packages/schedule/wake-scheduler/src/index.ts)
+- `source`: [`packages/schedule/wake-scheduler/src/index.ts`](../packages/schedule/wake-scheduler/src/index.ts)
 
 ```ts config-catalog
 /** Profile configuration for the wake scheduler. Invalid values fail plugin load. */
@@ -5275,7 +6474,7 @@ export interface Config {
 ## `@knyazevai/dsh-web`
 
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/web/web/src/index.ts:77`](../packages/web/web/src/index.ts)
+- `source`: [`packages/web/web/src/index.ts`](../packages/web/web/src/index.ts)
 
 ```ts config-catalog
 /**
@@ -5304,7 +6503,7 @@ export interface WebRuntimeConfig {
 ## `@knyazevai/dsh-web-app`
 
 - `inject`: `webServer`
-- `source`: [`packages/bundle/web-app/src/index.ts:55`](../packages/bundle/web-app/src/index.ts)
+- `source`: [`packages/bundle/web-app/src/index.ts`](../packages/bundle/web-app/src/index.ts)
 
 ```ts config-catalog
 /** Plugin config: composed deployment settings plus per-invocation command-line values. */
@@ -5337,7 +6536,7 @@ export interface Config {
 
 - `inject`: `web` · `deepseekAuth`
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/web/web-deepseek-api/src/index.ts:55`](../packages/web/web-deepseek-api/src/index.ts)
+- `source`: [`packages/web/web-deepseek-api/src/index.ts`](../packages/web/web-deepseek-api/src/index.ts)
 
 ```ts config-catalog
 /**
@@ -5389,7 +6588,7 @@ export interface Config {
 ## `@knyazevai/dsh-web-fetch-http`
 
 - `inject`: `web`
-- `source`: [`packages/web/web-fetch-http/src/index.ts:32`](../packages/web/web-fetch-http/src/index.ts)
+- `source`: [`packages/web/web-fetch-http/src/index.ts`](../packages/web/web-fetch-http/src/index.ts)
 
 ```ts config-catalog
 /** Plugin config: the provider's transport and size limits plus its `User-Agent` (all defaulted). */
@@ -5415,7 +6614,7 @@ export interface Config {
 
 - `inject`: `web` · `deepseekAuth`
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/web/web-search-deepseek/src/index.ts:51`](../packages/web/web-search-deepseek/src/index.ts)
+- `source`: [`packages/web/web-search-deepseek/src/index.ts`](../packages/web/web-search-deepseek/src/index.ts)
 
 ```ts config-catalog
 /** Plugin config (all optional — `apply` fills env-var and constant defaults). */
@@ -5444,7 +6643,7 @@ export interface Config {
 ## `@knyazevai/dsh-webhook-github`
 
 - `inject`: `webServer` · `webhookRuntime` · `credentials`
-- `source`: [`packages/experimental/webhook-github/src/index.ts:17`](../packages/experimental/webhook-github/src/index.ts)
+- `source`: [`packages/experimental/webhook-github/src/index.ts`](../packages/experimental/webhook-github/src/index.ts)
 
 ```ts config-catalog
 /** Required GitHub ingress configuration. */
@@ -5461,13 +6660,32 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-webhook-github -->
 
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-wecom -->
+<a id="knyazevaidsh-wecom"></a>
+
+## `@knyazevai/dsh-wecom`
+
+- `inject`: `cliAccounts` · `upstreamSkills`
+- `source`: [`packages/connector/wecom/src/index.ts`](../packages/connector/wecom/src/index.ts)
+
+```ts config-catalog
+/** Where wecom-cli and the upstream guides are. */
+export interface Config {
+  /** Absolute directory holding the `wecom-cli` executable; defaults to the installed platform package of `@wecom/cli`. */
+  binDir?: string
+  /** Absolute directory holding the upstream guides at their repository paths; when set, nothing is downloaded. */
+  skillsDir?: string
+}
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-wecom -->
+
 <!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-workflow-ptc -->
 <a id="knyazevaidsh-workflow-ptc"></a>
 
 ## `@knyazevai/dsh-workflow-ptc`
 
 - `inject`: `subagents` · `ptcRuntime` · `sandboxPolicy` · `workingDirectory`
-- `source`: [`packages/workflow/workflow-ptc/src/index.ts:35`](../packages/workflow/workflow-ptc/src/index.ts)
+- `source`: [`packages/workflow/workflow-ptc/src/index.ts`](../packages/workflow/workflow-ptc/src/index.ts)
 
 ```ts config-catalog
 /** Plugin config (all optional — `static Config` supplies the defaults). */
@@ -5491,8 +6709,8 @@ export interface Config {
 
 ## `@knyazevai/dsh-working-directory`
 
-- `inject`: `fs` · `sessionProjections` · `systemPrompt`
-- `source`: [`packages/session/working-directory/src/index.ts:75`](../packages/session/working-directory/src/index.ts)
+- `inject`: `fs` · `sessionProjections`
+- `source`: [`packages/session/working-directory/src/index.ts`](../packages/session/working-directory/src/index.ts)
 
 ```ts config-catalog
 /** Deployment default for Sessions without an original project directory. */
@@ -5503,13 +6721,50 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-working-directory -->
 
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-working-directory-context -->
+<a id="knyazevaidsh-working-directory-context"></a>
+
+## `@knyazevai/dsh-working-directory-context`
+
+- `inject`: `systemPrompt` · `workingDirectory`
+- `source`: [`packages/context/working-directory-context/src/index.ts`](../packages/context/working-directory-context/src/index.ts)
+
+```ts config-catalog
+/** Visibility of the directory in model requests. */
+export interface Config {
+  /** Keep the directory when optional runtime context is suppressed. Defaults to true. */
+  required?: boolean
+}
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-working-directory-context -->
+
+<!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-workspace -->
+<a id="knyazevaidsh-workspace"></a>
+
+## `@knyazevai/dsh-workspace`
+
+- `inject`: `storageDomain` · `sessionPersistence`
+- `source`: [`packages/workspace/workspace/src/index.ts`](../packages/workspace/workspace/src/index.ts)
+
+```ts config-catalog
+/** Workspace registry deployment policy. */
+export interface Config {
+  /**
+   * Maximum Session cwd resolutions (`realpath` and `stat`) in flight while the
+   * registry indexes Session headers. Defaults to 4.
+   */
+  readonly indexConcurrency?: number
+}
+```
+<!-- END GENERATED config-catalog:@knyazevai/dsh-workspace -->
+
 <!-- BEGIN GENERATED config-catalog:@knyazevai/dsh-workspace-changes -->
 <a id="knyazevaidsh-workspace-changes"></a>
 
 ## `@knyazevai/dsh-workspace-changes`
 
 - `inject`: `subprocess` · `fs`
-- `source`: [`packages/deliverables/workspace-changes/src/index.ts:35`](../packages/deliverables/workspace-changes/src/index.ts)
+- `source`: [`packages/deliverables/workspace-changes/src/index.ts`](../packages/deliverables/workspace-changes/src/index.ts)
 
 ```ts config-catalog
 /** Snapshot, capture, and comparison bounds. Invalid values fail plugin load. */
@@ -5539,7 +6794,6 @@ These load from a `cordis.yml` entry with no `config:` block; they declare no co
 | `package` | `inject` | `source` |
 | --- | --- | --- |
 | `@knyazevai/dsh-acp-app` | `cmdlineArgs` | [`packages/bundle/acp-app/src/index.ts`](../packages/bundle/acp-app/src/index.ts) |
-| `@knyazevai/dsh-action-cards` | `agents` · `sessionProjections` · `remoteAccess` | [`packages/experimental/action-cards/src/index.ts`](../packages/experimental/action-cards/src/index.ts) |
 | `@knyazevai/dsh-agent` | `sessionProjections` | [`packages/core/agent/src/index.ts`](../packages/core/agent/src/index.ts) |
 | `@knyazevai/dsh-api-remote-access` | — | [`packages/api/remote-access/src/index.ts`](../packages/api/remote-access/src/index.ts) |
 | `@knyazevai/dsh-api-remotes` | `typertGateway` | [`packages/api/remotes/src/index.ts`](../packages/api/remotes/src/index.ts) |
@@ -5552,7 +6806,7 @@ These load from a `cordis.yml` entry with no `config:` block; they declare no co
 | `@knyazevai/dsh-client-resources` | — | [`packages/client/resources/src/index.ts`](../packages/client/resources/src/index.ts) |
 | `@knyazevai/dsh-client-script-realm` | — | [`packages/client/script-realm/src/index.ts`](../packages/client/script-realm/src/index.ts) |
 | `@knyazevai/dsh-client-script-realm-iframe` | — | [`packages/client/script-realm-iframe/src/index.ts`](../packages/client/script-realm-iframe/src/index.ts) |
-| `@knyazevai/dsh-client-ui-action-cards` | — | [`packages/experimental/client-ui-action-cards/src/index.ts`](../packages/experimental/client-ui-action-cards/src/index.ts) |
+| `@knyazevai/dsh-client-ui-action-cards` | — | [`packages/client/ui-action-cards/src/index.ts`](../packages/client/ui-action-cards/src/index.ts) |
 | `@knyazevai/dsh-client-ui-agent-preset` | — | [`packages/client/ui-agent-preset/src/index.ts`](../packages/client/ui-agent-preset/src/index.ts) |
 | `@knyazevai/dsh-client-ui-agent-team` | — | [`packages/client/ui-agent-team/src/index.ts`](../packages/client/ui-agent-team/src/index.ts) |
 | `@knyazevai/dsh-client-ui-approval` | — | [`packages/client/ui-approval/src/index.ts`](../packages/client/ui-approval/src/index.ts) |
@@ -5561,16 +6815,21 @@ These load from a `cordis.yml` entry with no `config:` block; they declare no co
 | `@knyazevai/dsh-client-ui-chat` | — | [`packages/client/ui-chat/src/index.ts`](../packages/client/ui-chat/src/index.ts) |
 | `@knyazevai/dsh-client-ui-commands` | — | [`packages/client/ui-commands/src/index.ts`](../packages/client/ui-commands/src/index.ts) |
 | `@knyazevai/dsh-client-ui-connector-account` | — | [`packages/client/ui-connector-account/src/index.ts`](../packages/client/ui-connector-account/src/index.ts) |
+| `@knyazevai/dsh-client-ui-connectors` | — | [`packages/experimental/client-ui-connectors/src/index.ts`](../packages/experimental/client-ui-connectors/src/index.ts) |
 | `@knyazevai/dsh-client-ui-conversation` | — | [`packages/client/ui-conversation/src/index.ts`](../packages/client/ui-conversation/src/index.ts) |
 | `@knyazevai/dsh-client-ui-cordis` | — | [`packages/extensions/ui-cordis/src/index.ts`](../packages/extensions/ui-cordis/src/index.ts) |
-| `@knyazevai/dsh-client-ui-creation-recommendations` | — | [`packages/experimental/client-ui-creation-recommendations/src/index.ts`](../packages/experimental/client-ui-creation-recommendations/src/index.ts) |
-| `@knyazevai/dsh-client-ui-deliverables` | `connection` · `sessionQuery` · `sessionController` · `workspaceFiles` · `fs` · `sandboxPolicy` · `workspaceChanges` | [`packages/client/ui-deliverables/src/index.ts`](../packages/client/ui-deliverables/src/index.ts) |
+| `@knyazevai/dsh-client-ui-creation-recommendations` | — | [`packages/client/ui-creation-recommendations/src/index.ts`](../packages/client/ui-creation-recommendations/src/index.ts) |
+| `@knyazevai/dsh-client-ui-deliverables` | `connection` · `sessionQuery` · `desktopFiles` · `workspaceFiles` · `fs` · `sandboxPolicy` · `workspaceChanges` | [`packages/client/ui-deliverables/src/index.ts`](../packages/client/ui-deliverables/src/index.ts) |
+| `@knyazevai/dsh-client-ui-device-info` | — | [`packages/client/ui-device-info/src/index.ts`](../packages/client/ui-device-info/src/index.ts) |
 | `@knyazevai/dsh-client-ui-directory-picker-browse` | — | [`packages/client/ui-directory-picker-browse/src/index.ts`](../packages/client/ui-directory-picker-browse/src/index.ts) |
 | `@knyazevai/dsh-client-ui-directory-picker-native` | — | [`packages/client/ui-directory-picker-native/src/index.ts`](../packages/client/ui-directory-picker-native/src/index.ts) |
+| `@knyazevai/dsh-client-ui-dockkit` | — | [`packages/client/ui-dockkit/src/index.js`](../packages/client/ui-dockkit/src/index.js) |
 | `@knyazevai/dsh-client-ui-entry-customization` | — | [`packages/client/ui-entry-customization/src/index.ts`](../packages/client/ui-entry-customization/src/index.ts) |
+| `@knyazevai/dsh-client-ui-exec-host` | — | [`packages/experimental/client-ui-exec-host/src/index.ts`](../packages/experimental/client-ui-exec-host/src/index.ts) |
 | `@knyazevai/dsh-client-ui-file-actions` | — | [`packages/client/ui-file-actions/src/index.ts`](../packages/client/ui-file-actions/src/index.ts) |
 | `@knyazevai/dsh-client-ui-file-drag` | — | [`packages/client/ui-file-drag/src/index.ts`](../packages/client/ui-file-drag/src/index.ts) |
 | `@knyazevai/dsh-client-ui-goal` | — | [`packages/client/ui-goal/src/index.ts`](../packages/client/ui-goal/src/index.ts) |
+| `@knyazevai/dsh-client-ui-im-connector` | `imConnector` | [`packages/experimental/client-ui-im-connector/src/index.ts`](../packages/experimental/client-ui-im-connector/src/index.ts) |
 | `@knyazevai/dsh-client-ui-input-trigger` | — | [`packages/client/ui-input-trigger/src/index.ts`](../packages/client/ui-input-trigger/src/index.ts) |
 | `@knyazevai/dsh-client-ui-jobs` | — | [`packages/client/ui-jobs/src/index.ts`](../packages/client/ui-jobs/src/index.ts) |
 | `@knyazevai/dsh-client-ui-layout` | — | [`packages/client/ui-layout/src/index.ts`](../packages/client/ui-layout/src/index.ts) |
@@ -5580,9 +6839,13 @@ These load from a `cordis.yml` entry with no `config:` block; they declare no co
 | `@knyazevai/dsh-client-ui-permission-presets` | — | [`packages/client/ui-permission-presets/src/index.ts`](../packages/client/ui-permission-presets/src/index.ts) |
 | `@knyazevai/dsh-client-ui-plan` | — | [`packages/client/ui-plan/src/index.ts`](../packages/client/ui-plan/src/index.ts) |
 | `@knyazevai/dsh-client-ui-plugin-market` | — | [`packages/client/ui-plugin-market/src/index.ts`](../packages/client/ui-plugin-market/src/index.ts) |
-| `@knyazevai/dsh-client-ui-plugin-recommendations` | — | [`packages/experimental/client-ui-plugin-recommendations/src/index.ts`](../packages/experimental/client-ui-plugin-recommendations/src/index.ts) |
+| `@knyazevai/dsh-client-ui-plugin-recommendations` | — | [`packages/client/ui-plugin-recommendations/src/index.ts`](../packages/client/ui-plugin-recommendations/src/index.ts) |
+| `@knyazevai/dsh-client-ui-primitives` | — | [`packages/client/ui-primitives/src/index.js`](../packages/client/ui-primitives/src/index.js) |
+| `@knyazevai/dsh-client-ui-react` | — | [`packages/client/ui-react/src/index.ts`](../packages/client/ui-react/src/index.ts) |
+| `@knyazevai/dsh-client-ui-read-aloud` | — | [`packages/experimental/client-ui-read-aloud/src/index.ts`](../packages/experimental/client-ui-read-aloud/src/index.ts) |
 | `@knyazevai/dsh-client-ui-reference` | — | [`packages/client/ui-reference/src/index.ts`](../packages/client/ui-reference/src/index.ts) |
 | `@knyazevai/dsh-client-ui-renderer` | — | [`packages/client/ui-renderer/src/index.ts`](../packages/client/ui-renderer/src/index.ts) |
+| `@knyazevai/dsh-client-ui-responsive` | — | [`packages/client/ui-responsive/src/index.ts`](../packages/client/ui-responsive/src/index.ts) |
 | `@knyazevai/dsh-client-ui-schedule` | — | [`packages/client/ui-schedule/src/index.ts`](../packages/client/ui-schedule/src/index.ts) |
 | `@knyazevai/dsh-client-ui-secret-mask` | — | [`packages/client/ui-secret-mask/src/index.ts`](../packages/client/ui-secret-mask/src/index.ts) |
 | `@knyazevai/dsh-client-ui-session` | — | [`packages/client/ui-session/src/index.ts`](../packages/client/ui-session/src/index.ts) |
@@ -5601,7 +6864,10 @@ These load from a `cordis.yml` entry with no `config:` block; they declare no co
 | `@knyazevai/dsh-client-ui-sidebar-files` | — | [`packages/client/ui-sidebar-files/src/index.ts`](../packages/client/ui-sidebar-files/src/index.ts) |
 | `@knyazevai/dsh-client-ui-sidebar-right` | — | [`packages/client/ui-sidebar-right/src/index.ts`](../packages/client/ui-sidebar-right/src/index.ts) |
 | `@knyazevai/dsh-client-ui-sidebar-terminal` | — | [`packages/client/ui-sidebar-terminal/src/index.ts`](../packages/client/ui-sidebar-terminal/src/index.ts) |
+| `@knyazevai/dsh-client-ui-sidechat` | `sessions` · `sessionProjections` · `sessionController` · `sessionQuery` · `workspaceRegistry` · `systemPrompt` | [`packages/experimental/client-ui-sidechat/src/index.ts`](../packages/experimental/client-ui-sidechat/src/index.ts) |
 | `@knyazevai/dsh-client-ui-skill` | — | [`packages/client/ui-skill/src/index.ts`](../packages/client/ui-skill/src/index.ts) |
+| `@knyazevai/dsh-client-ui-slot-inspector` | — | [`packages/experimental/client-ui-slot-inspector/src/index.ts`](../packages/experimental/client-ui-slot-inspector/src/index.ts) |
+| `@knyazevai/dsh-client-ui-slots` | — | [`packages/client/ui-slots/src/index.js`](../packages/client/ui-slots/src/index.js) |
 | `@knyazevai/dsh-client-ui-subagent` | — | [`packages/client/ui-subagent/src/index.ts`](../packages/client/ui-subagent/src/index.ts) |
 | `@knyazevai/dsh-client-ui-tool` | — | [`packages/client/ui-tool/src/index.ts`](../packages/client/ui-tool/src/index.ts) |
 | `@knyazevai/dsh-client-ui-user-questions` | — | [`packages/client/ui-user-questions/src/index.ts`](../packages/client/ui-user-questions/src/index.ts) |
@@ -5615,8 +6881,7 @@ These load from a `cordis.yml` entry with no `config:` block; they declare no co
 | `@knyazevai/dsh-computer-use` | — | [`packages/computer-use/computer-use/src/index.ts`](../packages/computer-use/computer-use/src/index.ts) |
 | `@knyazevai/dsh-config-editor` | `loader` · `profileContext` | [`packages/boot/config-editor/src/index.ts`](../packages/boot/config-editor/src/index.ts) |
 | `@knyazevai/dsh-cordis-client-runner` | — | [`packages/extensions/cordis-client-runner/src/index.ts`](../packages/extensions/cordis-client-runner/src/index.ts) |
-| `@knyazevai/dsh-creation-recommendations` | `tools` · `pluginManager` · `agents` · `subagents` · `profileContext` · `skills` · `actionCards` | [`packages/experimental/creation-recommendations/src/index.ts`](../packages/experimental/creation-recommendations/src/index.ts) |
-| `@knyazevai/dsh-cua` | — | [`packages/experimental/cua/src/index.ts`](../packages/experimental/cua/src/index.ts) |
+| `@knyazevai/dsh-creation-recommendations` | `tools` · `pluginManager` · `agents` · `subagents` · `profileContext` · `skills` · `actionCards` | [`packages/extensions/creation-recommendations/src/index.ts`](../packages/extensions/creation-recommendations/src/index.ts) |
 | `@knyazevai/dsh-deepseek-auth` | — | [`packages/account/deepseek-auth/src/index.ts`](../packages/account/deepseek-auth/src/index.ts) |
 | `@knyazevai/dsh-deepseek-llm-api-extensions` | — | [`packages/llm/deepseek-llm-api-extensions/src/index.ts`](../packages/llm/deepseek-llm-api-extensions/src/index.ts) |
 | `@knyazevai/dsh-deliverable-file-references` | `systemPrompt` | [`packages/deliverables/deliverable-file-references/src/index.ts`](../packages/deliverables/deliverable-file-references/src/index.ts) |
@@ -5636,20 +6901,27 @@ These load from a `cordis.yml` entry with no `config:` block; they declare no co
 | `@knyazevai/dsh-host-directory-picker-auto` | `webServer` · `connection` · `loader` | [`packages/host/directory-picker-auto/src/index.ts`](../packages/host/directory-picker-auto/src/index.ts) |
 | `@knyazevai/dsh-host-directory-picker-native` | — | [`packages/host/directory-picker-native/src/index.ts`](../packages/host/directory-picker-native/src/index.ts) |
 | `@knyazevai/dsh-host-plugin-inventory` | `loader` | [`packages/host/plugin-inventory/src/index.ts`](../packages/host/plugin-inventory/src/index.ts) |
+| `@knyazevai/dsh-im-connector` | `im` · `satori` · `storageDomain` · `credentials` | [`packages/experimental/im-connector/src/index.ts`](../packages/experimental/im-connector/src/index.ts) |
+| `@knyazevai/dsh-im-connector-lark` | `imConnector` · `http` | [`packages/experimental/im-connector-lark/src/index.ts`](../packages/experimental/im-connector-lark/src/index.ts) |
+| `@knyazevai/dsh-im-connector-qq` | `imConnector` · `http` | [`packages/experimental/im-connector-qq/src/index.ts`](../packages/experimental/im-connector-qq/src/index.ts) |
+| `@knyazevai/dsh-im-telegram-store` | `credentials` · `storageDomain` | [`packages/experimental/im-telegram-store/src/index.ts`](../packages/experimental/im-telegram-store/src/index.ts) |
 | `@knyazevai/dsh-llm` | — | [`packages/llm/llm/src/index.ts`](../packages/llm/llm/src/index.ts) |
 | `@knyazevai/dsh-lsp` | — | [`packages/lsp/lsp/src/index.ts`](../packages/lsp/lsp/src/index.ts) |
 | `@knyazevai/dsh-mcp-account` | `mcpManager` · `connectorAccounts` | [`packages/mcp/mcp-account/src/index.ts`](../packages/mcp/mcp-account/src/index.ts) |
 | `@knyazevai/dsh-mcp-resources` | `tools` | [`packages/mcp/mcp-resources/src/index.ts`](../packages/mcp/mcp-resources/src/index.ts) |
 | `@knyazevai/dsh-message-quotes` | — | [`packages/session/message-quotes/src/index.ts`](../packages/session/message-quotes/src/index.ts) |
-| `@knyazevai/dsh-otel` | — | [`packages/telemetry/otel/src/index.ts`](../packages/telemetry/otel/src/index.ts) |
-| `@knyazevai/dsh-plugin-recommendations` | `pluginManager` · `agents` · `skills` · `actionCards` | [`packages/experimental/plugin-recommendations/src/index.ts`](../packages/experimental/plugin-recommendations/src/index.ts) |
+| `@knyazevai/dsh-plugin-recommendations` | `pluginManager` · `agents` · `skills` · `actionCards` | [`packages/extensions/plugin-recommendations/src/index.ts`](../packages/extensions/plugin-recommendations/src/index.ts) |
+| `@knyazevai/dsh-progress-updates` | `systemPrompt` | [`packages/context/progress-updates/src/index.ts`](../packages/context/progress-updates/src/index.ts) |
+| `@knyazevai/dsh-sandbox-policy-git` | `fs` · `sandboxPolicy` · `workingDirectory` | [`packages/experimental/sandbox-policy-git/src/index.ts`](../packages/experimental/sandbox-policy-git/src/index.ts) |
 | `@knyazevai/dsh-sandbox-ssh` | `ssh` | [`packages/ssh/sandbox-ssh/src/index.ts`](../packages/ssh/sandbox-ssh/src/index.ts) |
-| `@knyazevai/dsh-session` | — | [`packages/core/session/src/index.ts`](../packages/core/session/src/index.ts) |
 | `@knyazevai/dsh-session-checkpoint-policy` | `llm` · `sessionPersistence` · `sessions` · `tools` | [`packages/session/session-checkpoint-policy/src/index.ts`](../packages/session/session-checkpoint-policy/src/index.ts) |
-| `@knyazevai/dsh-session-projection` | — | [`packages/session/session-projection/src/index.ts`](../packages/session/session-projection/src/index.ts) |
+| `@knyazevai/dsh-session-data-persisted` | — | [`packages/session/session-data-persisted/src/index.ts`](../packages/session/session-data-persisted/src/index.ts) |
+| `@knyazevai/dsh-session-projection` | `sessionData` | [`packages/session/session-projection/src/index.ts`](../packages/session/session-projection/src/index.ts) |
 | `@knyazevai/dsh-session-stats` | `sessionProjections` | [`packages/session/session-stats/src/index.ts`](../packages/session/session-stats/src/index.ts) |
+| `@knyazevai/dsh-session-store` | — | [`packages/core/session-store/src/index.ts`](../packages/core/session-store/src/index.ts) |
 | `@knyazevai/dsh-session-turn-outline` | `sessionProjections` | [`packages/session/session-turn-outline/src/index.ts`](../packages/session/session-turn-outline/src/index.ts) |
 | `@knyazevai/dsh-settings` | `configEditor` · `profileContext` | [`packages/settings/settings/src/index.ts`](../packages/settings/settings/src/index.ts) |
+| `@knyazevai/dsh-shared-texture` | — | [`packages/shared-texture/shared-texture/src/index.ts`](../packages/shared-texture/shared-texture/src/index.ts) |
 | `@knyazevai/dsh-skill-badge` | `skills` | [`packages/experimental/skill-badge/src/index.ts`](../packages/experimental/skill-badge/src/index.ts) |
 | `@knyazevai/dsh-storage` | — | [`packages/storage/storage/src/index.ts`](../packages/storage/storage/src/index.ts) |
 | `@knyazevai/dsh-subprocess-local` | — | [`packages/subprocess/subprocess-local/src/index.ts`](../packages/subprocess/subprocess-local/src/index.ts) |
@@ -5657,18 +6929,17 @@ These load from a `cordis.yml` entry with no `config:` block; they declare no co
 | `@knyazevai/dsh-terminal` | — | [`packages/terminal/terminal/src/index.ts`](../packages/terminal/terminal/src/index.ts) |
 | `@knyazevai/dsh-tool-call-timeout-policy` | `tools` | [`packages/guard/timeout-policy/src/index.ts`](../packages/guard/timeout-policy/src/index.ts) |
 | `@knyazevai/dsh-tool-cordis` | `tools` · `cordisInspect` | [`packages/extensions/tool-cordis/src/index.ts`](../packages/extensions/tool-cordis/src/index.ts) |
-| `@knyazevai/dsh-tool-executor-native` | `tools` | [`packages/core/tool-executor-native/src/index.ts`](../packages/core/tool-executor-native/src/index.ts) |
 | `@knyazevai/dsh-tool-schedule` | `tools` · `systemPrompt` | [`packages/schedule/tool-schedule/src/index.ts`](../packages/schedule/tool-schedule/src/index.ts) |
+| `@knyazevai/dsh-tool-session-control` | `tools` · `sessionController` · `workspaceRegistry` | [`packages/session/tool-session-control/src/index.ts`](../packages/session/tool-session-control/src/index.ts) |
 | `@knyazevai/dsh-tool-session-list` | `tools` · `sessions` · `sessionQuery` · `workspaceRegistry` · `sessionProjections` | [`packages/session-query/tool-session-list/src/index.ts`](../packages/session-query/tool-session-list/src/index.ts) |
 | `@knyazevai/dsh-tools` | `systemPrompt` | [`packages/core/tools/src/index.ts`](../packages/core/tools/src/index.ts) |
 | `@knyazevai/dsh-user-questions` | — | [`packages/interaction/user-questions/src/index.ts`](../packages/interaction/user-questions/src/index.ts) |
 | `@knyazevai/dsh-webhook` | `agents` · `agentDefaultModel` · `agentPresets` · `permissionPresets` · `sessionTitle` · `workspaceRegistry` | [`packages/experimental/webhook/src/index.ts`](../packages/experimental/webhook/src/index.ts) |
-| `@knyazevai/dsh-workspace` | `storageDomain` · `sessionPersistence` | [`packages/workspace/workspace/src/index.ts`](../packages/workspace/workspace/src/index.ts) |
 <!-- END GENERATED config-catalog:no-config -->
 
 ## Seam packages (not directly loadable)
 
-Abstract service classes — a deployment loads a concrete implementation package instead ([capability seams](../.agents/notes/implemented/architecture/2026-06-13-capability-seams.md)).
+Abstract service classes — a deployment loads a concrete implementation package instead ([capability seams](glossary.md#capability-seam)).
 
 <!-- BEGIN GENERATED config-catalog:seam -->
 | `package` | `class` | `inject` | `source` |
@@ -5706,12 +6977,8 @@ Imported as libraries by other packages; a `cordis.yml` cannot load them.
 | `@knyazevai/dsh-chunked-list` | — | [`packages/util/chunked-list/src/index.ts`](../packages/util/chunked-list/src/index.ts) |
 | `@knyazevai/dsh-client-store` | — | [`packages/client/store/src/index.ts`](../packages/client/store/src/index.ts) |
 | `@knyazevai/dsh-client-test-runtime` | — | [`packages/test-support/client-runtime/src/index.ts`](../packages/test-support/client-runtime/src/index.ts) |
-| `@knyazevai/dsh-client-ui-dockkit` | — | [`packages/client/ui-dockkit/src/index.ts`](../packages/client/ui-dockkit/src/index.ts) |
-| `@knyazevai/dsh-client-ui-primitives` | — | [`packages/client/ui-primitives/src/index.ts`](../packages/client/ui-primitives/src/index.ts) |
-| `@knyazevai/dsh-client-ui-slots` | — | [`packages/client/ui-slots/src/index.ts`](../packages/client/ui-slots/src/index.ts) |
 | `@knyazevai/dsh-client-web` | — | [`packages/client/web/src/index.ts`](../packages/client/web/src/index.ts) |
 | `@knyazevai/dsh-cmdline` | — | [`packages/boot/cmdline/src/index.ts`](../packages/boot/cmdline/src/index.ts) |
-| `@knyazevai/dsh-cua-bundle` | — | [`packages/experimental/cua-bundle/src/index.ts`](../packages/experimental/cua-bundle/src/index.ts) |
 | `@knyazevai/dsh-deque` | — | [`packages/util/deque/src/index.ts`](../packages/util/deque/src/index.ts) |
 | `@knyazevai/dsh-error` | — | [`packages/util/error/src/index.ts`](../packages/util/error/src/index.ts) |
 | `@knyazevai/dsh-experimental-badge-skill-bundle` | — | [`packages/experimental/badge-skill-bundle/src/index.ts`](../packages/experimental/badge-skill-bundle/src/index.ts) |
@@ -5731,28 +6998,35 @@ Imported as libraries by other packages; a `cordis.yml` cannot load them.
 | `@knyazevai/dsh-experimental-webworker-runtime` | — | [`packages/experimental/webworker-runtime/src/index.ts`](../packages/experimental/webworker-runtime/src/index.ts) |
 | `@knyazevai/dsh-fork-base` | — | [`packages/bundle/fork-base/src/index.ts`](../packages/bundle/fork-base/src/index.ts) |
 | `@knyazevai/dsh-fork-web` | — | [`packages/bundle/fork-web/src/index.ts`](../packages/bundle/fork-web/src/index.ts) |
+| `@knyazevai/dsh-fs-exec-host` | — | [`packages/fs/fs-exec-host/src/index.ts`](../packages/fs/fs-exec-host/src/index.ts) |
 | `@knyazevai/dsh-fs-patch` | — | [`packages/fs/fs-patch/src/index.ts`](../packages/fs/fs-patch/src/index.ts) |
 | `@knyazevai/dsh-home-paths` | — | [`packages/util/home-paths/src/index.ts`](../packages/util/home-paths/src/index.ts) |
 | `@knyazevai/dsh-hook-protocol` | — | [`packages/experimental/hook-protocol/src/index.ts`](../packages/experimental/hook-protocol/src/index.ts) |
+| `@knyazevai/dsh-host-environment` | — | [`packages/telemetry/host-environment/src/index.ts`](../packages/telemetry/host-environment/src/index.ts) |
 | `@knyazevai/dsh-http-proxy` | — | [`packages/util/http-proxy/src/index.ts`](../packages/util/http-proxy/src/index.ts) |
+| `@knyazevai/dsh-im-bundle` | — | [`packages/experimental/im-bundle/src/index.ts`](../packages/experimental/im-bundle/src/index.ts) |
 | `@knyazevai/dsh-launch-environment` | — | [`packages/util/launch-environment/src/index.ts`](../packages/util/launch-environment/src/index.ts) |
 | `@knyazevai/dsh-lazy-require` | — | [`packages/util/lazy-require/src/index.ts`](../packages/util/lazy-require/src/index.ts) |
 | `@knyazevai/dsh-llm-deepseek` | — | [`packages/llm/llm-deepseek/src/index.ts`](../packages/llm/llm-deepseek/src/index.ts) |
 | `@knyazevai/dsh-llm-mock-server` | — | [`packages/test-support/llm-mock-server/src/index.ts`](../packages/test-support/llm-mock-server/src/index.ts) |
 | `@knyazevai/dsh-loader-smoke` | — | [`packages/test-support/loader-smoke/src/index.ts`](../packages/test-support/loader-smoke/src/index.ts) |
 | `@knyazevai/dsh-native-command` | — | [`packages/util/native-command/src/index.ts`](../packages/util/native-command/src/index.ts) |
+| `@knyazevai/dsh-office-frame-forwarding-bundle` | — | [`packages/experimental/office-frame-forwarding-bundle/src/index.ts`](../packages/experimental/office-frame-forwarding-bundle/src/index.ts) |
 | `@knyazevai/dsh-official-bundles` | — | [`packages/util/official-bundles/src/index.ts`](../packages/util/official-bundles/src/index.ts) |
 | `@knyazevai/dsh-output-retention` | — | [`packages/util/output-retention/src/index.ts`](../packages/util/output-retention/src/index.ts) |
 | `@knyazevai/dsh-package-manifest` | — | [`packages/util/package-manifest/src/index.ts`](../packages/util/package-manifest/src/index.ts) |
-| `@knyazevai/dsh-personalized-recommendations` | — | [`packages/experimental/personalized-recommendations/src/index.ts`](../packages/experimental/personalized-recommendations/src/index.ts) |
 | `@knyazevai/dsh-plugin-detail` | — | [`packages/util/plugin-detail/src/index.ts`](../packages/util/plugin-detail/src/index.ts) |
 | `@knyazevai/dsh-plugin-market-index` | — | [`packages/util/plugin-market-index/src/index.ts`](../packages/util/plugin-market-index/src/index.ts) |
+| `@knyazevai/dsh-read-aloud-bundle` | — | [`packages/experimental/read-aloud-bundle/src/index.ts`](../packages/experimental/read-aloud-bundle/src/index.ts) |
 | `@knyazevai/dsh-remote-mock` | — | [`packages/test-support/remote-mock/src/index.ts`](../packages/test-support/remote-mock/src/index.ts) |
 | `@knyazevai/dsh-sandbox-windows-acl` | — | [`packages/sandbox/sandbox-windows-acl/src/index.ts`](../packages/sandbox/sandbox-windows-acl/src/index.ts) |
 | `@knyazevai/dsh-scope` | — | [`packages/core/scope/src/index.ts`](../packages/core/scope/src/index.ts) |
 | `@knyazevai/dsh-sdk-client` | — | [`packages/sdk/client/src/index.ts`](../packages/sdk/client/src/index.ts) |
 | `@knyazevai/dsh-sdk-minimal` | — | [`packages/bundle/sdk-minimal/src/index.ts`](../packages/bundle/sdk-minimal/src/index.ts) |
+| `@knyazevai/dsh-sdk-preset` | — | [`packages/bundle/sdk-preset/src/index.ts`](../packages/bundle/sdk-preset/src/index.ts) |
 | `@knyazevai/dsh-sdk-protocol` | — | [`packages/sdk/protocol/src/index.ts`](../packages/sdk/protocol/src/index.ts) |
+| `@knyazevai/dsh-session` | — | [`packages/core/session/src/index.ts`](../packages/core/session/src/index.ts) |
+| `@knyazevai/dsh-session-data` | — | [`packages/core/session-data/src/index.ts`](../packages/core/session-data/src/index.ts) |
 | `@knyazevai/dsh-session-format` | — | [`packages/session/session-format/src/index.ts`](../packages/session/session-format/src/index.ts) |
 | `@knyazevai/dsh-session-format-catalog` | — | [`packages/session/session-format-catalog/src/index.ts`](../packages/session/session-format-catalog/src/index.ts) |
 | `@knyazevai/dsh-session-format-v0-to-v1` | — | [`packages/session/session-format-v0-to-v1/src/index.ts`](../packages/session/session-format-v0-to-v1/src/index.ts) |
@@ -5768,9 +7042,11 @@ Imported as libraries by other packages; a `cordis.yml` cannot load them.
 | `@knyazevai/dsh-typert-generator` | — | [`packages/typert/generator/src/index.ts`](../packages/typert/generator/src/index.ts) |
 | `@knyazevai/dsh-typert-protocol` | — | [`packages/typert/protocol/src/index.ts`](../packages/typert/protocol/src/index.ts) |
 | `@knyazevai/dsh-typert-registry` | — | [`packages/typert/registry/src/index.ts`](../packages/typert/registry/src/index.ts) |
+| `@knyazevai/dsh-util-bwrap` | — | [`packages/util/bwrap/src/index.ts`](../packages/util/bwrap/src/index.ts) |
 | `@knyazevai/dsh-util-code-language` | — | [`packages/util/code-language/src/index.ts`](../packages/util/code-language/src/index.ts) |
 | `@knyazevai/dsh-util-crypto` | — | [`packages/util/crypto/src/index.ts`](../packages/util/crypto/src/index.ts) |
 | `@knyazevai/dsh-util-file-drag` | — | [`packages/util/file-drag/src/index.ts`](../packages/util/file-drag/src/index.ts) |
+| `@knyazevai/dsh-util-file-operations` | — | [`packages/util/file-operations/src/index.ts`](../packages/util/file-operations/src/index.ts) |
 | `@knyazevai/dsh-util-ripgrep` | — | [`packages/util/ripgrep/src/index.ts`](../packages/util/ripgrep/src/index.ts) |
 | `@knyazevai/dsh-util-text-search` | — | [`packages/util/text-search/src/index.ts`](../packages/util/text-search/src/index.ts) |
 | `@knyazevai/dsh-util-time` | — | [`packages/util/time/src/index.ts`](../packages/util/time/src/index.ts) |

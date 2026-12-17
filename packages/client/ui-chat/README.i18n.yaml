@@ -6,8 +6,8 @@
   en: d88f75fc0178ba53
   zh: 52bc7ae9551ab1cf
 /knyazevai-dsh-client-ui-chat:
-  en: 6f21baf42ea299e2
-  zh: c921f8caa96e10a3
+  en: d6203bc41739f72b
+  zh: 4f107c5ea213b81e
 /knyazevai-dsh-client-ui-chat/summary:
   en: 4f2d50107db6c4f8
   zh: ea7ccfcce8f1849e
@@ -15,20 +15,20 @@
   en: 5ee429751fcbeb4f
   zh: 981a37018b6cae3a
 /knyazevai-dsh-client-ui-chat/reference-previews:
-  en: c07a50787d77a7cd
-  zh: 70ee4e32d664e88e
+  en: ee4f75a34f524c1c
+  zh: 8162bc6665dd0d3a
 /knyazevai-dsh-client-ui-chat/hidden-chat-rows:
-  en: 8ca277dc7fed699f
-  zh: 167478dba50f3904
+  en: 9f31cb0c3cf9ab1e
+  zh: d2379babf8db788e
 /knyazevai-dsh-client-ui-chat/command-and-failure-rows:
-  en: 384a3d7363818b34
-  zh: feebd24a46446644
+  en: 5edc1160b55e1183
+  zh: 7efbc2e2f3080cc9
 /knyazevai-dsh-client-ui-chat/inherited-history-divider:
-  en: a191f90e9a64f6fe
-  zh: 8e91b8660f9baa18
+  en: c26cf0015dd2c10f
+  zh: 8a0d8662c89a3fa8
 /knyazevai-dsh-client-ui-chat/turn-token-usage:
-  en: d363057b5c0b2571
-  zh: 0f6fe864d9673576
+  en: cee5f668dd559494
+  zh: e233d2f24645583c
 /knyazevai-dsh-client-ui-chat/completed-turn-footer:
   en: 382821ca3ffa60dd
   zh: 9840ffa07c13082a
@@ -36,11 +36,11 @@
   en: 7cc6692b879aa500
   zh: e924733c88b526c9
 /knyazevai-dsh-client-ui-chat/grouped-rendering:
-  en: 535345a2de07109e
-  zh: 39580c340f5ae558
+  en: 69dbaf34ddfaaee7
+  zh: cfe4e13d84d71f9b
 /knyazevai-dsh-client-ui-chat/scroll-ownership:
-  en: dd0f7df1af16d9a6
-  zh: 5ff892b8c57edabf
+  en: 0129899b2a7cd88d
+  zh: 1be5278d30479042
 /knyazevai-dsh-client-ui-chat/model-experience:
   en: c17b4dd43a61c569
   zh: f7414309810c3a08

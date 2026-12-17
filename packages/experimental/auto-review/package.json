@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-experimental-auto-review",
   "description": "Per-tool LLM authorization review for the DeepSeek Harness Auto permission preset",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "icon": "./icon.svg",
   "repository": {
     "type": "git",
@@ -65,6 +65,7 @@
     "@knyazevai/dsh-sandbox": "workspace:*",
     "@knyazevai/dsh-sandbox-policy": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
     "@knyazevai/dsh-shell": "workspace:*",
     "@knyazevai/dsh-shell-env": "workspace:*",
@@ -72,8 +73,8 @@
     "@knyazevai/dsh-subprocess-local": "workspace:*",
     "@knyazevai/dsh-system-prompt": "workspace:*",
     "@knyazevai/dsh-tool-bash": "workspace:*",
-    "@knyazevai/dsh-tool-executor-native": "workspace:*",
-    "@knyazevai/dsh-tool-executor-ptc": "workspace:*",
+    "@knyazevai/dsh-tool-registry-native": "workspace:*",
+    "@knyazevai/dsh-tool-registry-ptc": "workspace:*",
     "@knyazevai/dsh-tool-fs": "workspace:*",
     "@knyazevai/dsh-tool-subagent": "workspace:*",
     "@knyazevai/dsh-tool-testkit": "workspace:*",
@@ -81,7 +82,8 @@
     "@knyazevai/dsh-user-approval": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~",
     "@knyazevai/dsh-working-directory": "workspace:*",
-    "@knyazevai/dsh-deepseek-auth": "workspace:*"
+    "@knyazevai/dsh-deepseek-auth": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*"
   },
   "publishConfig": {
     "access": "public"

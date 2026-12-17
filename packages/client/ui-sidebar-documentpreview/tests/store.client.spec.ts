@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import type { RemoteFailure } from '@knyazevai/dsh-api-remotes/client'
 import { createTextStore, fresh } from '../src/client/store.ts'
 import { page } from './fixtures.client.ts'
-import type { TabId } from '@knyazevai/dsh-client-ui-dockkit'
+import type { TabId } from '@knyazevai/dsh-client-ui-dockkit/client'
 
 const TAB_1 = 'tab-1' as TabId
 const TAB_2 = 'tab-2' as TabId

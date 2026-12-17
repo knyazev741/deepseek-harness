@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-user-questions",
   "description": "Abstract user-questions seam (ctx.userQuestions) for asking the human during agent runs",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -64,11 +64,14 @@
     "@knyazevai/dsh-llm": "workspace:*",
     "@knyazevai/dsh-scope": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~",
-    "@knyazevai/dsh-tool-executor-ptc": "workspace:*",
+    "@knyazevai/dsh-agent-loop-testkit": "workspace:*",
+    "@knyazevai/dsh-tool-registry-ptc": "workspace:*",
     "@knyazevai/dsh-typert-protocol": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
-    "@knyazevai/dsh-session-persistence-jsonl": "workspace:*"
+    "@knyazevai/dsh-session-persistence-jsonl": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*"
   },
   "dependencies": {
     "@knyazevai/dsh-brand": "workspace:*",

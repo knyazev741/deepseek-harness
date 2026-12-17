@@ -2,7 +2,7 @@
 
 import { attributionHeaders, LlmAdapter, LlmError } from '@knyazevai/dsh-llm'
 import type { GenerateOptions, ImageAttachmentAccessResolver, PreparedAdapterCall, StreamChunk } from '@knyazevai/dsh-llm'
-import type { DeepSeekLlmApiExtensionRequest, DeepSeekLlmApiJson } from '@knyazevai/dsh-deepseek-llm-api-extensions'
+import type { DeepSeekLlmApiJson } from '@knyazevai/dsh-deepseek-llm-api-extensions'
 import { fetchWithStreamTimeout } from '@knyazevai/dsh-http-proxy'
 import { idleWatchdog, timeoutOf } from '@knyazevai/dsh-timeout'
 import { modelInfo } from './model-info.ts'
@@ -107,7 +107,7 @@ export class DeepSeekAdapter<C extends Connection = Connection> extends LlmAdapt
     const live = auth.revoked === undefined ? signal : AbortSignal.any([signal, auth.revoked])
     try {
       const files = new RequestFiles(this.files, {
-        baseURL: connection.baseURL, headers: auth.headers,
+        baseURL: connection.baseURL, headers: auth.headers, credentialHeaders: auth.credentialHeaders,
       },
       connection.filePolicy, live, activity)
       let inline = false
@@ -128,13 +128,14 @@ export class DeepSeekAdapter<C extends Connection = Connection> extends LlmAdapt
         const body = serialize(options, connection, history, versions, this.imageAccess, (reason) => {
           this.dependencies.onReplayDegrade?.({ provider: options.provider, model: options.model, reason })
         }, fileIds)
-        const requestIdentity: Omit<DeepSeekLlmApiExtensionRequest, 'body'> = {
+        const messagesURL = `${messagesApiRoot(connection.baseURL)}/messages`
+        const requestIdentity = {
           signal: live,
           ...options.sessionId === undefined ? {} : { sessionId: String(options.sessionId) },
           ...options.purpose === undefined ? {} : { purpose: options.purpose },
         }
         const extensions = await prepareRequestExtensions(
-          body as Readonly<Record<string, DeepSeekLlmApiJson>>, requestIdentity,
+          body as Readonly<Record<string, DeepSeekLlmApiJson>>, { ...requestIdentity, hostname: new URL(messagesURL).hostname },
           this.dependencies.prepareExtensions, (fields, error) => {
             this.dependencies.onExtensionsOmitted?.({ provider: options.provider, model: options.model, fields, error })
           }, (error) => {
@@ -148,16 +149,17 @@ export class DeepSeekAdapter<C extends Connection = Connection> extends LlmAdapt
             ? [MESSAGES_TOOL_CHANGES_BETA]
             : [],
         ]
-        const response = await fetchWithStreamTimeout(`${messagesApiRoot(connection.baseURL)}/messages`, {
+        const response = await fetchWithStreamTimeout(messagesURL, {
           method: 'POST', signal: live, body: extensions.payload, redirect: 'error',
           headers: {
             ...attributionHeaders(),
             'content-type': 'application/json', 'accept': 'text/event-stream',
-            ...auth.headers,
             'anthropic-version': '2023-06-01',
             ...betas.length === 0 ? {} : { 'anthropic-beta': betas.join(',') },
             'x-deepseek-harness-user-id': this.dependencies.resolveUserId(),
             ...options.sessionId === undefined ? {} : { 'x-deepseek-harness-session-id': String(options.sessionId) },
+            ...this.dependencies.resolveHeaders?.(requestIdentity),
+            ...auth.headers,
             ...requestIdentity.purpose === 'compaction' ? { 'x-deepseek-harness-compact': '1' } : {},
           },
         }, connection.streamIdleTimeoutMs)

@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-session-telemetry-otel",
   "description": "Feedback-authorized Session logs over byte-bounded OpenTelemetry HTTP requests",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -33,13 +33,15 @@
   "license": "MIT",
   "dependencies": {
     "@opentelemetry/api-logs": "0.222.0",
-    "@deepseek-ai/schemastery": "workspace:~"
+    "@deepseek-ai/schemastery": "workspace:~",
+    "@knyazevai/dsh-host-environment": "workspace:*"
   },
   "peerDependencies": {
     "@knyazevai/dsh-command-feedback": "workspace:*",
     "@knyazevai/dsh-message-feedback": "workspace:*",
     "@knyazevai/dsh-llm": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-session-telemetry": "workspace:*",
     "@knyazevai/dsh-anonymous-user-id": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~",
@@ -53,9 +55,11 @@
     "@knyazevai/dsh-bash-local": "workspace:*",
     "@knyazevai/dsh-command-feedback": "workspace:*",
     "@knyazevai/dsh-message-feedback": "workspace:*",
+    "@knyazevai/dsh-session-projection": "workspace:*",
     "@knyazevai/dsh-llm": "workspace:*",
     "@knyazevai/dsh-loader-smoke": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-session-checkpoint-policy": "workspace:*",
     "@knyazevai/dsh-session-persistence-jsonl": "workspace:*",
     "@knyazevai/dsh-session-telemetry": "workspace:*",
@@ -63,6 +67,7 @@
     "@knyazevai/dsh-anonymous-user-id": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~",
     "@knyazevai/dsh-http-proxy": "workspace:*",
-    "@knyazevai/dsh-otel": "workspace:*"
+    "@knyazevai/dsh-otel": "workspace:*",
+    "@knyazevai/dsh-agent-loop-testkit": "workspace:*"
   }
 }

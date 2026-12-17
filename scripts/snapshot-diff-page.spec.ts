@@ -1,6 +1,9 @@
+import { lstatSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { addPreviewLink, catalogFiles, groupDiffs, readableUnits, renderSnapshotDiffPage, sideBySide } from './snapshot-diff-page.ts'
+import { addPreviewLink, CATALOGS, catalogFiles, groupDiffs, readableUnits, renderSnapshotDiffPage, sideBySide } from './snapshot-diff-page.ts'
 
+const root = resolve(import.meta.dirname, '..')
 const limits = { context: 1, rows: 100, wordDiffChars: 100, timeoutMs: 5000 }
 const text = (...lines: string[]) => [lines.map(line => `${line}\n`).join('')]
 
@@ -71,11 +74,13 @@ describe('snapshot diff page', () => {
       .toEqual({ added: 4000, removed: 4000, omitted: 0 })
   })
 
-  it('opens on the catalog, then groups scenarios and other files by directory in code point order', () => {
-    const catalog = ['snapshots/sdk/text-turn/system-prompt.expected.md', 'snapshots/session/text-turn/tool-schemas.expected.json']
+  it('opens on the catalogs, then groups scenarios and other files by directory in code point order', () => {
+    const sdk = ['snapshots/sdk/text-turn/system-prompt.expected.md', 'snapshots/session/text-turn/tool-schemas.expected.json']
+    const web = ['snapshots/web/fresh-round-trip/system-prompt.expected.md', 'snapshots/web/fresh-round-trip/tool-schemas.expected.json']
     const paths = ['snapshots/web/b/x', 'snapshots/sdk/sdk.snapshot.ts', 'snapshots/AGENTS.md', 'snapshots/web/B/x', 'snapshots/web/b/a/y']
-    expect(groupDiffs(paths, catalog)).toEqual([
-      { title: 'SDK blank Session catalog', paths: catalog },
+    expect(groupDiffs(paths, [{ title: 'SDK', paths: sdk }, { title: 'Web', paths: web }])).toEqual([
+      { title: 'SDK', paths: sdk, catalog: true },
+      { title: 'Web', paths: web, catalog: true },
       { title: 'snapshots', paths: ['snapshots/AGENTS.md'] },
       { title: 'sdk', paths: ['snapshots/sdk/sdk.snapshot.ts'] },
       { title: 'web/B', paths: ['snapshots/web/B/x'] },
@@ -88,17 +93,31 @@ describe('snapshot diff page', () => {
     ['names a source in its own suite directory', 'profile: sdk-minimal\nheader:\n  toolSchemasSource: other\n', 'sdk/text-turn', 'sdk/other'],
     ['names sources in another suite', 'profile: sdk\nheader:\n  systemPromptSource: session/a\n  toolSchemasSource: session/b\n', 'session/a', 'session/b'],
   ])('resolves catalog sidecars when the manifest %s', (_, manifest, prompt, schemas) => {
-    expect(catalogFiles(manifest)).toEqual({
+    expect(catalogFiles('sdk/text-turn', manifest)).toEqual({
       systemPrompt: `snapshots/${prompt}/system-prompt.expected.md`,
       toolSchemas: `snapshots/${schemas}/tool-schemas.expected.json`,
     })
   })
 
+  it('resolves a single-segment source in another catalog scenario\'s suite directory', () => {
+    expect(catalogFiles('web/fresh-round-trip', 'profile: web\nheader:\n  systemPromptSource: other\n')).toEqual({
+      systemPrompt: 'snapshots/web/other/system-prompt.expected.md',
+      toolSchemas: 'snapshots/web/fresh-round-trip/tool-schemas.expected.json',
+    })
+  })
+
+  it.each(CATALOGS)('finds both sidecars of the $title as regular files in the corpus', ({ scenario }) => {
+    const files = catalogFiles(scenario, readFileSync(resolve(root, 'snapshots', scenario, 'snapshot.yml'), 'utf8'))
+    for (const path of [files.systemPrompt, files.toolSchemas]) {
+      expect(lstatSync(resolve(root, path), { throwIfNoEntry: false })?.isFile(), path).toBe(true)
+    }
+  })
+
   it.each([
-    ['a non-string source', 'profile: sdk\nheader:\n  toolSchemasSource: 1\n', 'header.toolSchemasSource must be a non-empty string'],
+    ['a non-string source', 'profile: sdk\nheader:\n  toolSchemasSource: 1\n', 'snapshots/sdk/text-turn/snapshot.yml: header.toolSchemasSource must be a non-empty string'],
     ['an empty source', 'header:\n  systemPromptSource: ""\n', 'header.systemPromptSource must be a non-empty string'],
   ])('rejects %s', (_, manifest, message) => {
-    expect(() => catalogFiles(manifest)).toThrow(message)
+    expect(() => catalogFiles('sdk/text-turn', manifest)).toThrow(message)
   })
 
   it('embeds the index so a path cannot close the script element', () => {

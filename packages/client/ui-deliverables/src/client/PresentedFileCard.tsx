@@ -2,8 +2,8 @@ import type { ContextMenuTriggerProps } from '@knyazevai/dsh-client-ui-context-m
 /** File identity, Sidebar preview, and contributed native actions for one delivery. */
 import type { ReactNode } from 'react'
 import { resolveWorkspacePath } from '@knyazevai/dsh-util-workspace-path'
-import { FileTypeIcon, fileExtension } from '@knyazevai/dsh-client-ui-primitives'
-import type { PropsLocale } from '@knyazevai/dsh-client-ui-slots'
+import { FileTypeIcon, fileExtension } from '@knyazevai/dsh-client-ui-primitives/client'
+import type { PropsLocale } from '@knyazevai/dsh-client-ui-slots/client'
 import type { PresentedHost } from '../presented.ts'
 import type { PresentedOpenPhase } from './present-open.ts'
 import { basename, type PresentedPath } from './turn-deliverables.ts'

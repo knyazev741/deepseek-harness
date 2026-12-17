@@ -1,0 +1,37 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/experimental/exec-host-local/README.md
+/:
+  en: 40ad7d599427e455
+  zh: 19299527418951b5
+/knyazevai-dsh-exec-host-local:
+  en: dcf3fad5f092cb0c
+  zh: cd5bbded93fce066
+/knyazevai-dsh-exec-host-local/summary:
+  en: 9e3258525f14057a
+  zh: b2b368206ea18c75
+/knyazevai-dsh-exec-host-local/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 48ba698e3bec8c5a
+/knyazevai-dsh-exec-host-local/use-this-package:
+  en: f122f349d830ef78
+  zh: 87a8560bf493e4e0
+/knyazevai-dsh-exec-host-local/understand-the-implementation:
+  en: ada3c4769d5622a1
+  zh: 61a87608b83c050a
+/knyazevai-dsh-exec-host-local/further-exploration:
+  en: afb31890d93ea1b7
+  zh: ac97de7e8283d21e
+/knyazevai-dsh-exec-host-local/model-experience:
+  en: 9df8a52bd19888f2
+  zh: 5582cb8c4124384a
+/knyazevai-dsh-exec-host-local/model-experience/kv-cache-effect:
+  en: 4f912e6f343086de
+  zh: 617803c558367430
+/knyazevai-dsh-exec-host-local/known-limitations-and-deferred-work:
+  en: 54cc9f18156f3fce
+  zh: 5d429bd61f34bc81
+/knyazevai-dsh-exec-host-local/known-limitations-and-deferred-work/dev-note:
+  en: c4c9d35466ba707f
+  zh: e150ce2c3e0eb63f

@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-tool-present",
   "description": "Explicit workspace file delivery declarations for the DeepSeek Harness",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -55,14 +55,16 @@
     "@knyazevai/dsh-fs": "workspace:*",
     "@knyazevai/dsh-llm": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
-    "@knyazevai/dsh-tool-executor-native": "workspace:*",
+    "@knyazevai/dsh-tool-registry-native": "workspace:*",
     "@knyazevai/dsh-tool-testkit": "workspace:*",
     "@knyazevai/dsh-tools": "workspace:*",
     "@knyazevai/dsh-agent-loop": "workspace:*",
     "@knyazevai/dsh-agent-loop-testkit": "workspace:*",
     "@knyazevai/dsh-fs-local": "workspace:*",
     "@knyazevai/dsh-scope": "workspace:*",
-    "@knyazevai/dsh-working-directory": "workspace:*"
+    "@knyazevai/dsh-working-directory": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*"
   }
 }

@@ -12,7 +12,7 @@ Forks inherit workflows without the upstream repository's API credentials. Autom
 
 [e2e.yml](../../../../.github/workflows/e2e.yml) runs automatically only when the Actions repository variable `DSH_REAL_API_E2E_ENABLED` equals `true`. Owners first configure the Actions secret `DEEPSEEK_API_KEY_EXTERNAL`, then enable that variable. Unset or other values skip the whole job before runner allocation. `workflow_dispatch` permits an explicit run independently of the variable.
 
-This replaces the automatic-run default in the [real-API CI decision](2026-06-19-real-api-e2e-ci.md); that note retains ownership of credential isolation and the trusted-PR policy. Fork and Dependabot PRs remain skipped even when automatic runs are enabled. An enabled or manually requested run still fails if its key is missing, and test failures remain failures.
+This replaces the automatic-run default in the [real-API CI decision](../../archived/testing/2026-06-19-real-api-e2e-ci.md); that note retains ownership of credential isolation and the trusted-PR policy. Fork and Dependabot PRs remain skipped even when automatic runs are enabled. An enabled or manually requested run still fails if its key is missing, and test failures remain failures.
 
 ## Alternatives considered
 

@@ -1,4 +1,4 @@
-import { BrandWordmark, FishLogo } from '@knyazevai/dsh-client-ui-primitives'
+import { BrandWordmark, FishLogo } from '@knyazevai/dsh-client-ui-primitives/client'
 import type { SidebarBrandMarkOwnerProps } from '@knyazevai/dsh-client-ui-sidebar/client'
 
 /**

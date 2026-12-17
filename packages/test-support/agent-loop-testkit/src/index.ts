@@ -10,20 +10,27 @@ import AgentRegistry from '@knyazevai/dsh-agent'
 import type { Agent, AgentOptions, Inbox, InboxTarget } from '@knyazevai/dsh-agent'
 import AgentLoop from '@knyazevai/dsh-agent-loop'
 import LlmRuntime from '@knyazevai/dsh-llm'
-import SessionStore from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
 import type { SessionHeader, SessionId, UserMessage } from '@knyazevai/dsh-session'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SystemPrompt from '@knyazevai/dsh-system-prompt'
-import type { Config as SystemPromptConfig } from '@knyazevai/dsh-system-prompt'
 import ToolRuntime from '@knyazevai/dsh-tools'
-import * as NativeToolExecutor from '@knyazevai/dsh-tool-executor-native'
-import * as PtcToolExecutor from '@knyazevai/dsh-tool-executor-ptc'
+import * as NativeToolRegistry from '@knyazevai/dsh-tool-registry-native'
+import * as PtcToolRegistry from '@knyazevai/dsh-tool-registry-ptc'
 import FsLocal from '@knyazevai/dsh-fs-local'
 import WorkingDirectory from '@knyazevai/dsh-working-directory'
+import * as WorkingDirectoryContext from '@knyazevai/dsh-working-directory-context'
 
 export { createInboxStub, unsupportedInbox } from './inbox.ts'
 export { unsupportedModel } from './model.ts'
 export { provideWorkingDirectoryFixture } from './working-directory-fixture.ts'
+export { MemorySessionDataService } from './session-data.ts'
+export type { DecodedSessionLog, ReplayDecodedLogOptions } from './session-data.ts'
+export { checkpointRowsOf, restoreCheckpoint } from './session-checkpoint.ts'
+export type { CheckpointRows, RestoredCheckpoint } from './session-checkpoint.ts'
+export { createDetachedSession, createLiveSession, createUnpublishedSession, prepareStoredSession, replaySessionFixture } from './session-fixtures.ts'
+export type { LiveSessionOptions, PrepareStoredSessionOptions, ReplaySessionFixtureOptions, UnpublishedSessionOptions } from './session-fixtures.ts'
 
 interface DriverInbox extends Inbox {
   claim(target: InboxTarget, turn: number): UserMessage[]
@@ -51,12 +58,27 @@ export interface AgentLoopTestHarness {
 
 /** Configuration forwarded to the prerequisite service plugins. */
 export interface AgentLoopTestDependenciesOptions {
-  /** Mount the real directory owner and a local filesystem for directory-aware tests. */
+  /** Mount the real directory owner, its runtime context, and a local filesystem for directory-aware tests. */
   readonly workingDirectory?: boolean
   /** Configuration for the system-prompt registry. */
-  readonly systemPrompt?: SystemPromptConfig
+  readonly systemPrompt?: NonNullable<Parameters<typeof SystemPrompt.Config>[0]>
   /** Configuration for the tool registry. */
   readonly tools?: { mode?: 'native' | 'ptc'; maxParallelSubCalls?: number }
+}
+
+/**
+ * Register and announce an already-constructed structural Agent fixture with
+ * source `startup`, returning the awaitable Cordis effect disposer. The
+ * caller-scoped effect unregisters and emits `agent/disposed` on dispose.
+ * @param ctx - context carrying the mounted AgentRegistry whose scope owns the registration.
+ * @param agent - unpublished fixture implementing the full runtime Agent interface.
+ * @returns the awaitable Cordis effect disposer with single-shot teardown.
+ */
+export function registerTestAgent(ctx: Context, agent: Agent): ReturnType<Context['effect']> {
+  return ctx.effect(async function* () {
+    yield ctx.agents.enter(agent)
+    await ctx.agents.announce(agent, 'startup')
+  }, 'registerTestAgent()')
 }
 
 /**
@@ -77,15 +99,17 @@ export async function mountAgentLoopTestDependencies(
 ): Promise<void> {
   await ctx.plugin(LlmRuntime)
   await ctx.plugin(SessionStore)
+  await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SystemPrompt, options.systemPrompt ?? {})
   if (options.workingDirectory) {
     if (ctx.get('fs') === undefined) await ctx.plugin(FsLocal)
     await ctx.plugin(WorkingDirectory)
+    await ctx.plugin(WorkingDirectoryContext)
   }
   await ctx.plugin(ToolRuntime)
-  if (options.tools?.mode === 'ptc') await ctx.plugin(PtcToolExecutor, { ...options.tools.maxParallelSubCalls !== undefined ? { maxParallelSubCalls: options.tools.maxParallelSubCalls } : {} })
-  else await ctx.plugin(NativeToolExecutor)
+  if (options.tools?.mode === 'ptc') await ctx.plugin(PtcToolRegistry, { ...options.tools.maxParallelSubCalls !== undefined ? { maxParallelSubCalls: options.tools.maxParallelSubCalls } : {} })
+  else await ctx.plugin(NativeToolRegistry)
   await ctx.plugin(AgentRegistry)
 }
 
@@ -98,7 +122,7 @@ export async function mountAgentLoopTestDependencies(
  * @returns a driver that creates production Agents and claims their real Inbox.
  */
 export async function mountAgentLoopTestHarness(ctx: Context): Promise<AgentLoopTestHarness> {
-  await ctx.plugin(AgentLoop, { agents: [] })
+  await ctx.plugin(AgentLoop, {})
   return {
     create: async (id, options = {}, meta = {}) => ctx.agentLoop.create(id, options, meta),
     claim: (agent, target, turn) => (agent.inbox as DriverInbox).claim(target, turn),

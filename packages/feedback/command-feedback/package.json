@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-command-feedback",
   "description": "Log-only session feedback: the record event, the sessionFeedback Host Remote, and the human-facing slash command",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -68,8 +68,10 @@
     "@knyazevai/dsh-commands": "workspace:*",
     "@knyazevai/dsh-llm": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-anonymous-user-id": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~",
-    "@knyazevai/dsh-typert-protocol": "workspace:*"
+    "@knyazevai/dsh-typert-protocol": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*"
   }
 }

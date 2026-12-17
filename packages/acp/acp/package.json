@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-acp",
   "description": "Automation-only Agent Client Protocol server for driving DeepSeek Harness agents over JSON-RPC stdio",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -34,7 +34,8 @@
   "dependencies": {
     "@agentclientprotocol/sdk": "1.4.0",
     "@knyazevai/dsh-brand": "workspace:*",
-    "@deepseek-ai/schemastery": "workspace:~"
+    "@deepseek-ai/schemastery": "workspace:~",
+    "zod": "4.6.6"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "workspace:~",
@@ -63,6 +64,7 @@
     "@knyazevai/dsh-llm": "workspace:*",
     "@knyazevai/dsh-mcp-client": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-session-persistence": "workspace:*",
     "@knyazevai/dsh-session-persistence-jsonl": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
@@ -70,6 +72,7 @@
     "@knyazevai/dsh-token-meter": "workspace:*",
     "@knyazevai/dsh-tool-testkit": "workspace:*",
     "@knyazevai/dsh-tools": "workspace:*",
-    "@knyazevai/dsh-user-approval": "workspace:*"
+    "@knyazevai/dsh-user-approval": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*"
   }
 }

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "First-chunk timeout",
+    "description": "Limita o tempo ocioso antes do primeiro resultado transmitido do LLM."
+  }
+}

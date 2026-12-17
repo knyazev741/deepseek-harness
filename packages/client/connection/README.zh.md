@@ -46,7 +46,7 @@ Token 插件拥有既有 `client-connection/browser-session` 凭据记录、Cook
 
 HTTPS cookie 名称与签名 audience 包含 `https:` scheme，因此即使 hostname 和 port 相同，HTTP cookie 也无法通过 TLS 监听器的认证。默认端口按监听器的 scheme 归一化。既有 HTTP cookie audience 保持不变。
 
-对匹配到的 `anonymous` 与 `required` WebServer 路由，Connection 在凭据验证前执行 `src/api-request-trust.ts`。`Host` 必须为回环、等于监听器绑定 IP 字面量（端口不限），或匹配 `trustedHosts`：`host:port` 精确匹配，无端口条目接受任意端口。Host 与配置条目按监听器 scheme 做 WHATWG 默认端口归一化，不采信转发头或 `Origin`。附带 HTTP(S) `Origin` 必须指向同一 authority；按该 Origin 的 scheme 解析 Host，以支持 HTTPS 代理转发到 HTTP 上游；拒绝 `sec-fetch-site: cross-site`。畸形配置 authority 使插件加载失败。`allowsRemoteAuthorities` 表示 `trustedHosts` 是否允许非回环 authority；接受绑定 IP 不改变该列表。这些检查防御 DNS rebinding 与跨站请求，不建立身份。来源拒绝即使在匿名资源或登录路由也返回403；来源可信但未认证访问受保护路由返回401。不支持 `dsh web --host 0.0.0.0`。决策记录：[浏览器请求信任](../../../.agents/notes/implemented/architecture/2026-07-28-api-browser-trust-boundary.zh.md)与[浏览器令牌认证](../../../.agents/notes/implemented/architecture/2026-08-24-browser-token-authentication.zh.md)。
+对匹配到的 `anonymous` 与 `required` WebServer 路由，Connection 在凭据验证前执行 `src/api-request-trust.ts`。`Host` 必须为回环、等于监听器绑定 IP 字面量（端口不限），或匹配 `trustedHosts`：`host:port` 精确匹配，无端口条目接受任意端口。Host 与配置条目按监听器 scheme 做 WHATWG 默认端口归一化，不采信转发头或 `Origin`。附带 HTTP(S) `Origin` 必须指向同一 authority；按该 Origin 的 scheme 解析 Host，以支持 HTTPS 代理转发到 HTTP 上游；拒绝 `sec-fetch-site: cross-site`。畸形配置 authority 使插件加载失败。`allowsRemoteAuthorities` 表示 `trustedHosts` 是否允许非回环 authority；接受绑定 IP 不改变该列表。这些检查防御 DNS rebinding 与跨站请求，不建立身份。来源拒绝即使在匿名资源或登录路由也返回403；来源可信但未认证访问受保护路由返回401。不支持 `dsh web --host 0.0.0.0`。决策记录：[浏览器请求信任](../../../.agents/notes/implemented/architecture/2026-07-28-api-browser-trust-boundary.zh.md)。
 
 每个认证请求代表一个 `PeerScope`：`principal` 指明调用方，`interactions` 决定转发事件参与，`signal` 在作用域结束时中止。`ctx.connection.browserPeer` 保留给可信进程内调用方；网络 handler 使用 WebServer 选定的 Peer，不重复准入。直接 `ctx.connection.admit(request)` 为其他适配器保留来源与凭据检查。`createPeer({ principal, interactions? })` 在调用 Context 中创建 Peer；interactions 默认 `answer`。Connection 不维护 Peer 查询表或 Socket 认领；各 Provider 保存自己的 Peer。创建者作用域或 `dispose()` 可释放 Peer。`fetch(request, peer)` 与 HTTP bridge 显式接收 Peer；精确路由要求 owner，方法级判断归 [`dsh-api-remote-access`](../../api/remote-access/README.zh.md)。
 
@@ -61,9 +61,9 @@ Token 插件拥有供 API 调用方使用的 `GET /connect?token=...&interaction
 
 `$events` 结束、Remote 流报错、收到非 ready 首项或畸形事件项，都会使当前 generation 失效。默认情况下，挂起的握手在 3 秒后记录 Host 响应缓慢告警，在 15 秒后记录就绪超时并中止，包含等待物理 socket 的时间。取消后，source 必须停止投递、释放资源并结束，替换 source 才能启动；已取消 source 迟到的 ready 不能发布 generation。浏览器报告网络可用时，Controller 发布 `connecting`，并在 500ms、1s、2s、4s、8s 与 10s 上限内采用 50%–100% 抖动重试，达到终档后继续尝试直到恢复。每次重试都要求 Gateway 替换一次物理 WebSocket，再重开 `$events`。
 
-`ctx.connection.reconnect()` 会中断活动工作、重置序列，并立即开始 retry 1。浏览器 `offline` 会中断活动工作、发布 `disconnected` 并暂停自动尝试；下一次 `online` 转换会重置序列并从 500ms 档开始。只有 ready 项会发布 `connected`。Gateway mux 不拥有独立重试调度。
+`ctx.connection.reconnect()` 会中断活动工作、重置序列，并立即开始 retry 1。浏览器 `offline` 会中断活动工作、发布 `disconnected` 并暂停自动尝试；下一次 `online` 转换会重置序列并从 500ms 档开始。`recovery.followBrowserNetwork` 设为 `false` 时，循环忽略这些报告以及浏览器初始的离线状态，适用于不经网络就能应答的载体。只有 ready 项会发布 `connected`。Gateway mux 不拥有独立重试调度。
 
-可通过 Host Connection 行的 `config.recovery` 覆盖重试上限、增长因子或握手告警与取消时间；[配置目录](../../../docs/config-catalog.zh.md#knyazevaidsh-client-connection)列出接受的字段。`recovery` 通过插件的[同步配置](../modules/README.zh.md#synced-plugin-configuration)送达浏览器。Host 在插件加载时校验这些值。Client 在其插件激活时读取一次，在提供 Connection 前校验，并在 Gateway 启动循环时将其作为默认值；未收到值的页面使用上述内置时序，显式传给 `start()` 的时序覆盖优先。增长因子必须是至少为一的有限数。若就绪、失败、取消或硬期限先于告警发生，该告警会被取消。修改在下次页面加载或插件重新激活时生效。
+可通过 Host Connection 行的 `config.recovery` 覆盖重试上限、增长因子、握手告警与取消时间，或浏览器网络报告是否暂停循环；[配置目录](../../../docs/config-catalog.zh.md#knyazevaidsh-client-connection)列出接受的字段。`recovery` 通过插件的[同步配置](../modules/README.zh.md#synced-plugin-configuration)送达浏览器。Host 在插件加载时校验这些值。Client 在其插件激活时读取一次，在提供 Connection 前校验，并在 Gateway 启动循环时将其作为默认值；未收到值的页面使用上述内置时序，显式传给 `start()` 的时序覆盖优先。增长因子必须是至少为一的有限数。若就绪、失败、取消或硬期限先于告警发生，该告警会被取消。修改在下次页面加载或插件重新激活时生效。
 
 
 <a id="model-experience"></a>

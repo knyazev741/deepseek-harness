@@ -70,11 +70,11 @@ Members use standard `list_agents` to discover the tree and `send_message` to co
 
 ### Shared task board
 
-Any member can add a task with a title, details, optional dependencies on other tasks, and optional hints about which files it will touch. A task is claimable only when everything it depends on is complete.
+Any member can add a task with a title, details, optional dependencies on other tasks, and optional hints about which files it will touch. A task is claimable only while pending and when every dependency is complete. A rejected claim identifies a non-pending status or unfinished dependencies with `TEAM_TASK_BLOCKED`; ownership checks still run first.
 
 A member claims a task to start work, completes it, releases it, or reopens it. The root can reassign a task to itself or any reachable continuable descendant. Other members claim tasks themselves. Every change is compare-and-set, so stale updates cannot overwrite newer work.
 
-File hints produce warnings when two in-progress tasks plan to touch overlapping paths — they never block anything. Deleted tasks remain in history but disappear from the active list.
+Pending and in-progress tasks report advisory warnings when their write scopes overlap another in-progress task. Completed and deleted tasks report no overlap warnings. Warnings never block operations. Deleted tasks stay in history but disappear from the active list.
 
 ### Waiting and interruption
 
@@ -105,7 +105,7 @@ The service is built on four commitments:
 - **Explicit authority.** Every service method takes the exact live calling `Agent`; a task owner or the Lead mutates a task, and only the Lead reassigns one.
 - **Bounds that fail loud.** `maxTasks` is a validated deployment value, and exhaustion reports a typed error instead of reusing an id.
 
-The [inbox-only wait decision](../../../.agents/notes/implemented/simplification/2026-10-29-inbox-only-agent-wait.md) separates task commits from Agent input waiting.
+Task commits stay separate from Agent input waiting; [`wait_agent`](../../subagent/tool-subagent-control/README.md#wait_agent) waits only on the caller’s inbox.
 
 ### Source map
 
@@ -158,12 +158,11 @@ The [Web UI](../../client/ui-agent-team/README.md) displays tasks only. Ordinary
 <a id="further-exploration"></a>
 ## Further Exploration
 
-Read these pages when the package-level contract is not enough. They move from the shared subsystem types to the tool surface and the decisions behind the design.
+Read these pages when the package-level contract is not enough. They move from the shared subsystem types to the tool surface, the subagent runtime, and the upgrade guide.
 
 - [Agent Teams subsystem](../../../docs/subsystems/agent-team.md) — durable Team types and the `ctx.agentTeams` service API.
 - [tool-agent-team package](../tool-agent-team/README.md) — task tools and shared-board policy.
 - [Subagent runtime](../../subagent/subagent/README.md) — continuable children, messaging, interruption, and lifecycle that teammates use.
-- [Subagent teammates Agent Note](../../../.agents/notes/implemented/architecture/2026-10-15-agent-teams-as-subagents.md) — why teammates are subagents and what Team keeps.
 - [Upgrade guide](../../../docs/upgrade-guide/v0.2.1-rc.2/agent-team-subagents/guide.md) — replacements for the removed Team tools, service methods, and configuration keys.
 
 -----

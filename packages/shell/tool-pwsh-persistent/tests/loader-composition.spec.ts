@@ -1,7 +1,7 @@
 import { executeToolFixture } from '@knyazevai/dsh-tool-testkit'
-import * as NativeToolExecutor from '@knyazevai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@knyazevai/dsh-tool-registry-native'
 import { spawnSync } from 'node:child_process'
-import { unsupportedModel, provideWorkingDirectoryFixture, unsupportedInbox } from '@knyazevai/dsh-agent-loop-testkit'
+import { MemorySessionDataService, createUnpublishedSession, unsupportedModel, provideWorkingDirectoryFixture, unsupportedInbox, registerTestAgent } from '@knyazevai/dsh-agent-loop-testkit'
 import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { release, tmpdir, version } from 'node:os'
 import { join } from 'node:path'
@@ -12,8 +12,9 @@ import Loader from '@deepseek-ai/cordis-plugin-loader'
 import Include from '@deepseek-ai/cordis-plugin-include'
 import type { ToolCallId } from '@knyazevai/dsh-llm'
 import { brandString } from '@knyazevai/dsh-brand'
-import { SESSION_FORMAT_VERSION, Session, type SessionId } from '@knyazevai/dsh-session'
+import { SESSION_FORMAT_VERSION, type SessionId } from '@knyazevai/dsh-session'
 import AgentRegistry from '@knyazevai/dsh-agent'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import type { Agent } from '@knyazevai/dsh-agent'
 import TerminalSessionService from '@knyazevai/dsh-terminal'
@@ -61,11 +62,14 @@ function hostFacts(): string {
 
 let root: string | undefined
 let context: Context | undefined
+let fixtureContext: Context | undefined
 
 afterEach(async () => {
   vi.restoreAllMocks()
   await context?.fiber.dispose()
   context = undefined
+  await fixtureContext?.fiber.dispose()
+  fixtureContext = undefined
   if (root !== undefined) await rm(root, { recursive: true, force: true })
   root = undefined
 })
@@ -76,11 +80,11 @@ class PassthroughSandbox extends SandboxProvider {
   }
 }
 
-async function agent(ctx: Context, cwd: string): Promise<Agent> {
+async function agent(ctx: Context, fixtureCtx: Context, cwd: string): Promise<Agent> {
   const id = brandString<SessionId>('persistent-pwsh-loader-agent')
   const scope = ctx.plugin(() => {})
-  const session = Session.create(id, [], {
-    version: SESSION_FORMAT_VERSION, id, createdAt: 0, cwd, isSeeded: false,
+  const session = await createUnpublishedSession(fixtureCtx, {
+    id, seed: [], header: { version: SESSION_FORMAT_VERSION, id, createdAt: 0, cwd, isSeeded: false },
   })
   const value: Agent = {
     id,
@@ -98,7 +102,7 @@ async function agent(ctx: Context, cwd: string): Promise<Agent> {
     runMaintenance: task => task(new AbortController().signal),
     whenIdle: () => Promise.resolve(),
   }
-  await ctx.agents.register(value)
+  await registerTestAgent(ctx, value)
   return value
 }
 
@@ -114,9 +118,10 @@ describe.skipIf(!hasPwsh)('persistent pwsh through a real cordis.yml Loader comp
       "- name: '@knyazevai/dsh-agent'",
       "- name: '@knyazevai/dsh-system-prompt'",
       "- name: '@knyazevai/dsh-tools'",
-      "- name: '@knyazevai/dsh-tool-executor-native'",
+      "- name: '@knyazevai/dsh-tool-registry-native'",
       "- name: '@knyazevai/dsh-terminal'",
       "- name: '@knyazevai/dsh-test-sandbox'",
+      "- name: '@knyazevai/dsh-session-data-persisted'",
       "- name: '@knyazevai/dsh-session-projection'",
       "- name: '@knyazevai/dsh-sandbox-policy'",
       '  config:',
@@ -162,9 +167,10 @@ describe.skipIf(!hasPwsh)('persistent pwsh through a real cordis.yml Loader comp
       ['@knyazevai/dsh-agent', AgentRegistry],
       ['@knyazevai/dsh-system-prompt', SystemPrompt],
       ['@knyazevai/dsh-tools', ToolRegistry],
-      ['@knyazevai/dsh-tool-executor-native', NativeToolExecutor],
+      ['@knyazevai/dsh-tool-registry-native', NativeToolRegistry],
       ['@knyazevai/dsh-terminal', TerminalSessionService],
       ['@knyazevai/dsh-test-sandbox', PassthroughSandbox],
+      ['@knyazevai/dsh-session-data-persisted', PersistedSessionDataService],
       ['@knyazevai/dsh-session-projection', SessionProjectionRegistry],
       ['@knyazevai/dsh-sandbox-policy', SandboxPolicyService],
       ['@knyazevai/dsh-subprocess-local', LocalSubprocessService],
@@ -216,7 +222,9 @@ describe.skipIf(!hasPwsh)('persistent pwsh through a real cordis.yml Loader comp
       console.error(timeline.format())
     })
 
-    const owner = await agent(context, root)
+    fixtureContext = new Context()
+    await fixtureContext.plugin(MemorySessionDataService)
+    const owner = await agent(context, fixtureContext, root)
     const signal = new AbortController().signal
     const execute = (id: string, command: string) => {
       timeline.label(id)
@@ -229,7 +237,7 @@ describe.skipIf(!hasPwsh)('persistent pwsh through a real cordis.yml Loader comp
       })
     }
 
-    expect(context.tools.schemas().map(schema => schema.name)).toEqual(['pwsh'])
+    expect(context.tools.getAll().map(schema => schema.name)).toEqual(['pwsh'])
     await execute('state', '$env:KEEP = "loader"; New-Item -ItemType Directory -Force -Path nested | Out-Null; Set-Location nested')
     const observed = text(await execute('observe', 'Write-Output "cwd=$PWD keep=$env:KEEP"'))
     expect(observed).toContain(`cwd=${join(root, 'nested')} keep=loader`)

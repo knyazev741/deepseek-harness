@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "First-chunk timeout",
+    "description": "Bounds the idle time before the first streamed LLM result."
+  }
+}

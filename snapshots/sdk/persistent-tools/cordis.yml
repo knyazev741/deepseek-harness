@@ -116,6 +116,9 @@
   name: '@knyazevai/dsh-plan-mode'
   disabled: true
 
+- id: progress-updates
+  disabled: true
+
 - id: system-prompt
   name: '@knyazevai/dsh-system-prompt'
   config:

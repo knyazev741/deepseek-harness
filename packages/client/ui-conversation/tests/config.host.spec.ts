@@ -1,4 +1,5 @@
-import SessionStore from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it, onTestFinished } from 'vitest'
@@ -15,6 +16,7 @@ describe('ui-conversation host', () => {
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
     await ctx.plugin(SessionStore)
+    await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
     const configuration = await liveConfig(ctx, HostPlugin)
     const { fiber } = configuration
@@ -31,6 +33,7 @@ describe('ui-conversation host', () => {
 it('keeps its own instance off the generated Settings pages', () => omitsGeneratedPage(async (ctx) => {
   onTestFinished(() => ctx.fiber.dispose())
   await ctx.plugin(SessionStore)
+  await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   return ctx.plugin(HostPlugin)
 }))

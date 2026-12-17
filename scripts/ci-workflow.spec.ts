@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import * as yaml from 'js-yaml'
@@ -15,8 +15,22 @@ const root = resolve(import.meta.dirname, '..')
 const runnerPrivatePnpmDestination = /^\$\{\{ runner\.temp \}\}\/setup-pnpm-\$\{\{ github\.run_id \}\}-\$\{\{ github\.run_attempt \}\}$/
 const nativeWindowsPnpmDestination = '${{ runner.temp }}/setup-pnpm-js-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}'
 
+/** Assert one coverage shard restores platform-scoped timings and never saves them. */
+function expectCoverageShardTimingRestore(lanes: Record<string, unknown>[], prefix: string): string {
+  const key = prefix + '${{ github.run_id }}-${{ github.run_attempt }}'
+  const restore = lanes.findIndex(step => step.name === 'Restore coverage duration history')
+  expect(restore).toBeGreaterThan(lanes.findIndex(step => step.uses === 'actions/checkout@v7.0.1'))
+  expect(lanes.findIndex(step => step.run === 'pnpm run check:ci:coverage-shard')).toBeGreaterThan(restore)
+  expect(lanes[restore]).toMatchObject({
+    uses: 'actions/cache/restore@v6.1.0',
+    with: { path: '.coverage-times.json', key, 'restore-keys': `${prefix}\n` },
+  })
+  expect(lanes.filter(step => isRecord(step.with) && step.with.path === '.coverage-times.json' && step.uses === 'actions/cache/save@v6.1.0')).toEqual([])
+  return key
+}
+
 describe('CI workflow', () => {
-  it('keeps at most eleven worker jobs active across PR workflows while Python runtime targets follow the SDK suite', () => {
+  it('keeps at most twenty-one worker jobs active across PR workflows while Python runtime targets follow the SDK suite', () => {
     const ci = loadWorkflow('.github/workflows/ci.yml')
     const ciWindows = loadWorkflow('.github/workflows/ci-windows.yml')
     const ciPython = loadWorkflow('.github/workflows/ci-python.yml')
@@ -36,22 +50,69 @@ describe('CI workflow', () => {
     }
     expect(Number.isInteger(compatibilityLimit)).toBe(true)
     expect(compatibilityLimit).toBeGreaterThan(0)
+    expect(compatibilityLimit).toBe(2)
     expect(compatibility.strategy).toMatchObject({
       'fail-fast': false,
-      matrix: { include: [{ node: '24.9' }, { node: 26 }] },
+      matrix: { include: [{ node: '24.22.3' }, { node: 26 }] },
     })
     expect(workflowJob(ci, 'all-checks-passed').needs).toContain('node-compat')
+    // The web snapshot shards are the only other matrix: one job, one runner per shard.
+    const webSnapshot = workflowJob(ci, 'node-24-web-snapshot')
+    expect(webSnapshot.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2] } })
+    const webSnapshotShards = isRecord(webSnapshot.strategy) && isRecord(webSnapshot.strategy.matrix)
+      && Array.isArray(webSnapshot.strategy.matrix.shard) ? webSnapshot.strategy.matrix.shard.length : 0
+    // Coverage runs two instrumented file shards as one matrix; its report job
+    // starts only after both finish.
+    const coverage = workflowJob(ci, 'node-24-coverage')
+    expect(coverage.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2] } })
+    expect(coverage.name).toBe('node 24 / coverage ${{ matrix.shard }}/2')
+    const coverageLanes = isRecord(coverage.strategy) && isRecord(coverage.strategy.matrix)
+      && Array.isArray(coverage.strategy.matrix.shard) ? coverage.strategy.matrix.shard.length : 0
+    expect(coverageLanes).toBe(2)
+    expect(workflowJob(ci, 'node-24-coverage-report').needs).toBe('node-24-coverage')
+    // The merge is CPU- and heap-bound; it runs on 8-vCPU pools.
+    const reportRunner = String(workflowJob(ci, 'node-24-coverage-report')['runs-on'])
+    expect(reportRunner).toContain("'blacksmith-8vcpu-ubuntu-2404'")
+    expect(reportRunner).toContain("'dsh-ubuntu-24-04-8core'")
+    // Windows coverage has the same two-shard fan-out and merged report.
+    const windowsCoverage = workflowJob(ciWindows, 'windows-coverage')
+    expect(windowsCoverage.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2] } })
+    expect(windowsCoverage.name).toBe('windows node 24 / coverage ${{ matrix.shard }}/2')
+    const windowsCoverageLanes = isRecord(windowsCoverage.strategy) && isRecord(windowsCoverage.strategy.matrix)
+      && Array.isArray(windowsCoverage.strategy.matrix.shard) ? windowsCoverage.strategy.matrix.shard.length : 0
+    expect(windowsCoverageLanes).toBe(2)
+    expect(workflowJob(ciWindows, 'windows-coverage-report').needs).toBe('windows-coverage')
+    const windowsReportRunner = String(workflowJob(ciWindows, 'windows-coverage-report')['runs-on'])
+    expect(windowsReportRunner).toContain("'blacksmith-8vcpu-windows-2025'")
+    expect(windowsReportRunner).toContain("'dsh-windows-2025-8core'")
+    // The two benchmark phases run as one matrix; their report job renders after them.
+    const bench = workflowJob(ci, 'node-24-bench')
+    expect(bench.strategy).toEqual({
+      'fail-fast': false,
+      matrix: { include: [{ shard: 1, phase: 'first' }, { shard: 2, phase: 'last' }] },
+    })
+    const benchPhases = isRecord(bench.strategy) && isRecord(bench.strategy.matrix)
+      && Array.isArray(bench.strategy.matrix.include) ? bench.strategy.matrix.include.length : 0
+    expect(workflowJob(ci, 'node-24-bench-report').needs).toBe('node-24-bench')
     const ordinaryJobs = Object.entries(ci.jobs)
-      .filter(([name]) => !['node-compat', 'all-checks-passed', 'publisher-isolated'].includes(name))
+      .filter(([name]) => !['node-compat', 'all-checks-passed', 'publisher-isolated', 'node-24-web-snapshot', 'node-24-coverage', 'node-24-coverage-report', 'node-24-bench', 'node-24-bench-report'].includes(name))
     for (const [name, job] of ordinaryJobs) {
       if (!isRecord(job)) throw new TypeError(`${name} must define a job`)
       expect(job).not.toHaveProperty('strategy')
       expect(job).not.toHaveProperty('uses')
     }
-    // Publisher smoke reuses the compatibility/build concurrency slots before those jobs start.
-    expect(compatibility.needs).toBe('publisher-isolated')
-    expect(workflowJob(ci, 'publisher-isolated').strategy).toMatchObject({ 'max-parallel': 1, matrix: { os: ['linux', 'macos'] } })
-    expect(workflowJob(ciWindows, 'windows-build').needs).toBe('windows-publisher')
+    // Publisher smokes, compatibility legs, and the Windows build start
+    // independently of one another; the verdicts still require all of them.
+    expect(compatibility.needs).toBeUndefined()
+    const publisherStrategy = workflowJob(ci, 'publisher-isolated').strategy
+    if (!isRecord(publisherStrategy) || !isRecord(publisherStrategy.matrix)
+      || !Array.isArray(publisherStrategy.matrix.os) || typeof publisherStrategy['max-parallel'] !== 'number') {
+      throw new TypeError('publisher-isolated must define an os matrix and max-parallel')
+    }
+    const publisherLanes = publisherStrategy.matrix.os.length
+    expect(publisherStrategy['max-parallel']).toBe(publisherLanes)
+    expect(publisherStrategy.matrix.os).toEqual(['linux', 'macos'])
+    expect(workflowJob(ciWindows, 'windows-build').needs).toBeUndefined()
     expect(workflowJob(ciWindows, 'windows-publisher').defaults).toEqual({ run: { shell: 'pwsh' } })
     // Python reports its own required verdict, so neither its jobs nor a
     // reusable workflow caller remain in the Linux or Windows workflow.
@@ -66,7 +127,7 @@ describe('CI workflow', () => {
     expect(runtime.with).toMatchObject({ targets: 'node24-linux-x64,node24-win-x64' })
     expect(runtime.uses).toBe('./.github/workflows/build-exe-for-python-sdk.yml')
     const windowsJobs = Object.entries(ciWindows.jobs)
-      .filter(([name]) => !['windows-checks-passed', 'windows-publisher'].includes(name))
+      .filter(([name]) => !['windows-checks-passed', 'windows-publisher', 'windows-coverage', 'windows-coverage-report'].includes(name))
     for (const [name, job] of windowsJobs) {
       if (!isRecord(job)) throw new TypeError(`${name} must define a job`)
       expect(job).not.toHaveProperty('strategy')
@@ -92,13 +153,31 @@ describe('CI workflow', () => {
 
     // Python's runtime targets start only after the SDK suite; Windows starts
     // immediately. Plan and wheel stages precede the two-target matrix.
-    const windowsActive = windowsJobs.length
+    // Windows coverage counts its two shards, and the publisher smoke now
+    // overlaps the build; the report job starts after the shards and is not
+    // counted.
+    const windowsActive = windowsJobs.length + windowsCoverageLanes + 1
     // The lint lane owns its own runner, so it raises the ceiling by one; the
     // self-hosted failover pool is still admitted only up to its own limit.
-    const beforeSdk = ordinaryJobs.length + compatibilityLimit + windowsActive + 1
-    const afterSdk = ordinaryJobs.length + compatibilityLimit + windowsActive + Math.max(1, targets.split(',').length)
-    expect(beforeSdk).toBeLessThanOrEqual(11)
-    expect(afterSdk).toBeLessThanOrEqual(11)
+    // The build job and the jobs that need it never run together, so the
+    // Linux peak is the larger of two phases: the build beside the jobs that
+    // do not need it, or its downstream jobs beside them. Coverage counts its
+    // two shards and the benchmarks their two phases; the coverage and
+    // benchmark report jobs start after them and are not counted.
+    const needsBuild = (job: unknown): boolean => isRecord(job) && [job.needs].flat().includes('node-24-build')
+    expect(ordinaryJobs.map(([name]) => name)).toContain('node-24-build')
+    expect(needsBuild(webSnapshot)).toBe(true)
+    expect(needsBuild(bench)).toBe(true)
+    expect(needsBuild(coverage)).toBe(false)
+    const afterBuild = ordinaryJobs.filter(([, job]) => needsBuild(job)).length
+    const besideBuild = ordinaryJobs.length - afterBuild - 1
+    const whileBuilding = besideBuild + 1 + coverageLanes + publisherLanes
+    const onBuildOutput = besideBuild + afterBuild + webSnapshotShards + coverageLanes + benchPhases + publisherLanes
+    const linuxActive = Math.max(whileBuilding, onBuildOutput)
+    const beforeSdk = linuxActive + compatibilityLimit + windowsActive + 1
+    const afterSdk = linuxActive + compatibilityLimit + windowsActive + Math.max(1, targets.split(',').length)
+    expect(beforeSdk).toBeLessThanOrEqual(21)
+    expect(afterSdk).toBeLessThanOrEqual(21)
   })
 
   it('keeps required PR verdicts covering runtime and publisher jobs', () => {
@@ -118,26 +197,93 @@ describe('CI workflow', () => {
       expect(verdict.needs.every(id => typeof id === 'string' && id in jobs)).toBe(true)
       blocking.push(...(verdict.needs as string[]))
     }
+    // A job the verdict does not list must be needed by one it lists: a failed
+    // coverage shard skips its report job, and the verdict fails on a skip.
+    const ci = loadWorkflow('.github/workflows/ci.yml')
+    if (!isRecord(ci.jobs)) throw new TypeError('ci.yml must define jobs')
+    const covered = new Set<string>()
+    const visit = (id: string): void => {
+      if (covered.has(id)) return
+      covered.add(id)
+      const needs = workflowJob(ci, id).needs
+      for (const need of Array.isArray(needs) ? needs : typeof needs === 'string' ? [needs] : []) {
+        if (typeof need === 'string') visit(need)
+      }
+    }
+    for (const id of workflowJob(ci, 'all-checks-passed').needs as string[]) visit(id)
+    // The benchmark report only renders results; node-24-bench owns the verdict.
+    const bookkeeping = ['all-checks-passed', 'node-24-bench-report']
+    expect(Object.keys(ci.jobs).filter(id => !bookkeeping.includes(id) && !covered.has(id))).toEqual([])
+    expect(blocking).not.toContain('node-24-bench-report')
+    expect(blocking).not.toContain('node-24-coverage')
     // Every blocking lane must contribute to a branch-protection verdict.
     expect(blocking.sort()).toEqual([
       'node-24',
       'node-24-bench',
+      'node-24-build',
       'node-24-consumers',
-      'node-24-coverage',
+      'node-24-coverage-report',
       'node-24-lint',
+      'node-24-typecheck-cross-check',
+      'node-24-web-snapshot',
       'node-compat',
       'publisher-isolated',
       'python-runtime',
       'python-sdk',
       'windows-build',
+      'windows-coverage',
+      'windows-coverage-report',
       'windows-native-tests',
       'windows-publisher',
     ])
   })
 
+  it('type-checks pull requests a second time with the other TypeScript major, after the build', () => {
+    const ci = loadWorkflow('.github/workflows/ci.yml')
+    const crossCheck = workflowJob(ci, 'node-24-typecheck-cross-check')
+    const lint = workflowJob(ci, 'node-24-lint')
+    if (!Array.isArray(crossCheck.steps) || !Array.isArray(lint.steps)) {
+      throw new TypeError('The cross-check and lint jobs must define steps')
+    }
+    expect(crossCheck.name).toBe('node 24 / typecheck (other TypeScript major)')
+    expect(crossCheck.needs).toBe('node-24-build')
+    expect(crossCheck.if).toBe("github.event_name == 'pull_request'")
+    expect(crossCheck['runs-on']).toBe(lint['runs-on'])
+    // Serial steps keep the two faces' compilations apart; a required check must not fail intermittently.
+    expect(crossCheck.env).toEqual({ DSH_GATE_CONCURRENCY: '1' })
+    // It compiles a clean checkout: every step before the type check is a step of the lint lane, and none
+    // restores the build output, whose incremental state the other major does not accept.
+    expect(crossCheck.steps.slice(0, -1)).toEqual(lint.steps.slice(0, -2))
+    expect(crossCheck.steps.at(-1)).toEqual({ name: 'Type-check with the other TypeScript major', run: 'pnpm run typecheck:cross-check' })
+    expect(JSON.stringify(crossCheck.steps)).not.toContain('build-output')
+    // The job names no compiler: the compiler that builds on the runner decides which one checks.
+    expect(JSON.stringify(crossCheck)).not.toMatch(/typescript[67]|tsrs|DSH_TYPESCRIPT_COMPILER/)
+    const scripts = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')) as { scripts: Record<string, string> }
+    expect(scripts.scripts['typecheck:cross-check']).toBe('tsx scripts/build.ts --scope typecheck --cross-check')
+  })
+
+  it('passes the experimental compiler switch to every workflow from one repository variable', () => {
+    const files = readdirSync(resolve(root, '.github/workflows')).filter(file => /\.ya?ml$/.test(file))
+    expect(files).toEqual(expect.arrayContaining(['ci.yml', 'ci-windows.yml', 'ci-master.yml', 'release-publish.yml']))
+    for (const file of files) {
+      const workflow = loadWorkflow(`.github/workflows/${file}`)
+      // Every file carries the line, whether or not its jobs compile: a reusable workflow does not inherit the
+      // env of its caller. An unset repository variable expands to the empty string, which leaves the switch off.
+      expect(
+        isRecord(workflow.env) ? workflow.env.DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER : undefined,
+        `${file} must pass the experimental compiler switch in its top-level env`,
+      ).toBe('${{ vars.DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER }}')
+      // No job or step sets the switch or names a compiler, so the variable alone decides for every workflow.
+      expect(JSON.stringify(workflow.jobs), `${file} must not set the switch or name a compiler in a job`)
+        .not.toMatch(/DSH_(?:EXPERIMENTAL_)?TYPESCRIPT_COMPILER|\btypescript[67]\b|\btsrs\b/)
+    }
+  })
+
   it('retains aggregate diagnostics in required builds and protected publication', () => {
     for (const [file, name, command] of [
-      ['ci.yml', 'node-24-consumers', 'pnpm run check:ci:consumers'],
+      ['ci.yml', 'node-24-build', 'pnpm run check:ci:build'],
+      ['ci.yml', 'node-24-consumers', 'pnpm run check:ci:consumers-prebuilt'],
+      ['ci.yml', 'node-24-web-snapshot', 'pnpm run check:ci:web-snapshot-prebuilt'],
       ['ci-windows.yml', 'windows-build', 'pnpm run check:ci:windows-blocking'],
     ] as const) {
       const job = workflowJob(loadWorkflow('.github/workflows/' + file), name)
@@ -153,17 +299,54 @@ describe('CI workflow', () => {
     const scripts = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')) as { scripts: Record<string, string> }
     const hostSteps = scripts.scripts['build:lib:host']!.split(' && ')
     expect(hostSteps[0]).toBe('tsx scripts/compile-referenced-projects.ts host-libraries')
-    expect(hostSteps).toContain('node --max-old-space-size=8192 ./node_modules/typescript/bin/tsc -p tsconfig.host.json')
+    expect(hostSteps).toContain('tsc-compat -p tsconfig.host.json')
     expect(hostSteps.at(-1)).toBe('pnpm --filter @knyazevai/dsh-desktop run bundle')
-    expect(scripts.scripts['build:lib:client']).toContain('tsc -b tsconfig.client.json')
+    expect(scripts.scripts['build:lib:client']).toContain('tsc-compat -b tsconfig.client.json')
     expect(scripts.scripts.typecheck).toBe('tsx scripts/build.ts --scope typecheck')
+  })
+
+  it('node-24-web-snapshot installs browsers over HTTPS archives while the build output downloads', () => {
+    const jobName = 'node-24-web-snapshot'
+    const job = workflowJob(loadWorkflow('.github/workflows/ci.yml'), jobName)
+    if (!Array.isArray(job.steps)) throw new TypeError(`${jobName} must define steps`)
+    const names = job.steps.map(step => isRecord(step) ? step.name : undefined)
+    const order = ['Install dependencies and prepare bubblewrap', 'Use HTTPS for Ubuntu archives',
+      'Start Playwright browser install', 'Download build output', 'Unpack build output',
+      'Wait for Playwright browsers', 'Run web browser snapshot shard'].map(name => names.indexOf(name))
+    expect(order).not.toContain(-1)
+    expect([...order].sort((a, b) => a - b)).toEqual(order)
+    expect(isRecord(job.env) && 'DSH_CI_PLAYWRIGHT_INSTALL' in job.env).toBe(false)
+    const start: unknown = job.steps.find(step => isRecord(step) && step.name === 'Start Playwright browser install')
+    if (!isRecord(start) || !isRecord(start.env)) throw new TypeError('the Playwright install step must define env')
+    expect(String(start.env.PLAYWRIGHT_INSTALL_MODE)).toContain("&& 'browsers' || 'with-deps'")
+    expect(String(start.run)).toContain('exec playwright install "${deps[@]}" chromium webkit')
+  })
+
+  it('writes the web snapshot shard shares once for every shard', () => {
+    const job = workflowJob(loadWorkflow('.github/workflows/ci.yml'), 'node-24-web-snapshot')
+    expect(job.name).toBe('node 24 / web snapshots ${{ matrix.shard }}/2')
+    expect(job.env).toMatchObject({ DSH_WEB_SNAPSHOT_SHARD: '${{ matrix.shard }}/2', DSH_WEB_SNAPSHOT_SHARD_SHARES: '0.54,0.46' })
+  })
+
+  it('builds the Linux Office runtime beside the consumer gates and fails on its status', () => {
+    const job = workflowJob(loadWorkflow('.github/workflows/ci.yml'), 'node-24-consumers')
+    if (!Array.isArray(job.steps)) throw new TypeError('node-24-consumers must define steps')
+    const names = job.steps.map(step => isRecord(step) ? step.name : undefined)
+    expect(names.slice(-3)).toEqual(['Start the Linux Office runtime build', 'Run compatibility, snapshot, and artifact gates', 'Wait for the Linux Office runtime'])
+    expect(job.steps.at(-1)).toMatchObject({ if: "${{ !cancelled() && steps.office-runtime.outcome == 'success' }}" })
+    const start: unknown = job.steps.at(-3)
+    if (!isRecord(start)) throw new TypeError('the Office runtime step must be a mapping')
+    expect(start.id).toBe('office-runtime')
+    expect(String(start.run)).toContain('pnpm run prepare:primary-runtime --target linux-x64')
   })
 
   it('selects artifact builds only for PR release and API rehearsals', () => {
     const official = "${{ github.event_name == 'pull_request' && 'pnpm run build:artifacts --profile official' || 'pnpm run build:official' }}"
+    // release:pack refuses to pack the @knyazevai/dsh documentation a build did not stage, so the PR lane stages it too.
+    const release = "${{ github.event_name == 'pull_request' && 'pnpm run build:artifacts --profile official --stage-dsh-docs' || 'pnpm run build:official' }}"
     const vendor = "${{ github.event_name == 'pull_request' && 'pnpm exec tsx scripts/compile-referenced-projects.ts host-libraries' || 'pnpm run build:lib:host' }}"
     for (const [file, jobName, expected] of [
-      ['release.yml', 'pack', official],
+      ['release.yml', 'pack', release],
       ['release-vendor.yml', 'pack', vendor],
       ['e2e.yml', 'e2e', official],
     ] as const) {
@@ -178,13 +361,13 @@ describe('CI workflow', () => {
         expect(selected).toBe(event === 'pull_request'
           ? file === 'release-vendor.yml'
             ? 'pnpm exec tsx scripts/compile-referenced-projects.ts host-libraries'
-            : 'pnpm run build:artifacts --profile official'
+            : file === 'release.yml' ? 'pnpm run build:artifacts --profile official --stage-dsh-docs' : 'pnpm run build:artifacts --profile official'
           : file === 'release-vendor.yml' ? 'pnpm run build:lib:host' : 'pnpm run build:official')
       }
     }
   })
 
-  it('selects PR artifact compilation inside the Python executable builder', () => {
+  it('selects PR artifact compilation and serial Linux full builds', () => {
     const job = workflowJob(loadWorkflow('.github/workflows/build-exe-for-python-sdk.yml'), 'build')
     if (!Array.isArray(job.steps)) throw new TypeError('Python runtime builder must define steps')
     const steps = job.steps.filter(isRecord)
@@ -196,13 +379,15 @@ describe('CI workflow', () => {
     if (typeof execute?.run !== 'string') throw new TypeError('Python executable builder must define a command')
     const expression = [...execute.run.matchAll(/\$\{\{ ([^{}]+) \}\}/g)]
       .map(match => match[1]).find(value => value?.startsWith('inputs.ci'))
-    expect(expression).toBe("inputs.ci && github.event_name == 'pull_request' && '--build-artifacts' || ''")
     if (expression === undefined) throw new TypeError('Python executable builder must select its build mode')
     for (const ci of [false, true]) {
       for (const event of ['pull_request', 'push', 'workflow_dispatch']) {
-        const context = { inputs: { ci }, github: { event_name: event } }
-        const selected: unknown = runInNewContext(expression, context, { timeout: 1000 })
-        expect(selected).toBe(ci && event === 'pull_request' ? '--build-artifacts' : '')
+        const prArtifacts = ci && event === 'pull_request'
+        for (const [os, fullBuildFlag] of [['Linux', '--serial-build'], ['macOS', ''], ['Windows', '']]) {
+          const context = { inputs: { ci }, github: { event_name: event }, runner: { os } }
+          const selected: unknown = runInNewContext(expression, context, { timeout: 1000 })
+          expect(selected).toBe(prArtifacts ? '--build-artifacts' : fullBuildFlag)
+        }
       }
     }
   })
@@ -247,7 +432,7 @@ describe('CI workflow', () => {
   })
 
   it('skips coverage-history uploads on cancellation but retains Wine cleanup', () => {
-    const coverage = workflowJob(loadWorkflow('.github/workflows/ci-windows.yml'), 'windows-coverage')
+    const coverage = workflowJob(loadWorkflow('.github/workflows/ci-windows.yml'), 'windows-coverage-report')
     const wine = workflowJob(loadWorkflow('.github/workflows/ci-master.yml'), 'windows')
     expect(coverage.steps).toContainEqual(expect.objectContaining({
       name: 'Save coverage duration history', if: '${{ !cancelled() }}',
@@ -255,28 +440,64 @@ describe('CI workflow', () => {
     expect(wine.steps).toContainEqual(expect.objectContaining({ name: 'Shut down wineserver', if: 'always()' }))
   })
 
-  it.each([
-    ['node-24-coverage', 'ci.yml', 'Linux', 'LINUX', 'pnpm run check:ci:coverage'],
-    ['windows-coverage', 'ci-windows.yml', 'Windows', 'WINDOWS', 'pnpm run check:ci:coverage'],
-  ])('reuses %s coverage timings only within its platform and runner pool', (jobName, file, platform, variable, command) => {
-    const job = workflowJob(loadWorkflow('.github/workflows/' + file), jobName)
-    if (!Array.isArray(job.steps)) throw new TypeError(`${jobName} must define steps`)
-    const steps = job.steps.filter(isRecord)
-    const checkout = steps.findIndex(step => step.uses === 'actions/checkout@v7.0.1')
-    const restore = steps.findIndex(step => step.name === 'Restore coverage duration history')
-    const coverage = steps.findIndex(step => step.run === command)
-    const save = steps.findIndex(step => step.name === 'Save coverage duration history')
-    const prefix = `coverage-times-${platform}-\${{ runner.environment }}-\${{ vars.DSH_CI_FAILOVER_${variable} || 'enterprise' }}-`
-    const key = prefix + '${{ github.run_id }}-${{ github.run_attempt }}'
-    expect(checkout).toBeGreaterThanOrEqual(0)
-    expect(restore).toBeGreaterThan(checkout)
-    expect(coverage).toBeGreaterThan(restore)
-    expect(save).toBeGreaterThan(coverage)
-    expect(steps[restore]).toMatchObject({
-      uses: 'actions/cache/restore@v6.1.0',
-      with: { path: '.coverage-times.json', key, 'restore-keys': `${prefix}\n` },
+  it('restores Linux coverage timings on the shards and saves the merged timings only from the report job', () => {
+    const ci = loadWorkflow('.github/workflows/ci.yml')
+    const prefix = "coverage-times-Linux-${{ runner.environment }}-${{ vars.DSH_CI_FAILOVER_LINUX || 'enterprise' }}-"
+    const stepsOf = (jobName: string): Record<string, unknown>[] => {
+      const job = workflowJob(ci, jobName)
+      if (!Array.isArray(job.steps)) throw new TypeError(`${jobName} must define steps`)
+      return job.steps.filter(isRecord)
+    }
+    const lanes = stepsOf('node-24-coverage')
+    const key = expectCoverageShardTimingRestore(lanes, prefix)
+    const report = stepsOf('node-24-coverage-report')
+    const merge = report.findIndex(step => step.run === 'pnpm run test:coverage:merge-shards "$RUNNER_TEMP/coverage-shards"')
+    expect(report[merge]).toMatchObject({ env: { NODE_OPTIONS: '--max-old-space-size=4096' } })
+    expect(lanes.find(step => step.name === 'Upload coverage shard blobs')).toMatchObject({ with: { overwrite: true } })
+    const save = report.findIndex(step => step.name === 'Save coverage duration history')
+    expect(merge).toBeGreaterThan(report.findIndex(step => step.uses === 'actions/download-artifact@v8.0.1'))
+    expect(save).toBeGreaterThan(merge)
+    expect(report[save]).toMatchObject({
+      uses: 'actions/cache/save@v6.1.0',
+      if: '${{ !cancelled() }}',
+      with: { path: '.coverage-times.json', key },
     })
-    expect(steps[save]).toMatchObject({
+  })
+
+  it('restores Windows coverage timings on the shards and saves the merged timings only from the report job', () => {
+    const windows = loadWorkflow('.github/workflows/ci-windows.yml')
+    const prefix = "coverage-times-Windows-${{ runner.environment }}-${{ vars.DSH_CI_FAILOVER_WINDOWS || 'enterprise' }}-"
+    const stepsOf = (jobName: string): Record<string, unknown>[] => {
+      const job = workflowJob(windows, jobName)
+      if (!Array.isArray(job.steps)) throw new TypeError(`${jobName} must define steps`)
+      return job.steps.filter(isRecord)
+    }
+    const lanes = stepsOf('windows-coverage')
+    const key = expectCoverageShardTimingRestore(lanes, prefix)
+    expect(lanes.find(step => step.name === 'Upload coverage shard blobs')).toMatchObject({
+      uses: 'actions/upload-artifact@v7.0.1',
+      with: {
+        name: 'coverage-blobs-${{ matrix.shard }}',
+        path: 'coverage/shard/',
+        overwrite: true,
+      },
+    })
+    const report = stepsOf('windows-coverage-report')
+    expect(report.filter(step => step.name === 'Restore coverage duration history')).toEqual([])
+    const download = report.findIndex(step => step.name === 'Download coverage shard blobs')
+    expect(report[download]).toMatchObject({
+      uses: 'actions/download-artifact@v8.0.1',
+      with: { pattern: 'coverage-blobs-*', path: '${{ runner.temp }}/coverage-shards' },
+    })
+    const merge = report.findIndex(step => step.run === 'pnpm run test:coverage:merge-shards "$env:RUNNER_TEMP/coverage-shards"')
+    expect(report[merge]).toMatchObject({
+      shell: 'pwsh',
+      env: { NODE_OPTIONS: '--max-old-space-size=4096' },
+    })
+    expect(merge).toBeGreaterThan(download)
+    const save = report.findIndex(step => step.name === 'Save coverage duration history')
+    expect(save).toBeGreaterThan(merge)
+    expect(report[save]).toMatchObject({
       uses: 'actions/cache/save@v6.1.0',
       if: '${{ !cancelled() }}',
       with: { path: '.coverage-times.json', key },
@@ -311,7 +532,7 @@ describe('CI workflow', () => {
     }
   })
 
-  it.each(['node-24', 'node-24-coverage', 'node-24-consumers'])(
+  it.each(['node-24', 'node-24-coverage', 'node-24-coverage-report', 'node-24-build', 'node-24-typecheck-cross-check', 'node-24-consumers', 'node-24-web-snapshot'])(
     '%s keeps tool and fixture temporary files under runner cleanup',
     (jobName) => {
       const job = workflowJob(loadWorkflow('.github/workflows/ci.yml'), jobName)
@@ -320,13 +541,13 @@ describe('CI workflow', () => {
         name: 'Use runner-owned temporary storage',
         run: [
           'echo "TMPDIR=${{ runner.temp }}" >> "$GITHUB_ENV"',
-          ...(jobName === 'node-24-consumers'
+          ...(jobName === 'node-24-web-snapshot'
             ? ['echo "PLAYWRIGHT_BROWSERS_PATH=${RUNNER_TEMP%/*}/ms-playwright" >> "$GITHUB_ENV"']
             : []),
           '',
         ].join('\n'),
       })
-      if (jobName === 'node-24-consumers') {
+      if (jobName === 'node-24-web-snapshot') {
         const browserCache: unknown = job.steps.find(step => isRecord(step) && isRecord(step.with)
           && step.with.path === '${{ env.PLAYWRIGHT_BROWSERS_PATH }}')
         expect(browserCache).toMatchObject({ uses: 'actions/cache/restore@v6.1.0' })
@@ -377,6 +598,7 @@ describe('CI workflow', () => {
       || !isRecord(windowsWorkflow.jobs)
       || !isRecord(windowsWorkflow.jobs['windows-build'])
       || !isRecord(windowsWorkflow.jobs['windows-coverage'])
+      || !isRecord(windowsWorkflow.jobs['windows-coverage-report'])
       || !isRecord(windowsWorkflow.jobs['windows-native-tests'])
       || !isRecord(windowsWorkflow.jobs['windows-checks-passed'])
       || !isRecord(workflow.jobs['node-24'])
@@ -388,11 +610,12 @@ describe('CI workflow', () => {
       || !isRecord(workflow.jobs['all-checks-passed'])
       || !isRecord(masterWorkflow.jobs)
       || !isRecord(masterWorkflow.jobs['serial-windows'])) {
-      throw new TypeError('CI workflow must define node-24, node-24-coverage, node-24-lint, node-24-bench, node-24-consumers, node-compat, and all-checks-passed; CI Windows must define windows-build, windows-coverage, windows-native-tests, and windows-checks-passed; ci-master must define serial-windows')
+      throw new TypeError('CI workflow must define node-24, node-24-coverage, node-24-lint, node-24-bench, node-24-consumers, node-compat, and all-checks-passed; CI Windows must define windows-build, windows-coverage, windows-coverage-report, windows-native-tests, and windows-checks-passed; ci-master must define serial-windows')
     }
 
     const windowsBuild = windowsWorkflow.jobs['windows-build']
     const windowsCoverage = windowsWorkflow.jobs['windows-coverage']
+    const windowsCoverageReport = windowsWorkflow.jobs['windows-coverage-report']
     const windowsNativeTests = windowsWorkflow.jobs['windows-native-tests']
     const windowsAggregate = windowsWorkflow.jobs['windows-checks-passed']
     const serialWindows = masterWorkflow.jobs['serial-windows']
@@ -407,14 +630,18 @@ describe('CI workflow', () => {
     }
     expect(Object.keys(workflow.jobs).filter(name => name.startsWith('windows'))).toEqual([])
     // The split native jobs all resolve their pool through the Windows switch.
-    for (const [jobName, job] of [['windows-build', windowsBuild], ['windows-coverage', windowsCoverage], ['windows-native-tests', windowsNativeTests]] as const) {
+    for (const [jobName, job, cores, hosted] of [
+      ['windows-build', windowsBuild, 16, 'dsh-windows-2025-16core'],
+      ['windows-coverage', windowsCoverage, 16, 'dsh-windows-2025-16core'],
+      ['windows-coverage-report', windowsCoverageReport, 8, 'dsh-windows-2025-8core'],
+      ['windows-native-tests', windowsNativeTests, 2, 'dsh-windows-2025-16core'],
+    ] as const) {
       expect(typeof job['runs-on']).toBe('string')
       expect(job['runs-on'], `${jobName} runs-on must use the Windows failover switch`).toContain('DSH_CI_FAILOVER_WINDOWS')
       expect(job['runs-on'], `${jobName} runs-on must not use the Linux failover switch`).not.toContain('DSH_CI_FAILOVER_LINUX')
       expect(job['runs-on']).toContain('self-hosted')
       expect(job['runs-on']).toContain('dsh-win-ci')
-      expect(job['runs-on']).toContain('dsh-windows-2025-16core')
-      const cores = jobName === 'windows-native-tests' ? 2 : 16
+      expect(job['runs-on']).toContain(hosted)
       expect(evaluateRunsOn(job['runs-on'], { vars: { DSH_CI_FAILOVER_WINDOWS: 'blacksmith' } }))
         .toBe(`blacksmith-${cores}vcpu-windows-2025`)
       expect(job.if).toBe("github.event_name == 'pull_request'")
@@ -434,7 +661,7 @@ describe('CI workflow', () => {
     // of the self-hosted pool without forcing clone onto hosted NTFS, which
     // rejects copy-on-write. The branch must stay, or a hosted fallback would
     // fail installs with ERR_PNPM_LINKING_FAILED.
-    for (const [jobName, job] of [['windows-build', windowsBuild], ['windows-coverage', windowsCoverage], ['windows-native-tests', windowsNativeTests]] as const) {
+    for (const [jobName, job] of [['windows-build', windowsBuild], ['windows-coverage', windowsCoverage], ['windows-coverage-report', windowsCoverageReport], ['windows-native-tests', windowsNativeTests]] as const) {
       const steps = job.steps as unknown[]
       const install = steps.find((step): step is Record<string, unknown> & { run: string } => (
         isRecord(step) && step.name === 'Install (immutable)' && typeof step.run === 'string'
@@ -457,13 +684,26 @@ describe('CI workflow', () => {
       expect(install!.run).not.toContain('$cloneFlag')
     }
 
-    expect(windowsCoverage.name).toBe('windows node 24 / coverage')
-    expect(windowsCoverage.env).toMatchObject({ DSH_COVERAGE_PARTITIONS: "${{ vars.DSH_CI_FAILOVER_WINDOWS == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '4' || '' }}" })
+    expect(windowsCoverage.name).toBe('windows node 24 / coverage ${{ matrix.shard }}/2')
+    expect(windowsCoverage.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2] } })
+    expect(windowsCoverage.env).toMatchObject({
+      DSH_COVERAGE_SHARD: '${{ matrix.shard }}/2',
+      DSH_COVERAGE_PARTITIONS: "${{ vars.DSH_CI_FAILOVER_WINDOWS == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '4' || '' }}",
+    })
     const coverageSteps = windowsCoverage.steps as unknown[]
     const coverageCommands = coverageSteps.filter((step): step is Record<string, unknown> & { run: string } => (
       isRecord(step) && typeof step.run === 'string'
     ))
-    expect(coverageCommands.map(step => step.run)).toContain('pnpm run check:ci:coverage')
+    expect(coverageCommands.map(step => step.run)).toContain('pnpm run check:ci:coverage-shard')
+    expect(windowsCoverageReport.name).toBe('windows node 24 / coverage report')
+    expect(windowsCoverageReport.needs).toBe('windows-coverage')
+    expect(windowsCoverageReport['timeout-minutes']).toBe(30)
+    const coverageReportSteps = windowsCoverageReport.steps as unknown[]
+    const coverageReportCommands = coverageReportSteps.filter((step): step is Record<string, unknown> & { run: string } => (
+      isRecord(step) && typeof step.run === 'string'
+    ))
+    expect(coverageReportCommands.map(step => step.run))
+      .toContain('pnpm run test:coverage:merge-shards "$env:RUNNER_TEMP/coverage-shards"')
     // Windows coverage runs zero-build like the Linux lane: workspace imports
     // resolve to src through the tsconfig paths map, and the lib-consuming
     // suites (webworker-packer image-loadable, webworker-runtime
@@ -471,7 +711,9 @@ describe('CI workflow', () => {
     // unbuilt checkouts. The regex catches a regression spelled as
     // 'corepack pnpm run build' or folded into a multi-line run block, which
     // an exact string match would miss.
-    expect(coverageCommands.every(step => !/\bpnpm\s+run\s+build(?:\s|$)/.test(step.run))).toBe(true)
+    for (const commands of [coverageCommands, coverageReportCommands]) {
+      expect(commands.every(step => !/\bpnpm\s+run\s+build(?:\s|$)/.test(step.run))).toBe(true)
+    }
 
     // windows-native-tests runs the Windows-specific specs.
     expect(windowsNativeTests.name).toBe('windows node 24 / native tests')
@@ -551,26 +793,32 @@ describe('CI workflow', () => {
     expect(serialGate!.env).toMatchObject({ DSH_COVERAGE_TEST_TIMEOUT_MS: '90000' })
 
     expect(aggregate.needs).not.toContain('windows')
-    // windows-coverage is temporarily non-blocking while Windows ACP
-    // half-close tests are stabilized; observational stays out too.
-    expect(windowsAggregate.needs).toEqual(['windows-publisher', 'windows-build', 'windows-native-tests'])
+    expect(windowsAggregate.needs).toEqual(['windows-publisher', 'windows-build', 'windows-coverage', 'windows-coverage-report', 'windows-native-tests'])
     expect(windowsAggregate.name).toBe('windows checks passed')
     expect(windowsAggregate['runs-on']).toBe(aggregate['runs-on'])
     expect(windowsAggregate.if).toBe(aggregate.if)
     // The benchmark lane is a required verdict input and runs alone so its
     // wall-clock budgets never share a runner with a concurrent aggregate.
     expect(aggregate.needs).toContain('node-24-bench')
-    expect(node24Bench.name).toBe('node 24 / benchmarks')
-    expect(node24Bench.env).toBeUndefined()
+    expect(node24Bench.name).toBe('node 24 / benchmarks ${{ matrix.shard }}/2')
+    expect(node24Bench.env).toEqual({ DSH_BENCH_PHASE: '${{ matrix.phase }}' })
+    // Browser cases are serial files of phase `last`, so the CPU phase runner
+    // skips the install; the browser phase rewrites APT to HTTPS first.
+    expect(node24Bench.steps).toContainEqual({
+      name: 'Use HTTPS for Ubuntu archives',
+      if: "matrix.phase == 'last'",
+      run: 'bash scripts/prepare-ci-apt-https.sh',
+    })
     expect(node24Bench.steps).toContainEqual({
       name: 'Install benchmark browser and hosted dependencies',
+      if: "matrix.phase == 'last'",
       run: 'pnpm --filter @knyazevai/dsh-benchmarks exec playwright install --with-deps chromium',
     })
     expect(JSON.stringify(node24Bench.steps)).not.toContain('DSH_CI_FAILOVER_LINUX')
     expect(node24Bench.steps).toContainEqual({
       name: 'Run performance benchmarks',
       env: { DSH_GATE_VERBOSE: '1' },
-      run: 'pnpm run check:ci:bench',
+      run: 'pnpm run check:ci:bench-prebuilt',
     })
     expect(windowsAggregate.needs).not.toContain('serial-windows')
 
@@ -597,6 +845,7 @@ describe('CI workflow', () => {
       linux: node24['runs-on'] as string,
       linuxAggregate: aggregate['runs-on'] as string,
       windows: windowsBuild['runs-on'] as string,
+      windowsCoverageReport: windowsCoverageReport['runs-on'] as string,
     }
     const evaluate = (expression: string, vars: Record<string, string>, login = 'maintainer'): unknown => {
       return evaluateRunsOn(expression, {
@@ -609,6 +858,7 @@ describe('CI workflow', () => {
       ['linux gates', selectors.linux, 'DSH_CI_FAILOVER_LINUX', ['self-hosted', 'linux', 'x64', 'vm-backup'], 'dsh-ubuntu-24-04-16core'],
       ['linux aggregate', selectors.linuxAggregate, 'DSH_CI_FAILOVER_LINUX', ['self-hosted', 'linux', 'x64', 'vm-backup'], 'ubuntu-latest'],
       ['windows lanes', selectors.windows, 'DSH_CI_FAILOVER_WINDOWS', ['self-hosted', 'dsh-win-ci', 'windows'], 'dsh-windows-2025-16core'],
+      ['windows coverage report', selectors.windowsCoverageReport, 'DSH_CI_FAILOVER_WINDOWS', ['self-hosted', 'dsh-win-ci', 'windows'], 'dsh-windows-2025-8core'],
     ] as const) {
       expect(evaluate(selector, { [variable]: 'blacksmith' }), `${name} blacksmith value`).toMatch(/^blacksmith-/)
       expect(evaluate(selector, { [variable]: 'selfhosted' }), `${name} selfhosted value`).toEqual(pool)
@@ -701,10 +951,19 @@ describe('CI workflow', () => {
     }
     expect(JSON.stringify(benchmark.steps)).not.toContain('DSH_CI_FAILOVER_LINUX')
     expect(benchmark.if).toBe("github.event_name == 'pull_request'")
-    expect(benchmark.needs).toBeUndefined()
+    expect(benchmark.needs).toBe('node-24-build')
     expect(benchmark['continue-on-error']).toBeUndefined()
-    expect(benchmark.env).toBeUndefined()
     expect(aggregate.needs).toContain('node-24-bench')
+
+    // The report job renders on a small hosted runner and installs nothing.
+    const report = workflowJob(workflow, 'node-24-bench-report')
+    expect(evaluateRunsOn(report['runs-on'], { vars: { DSH_CI_FAILOVER_LINUX: 'blacksmith' } }))
+      .toBe('blacksmith-2vcpu-ubuntu-2404')
+    for (const mode of ['', 'selfhosted', 'unexpected']) {
+      expect(evaluateRunsOn(report['runs-on'], { vars: { DSH_CI_FAILOVER_LINUX: mode } })).toBe('ubuntu-latest')
+    }
+    expect(report.if).toBe("${{ !cancelled() && github.event_name == 'pull_request' }}")
+    expect(JSON.stringify(report.steps)).not.toContain('pnpm install')
   })
 
   it('always restores the hosted benchmark pnpm cache', () => {
@@ -722,22 +981,62 @@ describe('CI workflow', () => {
     })
   })
 
-  it('bounds the complete benchmark job to twenty minutes', () => {
+  it('bounds each benchmark phase job to twenty minutes and runs it on the restored shared build', () => {
     const benchmark = workflowJob(loadWorkflow('.github/workflows/ci.yml'), 'node-24-bench')
+    if (!Array.isArray(benchmark.steps)) throw new TypeError('benchmark job must define steps')
+    const steps = benchmark.steps.filter(isRecord)
+    const index = (name: string): number => steps.findIndex(step => step.name === name)
 
     expect(benchmark['timeout-minutes']).toBe(20)
     expect(benchmark.steps).toContainEqual({
       name: 'Run performance benchmarks',
       env: { DSH_GATE_VERBOSE: '1' },
-      run: 'pnpm run check:ci:bench',
+      run: 'pnpm run check:ci:bench-prebuilt',
     })
+    expect(steps[index('Download build output')]).toMatchObject({ uses: 'actions/download-artifact@v8.0.1', with: { name: 'build-output' } })
+    expect(index('Download build output')).toBeGreaterThan(index('Install (immutable)'))
+    expect(index('Unpack build output')).toBeGreaterThan(index('Download build output'))
+    // A restored addon from another runner pool that does not load is rebuilt here.
+    const addon = index('Rebuild the native addon if the restored one does not load')
+    expect(addon).toBeGreaterThan(index('Unpack build output'))
+    expect(index('Run performance benchmarks')).toBeGreaterThan(addon)
+    expect(String(steps[addon]?.run)).toContain('process.dlopen({ exports: {} }, process.argv[1])')
+    expect(String(steps[addon]?.run)).toContain('pnpm run build:native-system')
+    expect(String(steps[index('Unpack build output')]?.run)).toContain('tar -xmf -')
   })
 
-  it('publishes the scaled benchmark report even when a budget fails', () => {
-    const benchmark = workflowJob(loadWorkflow('.github/workflows/ci.yml'), 'node-24-bench')
-    if (!Array.isArray(benchmark.steps)) throw new TypeError('benchmark job must define steps')
+  it('uploads the results of each phase and publishes one scaled report even when a budget fails', () => {
+    const workflow = loadWorkflow('.github/workflows/ci.yml')
+    const benchmark = workflowJob(workflow, 'node-24-bench')
+    const report = workflowJob(workflow, 'node-24-bench-report')
+    if (!Array.isArray(benchmark.steps) || !Array.isArray(report.steps)) throw new TypeError('benchmark jobs must define steps')
 
     expect(benchmark.steps).toContainEqual({
+      name: 'Upload benchmark results',
+      if: '${{ !cancelled() }}',
+      uses: 'actions/upload-artifact@v7.0.1',
+      with: {
+        name: 'benchmark-results-${{ matrix.shard }}',
+        path: 'benchmarks/.dsh-report/',
+        'include-hidden-files': true,
+        'if-no-files-found': 'warn',
+        'retention-days': 7,
+        overwrite: true,
+      },
+    })
+    const uploadIndex = benchmark.steps.findIndex(step => isRecord(step) && step.name === 'Upload benchmark results')
+    const benchmarkIndex = benchmark.steps.findIndex(step => isRecord(step) && step.name === 'Run performance benchmarks')
+    expect(uploadIndex).toBeGreaterThan(benchmarkIndex)
+
+    const steps = report.steps.filter(isRecord)
+    const download = steps.findIndex(step => step.name === 'Download benchmark results')
+    const render = steps.findIndex(step => step.name === 'Render scaled benchmark report')
+    const publish = steps.findIndex(step => step.name === 'Upload scaled benchmark report')
+    expect(steps[download]).toMatchObject({ with: { pattern: 'benchmark-results-*' } })
+    expect(String(steps[render]?.run)).toContain('node scripts/render-benchmark-report.ts benchmarks/.dsh-report')
+    expect(render).toBeGreaterThan(download)
+    expect(publish).toBeGreaterThan(render)
+    expect(steps[publish]).toEqual({
       name: 'Upload scaled benchmark report',
       if: '${{ !cancelled() }}',
       uses: 'actions/upload-artifact@v7.0.1',
@@ -749,10 +1048,6 @@ describe('CI workflow', () => {
         'retention-days': 7,
       },
     })
-
-    const uploadIndex = benchmark.steps.findIndex(step => isRecord(step) && step.name === 'Upload scaled benchmark report')
-    const benchmarkIndex = benchmark.steps.findIndex(step => isRecord(step) && step.name === 'Run performance benchmarks')
-    expect(uploadIndex).toBeGreaterThan(benchmarkIndex)
   })
 
   it('splits both Wine TypeScript faces and retains their aggregate heap budgets', () => {
@@ -775,6 +1070,14 @@ describe('CI workflow', () => {
     expect(clientAggregate).toBeGreaterThan(clientReferences)
     expect(wineGates).not.toContain('-b tsconfig.client.json')
     expect(wineGates).toContain('  "$scratch/logs/client-references.log" \\')
+  })
+
+  it('compiles the Wine gate with TypeScript 6 whatever compiler the caller selects', () => {
+    const wineGates = readFileSync(resolve(root, 'scripts/wine-windows-gates.sh'), 'utf8')
+    // The aggregate checks start the TypeScript 6 launcher by path; the package compilations read this variable.
+    const selection = wineGates.indexOf('\nexport DSH_TYPESCRIPT_COMPILER=typescript6\n')
+    expect(selection).toBeGreaterThan(-1)
+    expect(selection).toBeLessThan(wineGates.indexOf('scripts/compile-referenced-projects.ts host'))
   })
 
   it('runs only Wine for its manual suite and retains master-push scheduling', () => {
@@ -890,7 +1193,11 @@ describe('CI workflow', () => {
     const redirectLanes = [
       [prWorkflow, 'node-24'],
       [prWorkflow, 'node-24-coverage'],
+      [prWorkflow, 'node-24-coverage-report'],
+      [prWorkflow, 'node-24-build'],
+      [prWorkflow, 'node-24-typecheck-cross-check'],
       [prWorkflow, 'node-24-consumers'],
+      [prWorkflow, 'node-24-web-snapshot'],
       [masterWorkflow, 'serial-linux-selfhosted'],
     ] as const
     for (const [workflow, jobKey] of redirectLanes) {
@@ -1137,6 +1444,7 @@ describe('bubblewrap preparation script', () => {
   const cachedJobs = new Map<string, string | undefined>([
     ['ci.yml:node-24-coverage', hostedOnly],
     ['ci.yml:node-24-consumers', hostedOnly],
+    ['ci.yml:node-24-web-snapshot', hostedOnly],
     ['ci.yml:node-compat', hostedOnly],
     ['e2e.yml:e2e', undefined],
   ])
@@ -1298,7 +1606,10 @@ describe('Python release workflows', () => {
       },
     })
     expect(authorize.run).toContain('[ "$REPOSITORY" = "$PYPI_PUBLISHER_REPOSITORY" ]')
-    expect(validateSteps).toContain('100000000')
+    expect(authorize.run).toContain('[ "$REF_TYPE" = tag ] && [ "$REF_NAME" = "dsh-v$REPOSITORY_VERSION" ]')
+    const checkContents = validate.steps.filter(isRecord).find(step => step.name === 'Check release contents')
+    expect(checkContents?.env).toEqual({ VERSION: '${{ steps.version.outputs.version }}' })
+    expect(checkContents?.run).toContain('release["verify_release_contents"](Path("dist"), os.environ["VERSION"])')
     expect(publishRuntime).toMatchObject({
       if: "github.event_name == 'workflow_dispatch' && inputs.publish",
       needs: 'validate',
@@ -1510,22 +1821,115 @@ describe('Python release workflows', () => {
   })
 })
 
+const readTokenExpression = '${{ steps.read-token.outputs.token }}'
+
+function expectApprovalReadSetup(steps: Record<string, unknown>[]) {
+  const checkout = steps.find(step => step.name === 'Check out trusted approval policy')
+  expect(checkout).toMatchObject({
+    uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1',
+    with: {
+      ref: '${{ github.event.repository.default_branch }}',
+      token: readTokenExpression,
+      'persist-credentials': false,
+    },
+  })
+  const readToken = steps.find(step => step.id === 'read-token')
+  expect(readToken).toMatchObject({
+    name: 'Create read token',
+    'continue-on-error': true,
+    uses: 'actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1',
+  })
+  expect(readToken?.with).toEqual({
+    'client-id': '${{ vars.DSH_APPROVAL_APP_CLIENT_ID }}',
+    'private-key': '${{ secrets.DSH_APPROVAL_APP_PRIVATE_KEY }}',
+    owner: 'deepseek-harness',
+    repositories: 'deepseek-harness',
+    'permission-contents': 'read',
+    'permission-pull-requests': 'read',
+  })
+  const readGuardIndex = steps.findIndex(step => step.name === 'Require read token')
+  expect(readGuardIndex).toBeGreaterThan(steps.indexOf(readToken!))
+  expect(readGuardIndex).toBeLessThan(steps.indexOf(checkout!))
+  expect(steps[readGuardIndex]).toMatchObject({
+    env: { READ_TOKEN: '${{ steps.read-token.outputs.token }}' },
+    shell: 'bash',
+  })
+  expect(String(steps[readGuardIndex]?.run)).toContain('if [ -z "$READ_TOKEN" ]; then')
+  expect(String(steps[readGuardIndex]?.run)).toContain('exit 1')
+  return { checkout, readToken }
+}
+
+// The job token carries no permissions in these workflows. Checkout, setup-node, setup-python, and every
+// repository read must use the read token minted before checkout; a missing explicit token would
+// let the action fall back to its implicit `github.token` default.
+function workflowTokenViolations(workflow: unknown): string[] {
+  const violations: string[] = []
+  if (!isRecord(workflow)) return ['workflow must be an object']
+  if (!isRecord(workflow.permissions) || Object.keys(workflow.permissions).length !== 0) {
+    violations.push('workflow permissions must be empty')
+  }
+  const serialized = JSON.stringify(workflow)
+  if (serialized.includes('github.token')) violations.push('workflow must not reference the job token')
+  if (serialized.includes('GITHUB_TOKEN')) violations.push('workflow must not pass GITHUB_TOKEN')
+  if (!isRecord(workflow.jobs)) return [...violations, 'workflow must define jobs']
+  for (const [jobName, job] of Object.entries(workflow.jobs)) {
+    if (!isRecord(job) || !Array.isArray(job.steps)) continue
+    const steps = job.steps.filter(isRecord)
+    const guard = steps.findIndex(step => typeof step.run === 'string'
+      && step.run.includes('-z "$READ_TOKEN"') && step.run.includes('exit 1'))
+    if (guard === -1) violations.push(`${jobName}: missing read-token guard`)
+    for (const [index, step] of steps.entries()) {
+      if (typeof step.uses !== 'string'
+        || (!step.uses.startsWith('actions/checkout@') && !step.uses.startsWith('actions/setup-python@')
+          && !step.uses.startsWith('actions/setup-node@'))) continue
+      if (!isRecord(step.with) || step.with.token !== readTokenExpression) {
+        violations.push(`${jobName}: ${step.uses} must pass the read token explicitly`)
+      }
+      if (guard !== -1 && index < guard) violations.push(`${jobName}: ${step.uses} runs before the read-token guard`)
+    }
+  }
+  return violations
+}
+
+function workflowStepsForTest(workflow: Record<string, unknown>, jobName: string): Record<string, unknown>[] {
+  const job = workflowJob(workflow, jobName)
+  if (!Array.isArray(job.steps)) throw new TypeError(`${jobName} must define steps`)
+  if (!job.steps.every(isRecord)) throw new TypeError(`${jobName} steps must be records`)
+  return job.steps
+}
+
+function removeWorkflowStep(steps: Record<string, unknown>[], name: string): void {
+  const index = steps.findIndex(step => step.name === name)
+  if (index === -1) throw new TypeError(`missing workflow step: ${name}`)
+  steps.splice(index, 1)
+}
+
+function expectImplicitDefaultDetected(
+  workflow: Record<string, unknown>,
+  jobName: string,
+  mutate: (steps: Record<string, unknown>[]) => void,
+  violation: string,
+): void {
+  const clone = structuredClone(workflow)
+  mutate(workflowStepsForTest(clone, jobName))
+  expect(workflowTokenViolations(clone)).toContain(violation)
+}
+
 describe('Weighted approval workflow', () => {
-  it('publishes from the trusted default branch after pull request and review updates', () => {
+  it('reconciles delegations from the trusted default branch after pull request and review updates', () => {
     const publisher = loadWorkflow('.github/workflows/weighted-approval.yml')
     const reviewEvent = loadWorkflow('.github/workflows/weighted-approval-review-event.yml')
     const pullRequest = workflowEvent(publisher, 'pull_request_target')
     const workflowRun = workflowEvent(publisher, 'workflow_run')
     const review = workflowEvent(reviewEvent, 'pull_request_review')
-    const job = workflowJob(publisher, 'publish-status')
+    const job = workflowJob(publisher, 'reconcile-delegations')
+    const machineJob = workflowJob(publisher, 'evaluate-machine')
     const recordJob = workflowJob(reviewEvent, 'record-review-event')
     if (!isRecord(publisher.on)) throw new TypeError('weighted-approval workflow must define events')
     if (!isRecord(reviewEvent.on)) throw new TypeError('weighted-approval review event workflow must define events')
     if (!Array.isArray(job.steps)) throw new TypeError('weighted-approval job must define steps')
     if (!Array.isArray(recordJob.steps)) throw new TypeError('weighted-approval review event job must define steps')
     const steps = job.steps.filter(isRecord)
-    const checkout = steps.find(step => step.name === 'Check out trusted approval policy')
-    const publish = steps.find(step => step.name === 'Publish weighted approval status')
     const recordSteps = recordJob.steps.filter(isRecord)
     const record = recordSteps.find(step => step.name === 'Record review event')
 
@@ -1537,82 +1941,69 @@ describe('Weighted approval workflow', () => {
     expect(reviewEvent.name).toBe('weighted-approval-review-event')
     expect(reviewEvent['run-name']).toBe('weighted-approval-review-event:${{ github.event.pull_request.number }}')
     expect(Object.keys(reviewEvent.on)).toEqual(['pull_request_review'])
-    expect(review.types).toEqual(['submitted', 'edited', 'dismissed'])
+    // A review body edit changes no approval state; only a submission or dismissal re-evaluates.
+    expect(review.types).toEqual(['submitted', 'dismissed'])
     expect(reviewEvent.permissions).toEqual({})
-    expect(publisher.permissions).toEqual({
-      checks: 'write',
-      contents: 'read',
-      'pull-requests': 'write',
-      statuses: 'write',
-    })
+    expect(publisher.permissions).toEqual({})
     expect(publisher.concurrency).toEqual({
-      group: "weighted-approval-${{ (github.event.pull_request.number || github.event.issue.number) && format('weighted-approval-review-event:{0}', github.event.pull_request.number || github.event.issue.number) || github.event.workflow_run.display_title }}",
+      group: "weighted-approval-${{ ((github.event_name == 'pull_request_target' && (github.event.pull_request.state != 'open' || "
+        + "(github.event.action == 'edited' && github.event.changes.base.ref == null))) || "
+        + "(github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'success') || "
+        + "(github.event_name == 'issue_comment' && (!github.event.issue.pull_request || github.event.issue.state != 'open' || "
+        + 'github.event.comment.user.id == 345756341 || '
+        + "(!contains(github.event.comment.body, '/delegate') && !contains(github.event.changes.body.from, '/delegate'))))) && "
+        + "format('ignored:{0}', github.run_id) || "
+        + "((github.event.pull_request.number || github.event.issue.number) && format('weighted-approval-review-event:{0}', github.event.pull_request.number || github.event.issue.number) || "
+        + 'github.event.workflow_run.display_title) }}',
       'cancel-in-progress': false,
     })
     expect(job).toMatchObject({
       if: "(github.event_name != 'pull_request_target' || github.event.pull_request.state == 'open') && "
+        + "(github.event_name != 'pull_request_target' || github.event.action != 'edited' || github.event.changes.base.ref != null) && "
         + "(github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') && "
         + "(github.event_name != 'issue_comment' || (github.event.issue.pull_request && github.event.issue.state == 'open' &&\n"
+        + '  github.event.comment.user.id != 345756341 &&\n'
         + "  (contains(github.event.comment.body, '/delegate') || contains(github.event.changes.body.from, '/delegate'))))",
-      name: 'weighted approval publisher',
+      name: 'weighted approval delegations',
+      outputs: { dismissed: '${{ steps.reconcile.outputs.dismissed }}' },
       'runs-on': 'ubuntu-latest',
       'timeout-minutes': 5,
     })
-    expect(checkout).toMatchObject({
-      uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1',
-      with: {
-        ref: '${{ github.event.repository.default_branch }}',
-        'persist-credentials': false,
-      },
-    })
-    const token = steps.find(step => step.id === 'decision-token')
-    expect(token).toMatchObject({
-      'continue-on-error': true,
+    const { checkout, readToken } = expectApprovalReadSetup(steps)
+    const delegationToken = steps.find(step => step.id === 'delegation-token')
+    expect(delegationToken).toMatchObject({
+      name: 'Create delegation token',
       uses: 'actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1',
-      with: {
-        'client-id': '${{ vars.DSH_APPROVAL_APP_CLIENT_ID }}',
-        'private-key': '${{ secrets.DSH_APPROVAL_APP_PRIVATE_KEY }}',
-        owner: 'deepseek-harness',
-        repositories: 'deepseek-harness',
-        'permission-checks': 'write',
-      },
     })
-    const tokenIndex = steps.indexOf(token!)
-    expect(tokenIndex).toBeGreaterThan(steps.indexOf(checkout!))
-    expect(tokenIndex).toBeLessThan(steps.findIndex(step => step.id === 'revoke'))
-    for (const step of steps.filter(step => typeof step.run === 'string' && step.run.startsWith('node .github/review-ownership/check-approval.mjs'))) {
-      expect(step.env).toMatchObject({
-        DECISION_TOKEN: '${{ steps.decision-token.outputs.token }}',
-        DECISION_APP_SLUG: '${{ vars.DSH_APPROVAL_APP_SLUG }}',
-      })
-    }
-    const setupIndex = steps.findIndex(step => typeof step.uses === 'string' && step.uses.startsWith('actions/setup-python@'))
-    expect(steps[setupIndex]?.if).toBe("steps.revoke.outputs.active == 'true'")
-    expect(steps[setupIndex]?.uses).toBe('actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1')
-    const revokeIndex = steps.findIndex(step => step.id === 'revoke')
-    expect(revokeIndex).toBeGreaterThan(steps.indexOf(checkout!))
-    expect(revokeIndex).toBeLessThan(setupIndex)
-    expect(steps[revokeIndex]?.run).toBe('node .github/review-ownership/check-approval.mjs pending')
-    expect(steps.at(-1)).toMatchObject({
-      if: "failure() && steps.revoke.outputs.active == 'true'",
-      run: 'node .github/review-ownership/check-approval.mjs error',
+    expect(delegationToken?.with).toEqual({
+      'client-id': '${{ vars.DSH_APPROVAL_APP_CLIENT_ID }}',
+      'private-key': '${{ secrets.DSH_APPROVAL_APP_PRIVATE_KEY }}',
+      owner: 'deepseek-harness',
+      repositories: 'deepseek-harness',
+      'permission-pull-requests': 'write',
     })
-    const pythonJob = workflowJob(loadWorkflow('.github/workflows/ci-python.yml'), 'python-sdk')
-    expect(pythonJob.steps).toContainEqual({
-      name: 'Test production blame scoring',
-      run: "uv run --python 3.10 --with-requirements .github/review-ownership/requirements.txt python -m unittest discover -s .github/review-ownership -p 'test_*.py'",
-    })
-    expect(steps.find(step => step.name === 'Install production lexer')).toMatchObject({
-      if: "steps.revoke.outputs.active == 'true'",
-      run: 'python3 -m pip install -r .github/review-ownership/requirements.txt',
-    })
-    expect(publish).toMatchObject({
-      if: "steps.revoke.outputs.active == 'true'",
+    expect(steps.indexOf(delegationToken!)).toBeGreaterThan(steps.indexOf(checkout!))
+    expect(steps.filter(step => JSON.stringify(step).includes('DSH_APPROVAL_APP_PRIVATE_KEY'))).toEqual([readToken, delegationToken])
+    expect(steps.at(-1)).toEqual({
+      id: 'reconcile',
+      name: 'Reconcile delegated reviews',
       env: {
-        GITHUB_TOKEN: '${{ github.token }}',
-        GITHUB_RUN_URL: '${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}',
+        READ_TOKEN: readTokenExpression,
+        DELEGATION_TOKEN: '${{ steps.delegation-token.outputs.token }}',
       },
       run: 'node .github/review-ownership/check-approval.mjs',
+    })
+    expect(job.permissions).toBeUndefined()
+    expect(machineJob).toMatchObject({
+      needs: 'reconcile-delegations',
+      // The called workflow owns the review scope and the event filters.
+      if: "always() && needs.reconcile-delegations.outputs.dismissed == 'true'",
+      uses: './.github/workflows/weighted-approval-machine.yml',
+    })
+    expect(machineJob.permissions).toEqual({})
+    expect(machineJob.secrets).toEqual({
+      DSH_APPROVAL_BOT_TOKEN: '${{ secrets.DSH_APPROVAL_BOT_TOKEN }}',
+      DSH_APPROVAL_APP_PRIVATE_KEY: '${{ secrets.DSH_APPROVAL_APP_PRIVATE_KEY }}',
     })
     expect(recordJob).toMatchObject({
       if: "github.event.pull_request.state == 'open'",
@@ -1623,10 +2014,536 @@ describe('Weighted approval workflow', () => {
     expect(record).toBeDefined()
     expect(record?.run).toBe("echo 'Recorded a weighted approval review event.'")
     expect(recordSteps).toHaveLength(1)
+    expect(workflowTokenViolations(publisher)).toEqual([])
+    expect(JSON.stringify(publisher)).not.toContain('github.token')
+    expect(JSON.stringify(publisher)).not.toContain('GITHUB_TOKEN')
     expect(JSON.stringify(publisher)).not.toContain('github.event.pull_request.head')
-    expect(JSON.stringify(publisher).match(/secrets\.[A-Za-z0-9_]+/gu)).toEqual(['secrets.DSH_APPROVAL_APP_PRIVATE_KEY'])
+    expect([...new Set(JSON.stringify(publisher).match(/secrets\.[A-Za-z0-9_]+/gu))]).toEqual(['secrets.DSH_APPROVAL_APP_PRIVATE_KEY', 'secrets.DSH_APPROVAL_BOT_TOKEN'])
     expect(JSON.stringify(reviewEvent)).not.toContain('github.token')
     expect(JSON.stringify(reviewEvent)).not.toContain('secrets.')
+  })
+
+  it('re-evaluates head, base, lifecycle, draft, delegated comments, and successful signal runs', () => {
+    const publisher = loadWorkflow('.github/workflows/weighted-approval.yml')
+    const machine = loadWorkflow('.github/workflows/weighted-approval-machine.yml')
+    const publishCondition = workflowJob(publisher, 'reconcile-delegations').if
+    const machineJob = workflowJob(machine, 'evaluate')
+    const reviewJob = workflowJob(machine, 'review_coverage')
+    const machineCondition = machineJob.if
+    const reviewCondition = reviewJob.if
+    if (typeof publishCondition !== 'string' || typeof machineCondition !== 'string' || typeof reviewCondition !== 'string') {
+      throw new TypeError('weighted approval jobs must define trigger conditions')
+    }
+    const format = (template: string, ...values: unknown[]): string =>
+      template.replace(/\{(\d+)\}/gu, (_placeholder: string, index: string) => String(values[Number(index)]))
+    const contains = (value: unknown, search: unknown): boolean =>
+      typeof value === 'string' && typeof search === 'string' && value.includes(search)
+    const context = (github: Record<string, unknown>): Record<string, unknown> => ({
+      github,
+      always: () => true,
+      cancelled: () => false,
+      contains,
+      format,
+      inputs: {},
+      vars: { DSH_APPROVAL_REVIEW_SCOPE: 'all' },
+    })
+    // issue_comment and workflow_run payloads have no top-level pull_request. The group expression
+    // reads its number with GitHub's null-safe access, so the fixtures supply it for the
+    // JavaScript evaluation.
+    const approvalAppUserId = 345_756_341
+    const pullRequest = { number: 42 }
+    const pullRequestEvent = (action: string, changes: Record<string, unknown>): Record<string, unknown> => ({
+      event_name: 'pull_request_target',
+      run_id: '9001',
+      event: { action, changes, pull_request: { ...pullRequest, state: 'open' } },
+    })
+    const comment = (body: string, previous: string | null = null, userId = 4): Record<string, unknown> => ({
+      event_name: 'issue_comment',
+      run_id: '9001',
+      event: {
+        issue: { number: 42, pull_request: {}, state: 'open' },
+        comment: { body, user: { id: userId } },
+        changes: { body: { from: previous } },
+        pull_request: pullRequest,
+      },
+    })
+    const appComment = (body: string, previous: string | null = null): Record<string, unknown> =>
+      comment(body, previous, approvalAppUserId)
+    const workflowRun = (conclusion: string): Record<string, unknown> => ({
+      event_name: 'workflow_run',
+      run_id: '9001',
+      event: {
+        workflow_run: { conclusion, display_title: 'weighted-approval-review-event:42' },
+        pull_request: pullRequest,
+      },
+    })
+    const condition = (value: string, github: Record<string, unknown>): unknown =>
+      runInNewContext(value, context(github), { timeout: 1000 })
+    const group = (value: unknown, github: Record<string, unknown>): string => {
+      if (!isRecord(value) || typeof value.group !== 'string') {
+        throw new TypeError('weighted approval jobs must define a concurrency group')
+      }
+      const match = /\$\{\{([\s\S]+?)\}\}/u.exec(value.group)
+      if (match === null) throw new TypeError('weighted approval concurrency group must contain an expression')
+      const expression = match[1]
+      if (expression === undefined) throw new TypeError('weighted approval concurrency group must contain an expression')
+      return value.group.replace(match[0], String(runInNewContext(expression, { github, contains, inputs: {}, format }, { timeout: 1000 })))
+    }
+    const cases: Array<[string, Record<string, unknown>, boolean]> = [
+      ['title edit', pullRequestEvent('edited', { base: {}, title: { from: 'Old title' } }), false],
+      ['body edit', pullRequestEvent('edited', { base: {}, body: { from: 'Old body' } }), false],
+      ['base retarget', pullRequestEvent('edited', { base: { ref: { from: '0' } } }), true],
+      ['current /delegate', comment('/delegate @reviewer'), true],
+      ['previous /delegate', comment('plain text', '/delegate @reviewer'), true],
+      ['human command edited to status marker', comment('<!-- weighted-approval -->\n/delegate @reviewer', '/delegate @reviewer'), true],
+      ['human status marker edited to command', comment('/delegate @reviewer', '<!-- weighted-approval -->\nApproval score: 1/2'), true],
+      ['app status comment mentioning /delegate', appComment('<!-- weighted-approval -->\nComment /delegate @reviewer to delegate.'), false],
+      ['app comment edited from /delegate', appComment('Approval score: 1/2', '/delegate @reviewer'), false],
+      ['status comment', comment('<!-- weighted-approval -->\nApproval score: 1/2'), false],
+      ['plain chat', comment('plain text'), false],
+      ['failed review signal', workflowRun('failure'), false],
+      ['successful review signal', workflowRun('success'), true],
+    ]
+    for (const action of ['opened', 'synchronize', 'reopened', 'ready_for_review', 'converted_to_draft']) {
+      cases.push([action, pullRequestEvent(action, {}), true])
+    }
+    for (const [label, github, scores] of cases) {
+      const suffix = scores ? 'weighted-approval-review-event:42' : 'ignored:9001'
+      expect(condition(publishCondition, github), label).toBe(scores)
+      expect(condition(machineCondition, github), label).toBe(scores)
+      expect(condition(reviewCondition, github), label).toBe(scores)
+      expect(group(publisher.concurrency, github), label).toBe(`weighted-approval-${suffix}`)
+      expect(group(machineJob.concurrency, github), label).toBe(`weighted-approval-machine-${suffix}`)
+      expect(group(reviewJob.concurrency, github), label).toBe(`weighted-approval-review-coverage-${suffix}`)
+    }
+    expect(runInNewContext(machineCondition, {
+      ...context(pullRequestEvent('opened', {})),
+      cancelled: () => true,
+    }, { timeout: 1000 })).toBe(false)
+    // Red control: the immutable App author is what keeps the publisher's own comment from scoring
+    // when its text mentions /delegate. Removing that guard from the real expression makes the App
+    // comment score. The human marker edits above still score because author identity, not content,
+    // selects the skip.
+    const authorGuard = 'github.event.comment.user.id != 345756341'
+    const appCommentMentioningDelegate = appComment('<!-- weighted-approval -->\nComment /delegate @reviewer to delegate.')
+    for (const conditionText of [publishCondition, machineCondition, reviewCondition]) {
+      const unguarded = conditionText.replaceAll(authorGuard, 'true')
+      expect(unguarded).not.toBe(conditionText)
+      expect(condition(unguarded, appCommentMentioningDelegate)).toBe(true)
+    }
+  })
+})
+
+describe('Weighted approval machine workflow', () => {
+  it('comments and approves from the trusted default branch after pull request and review updates', () => {
+    const publisher = loadWorkflow('.github/workflows/weighted-approval-machine.yml')
+    const pullRequest = workflowEvent(publisher, 'pull_request_target')
+    const workflowRun = workflowEvent(publisher, 'workflow_run')
+    const job = workflowJob(publisher, 'evaluate')
+    if (!isRecord(publisher.on)) throw new TypeError('weighted-approval workflow must define events')
+    if (!Array.isArray(job.steps)) throw new TypeError('weighted-approval job must define steps')
+    const steps = job.steps.filter(isRecord)
+
+    expect(publisher.name).toBe('weighted-approval-machine')
+    expect(Object.keys(publisher.on)).toEqual(['pull_request_target', 'issue_comment', 'workflow_run', 'workflow_dispatch', 'workflow_call'])
+    expect(workflowEvent(publisher, 'workflow_dispatch').inputs).toEqual({
+      pull_number: { description: 'Open pull request to re-evaluate', type: 'string', required: true },
+    })
+    expect(publisher.on.workflow_call).toEqual({
+      secrets: {
+        DSH_APPROVAL_APP_PRIVATE_KEY: { description: 'Approval App private key for the read and status-comment tokens', required: true },
+        DSH_APPROVAL_BOT_TOKEN: { description: "Approval credential supplied by the called job's protected environment", required: true },
+      },
+    })
+    expect(job.environment).toBe('weighted-approval')
+    expect(workflowEvent(publisher, 'issue_comment').types).toEqual(['created', 'edited', 'deleted'])
+    expect(pullRequest.types).toEqual(['opened', 'synchronize', 'reopened', 'ready_for_review', 'converted_to_draft', 'edited'])
+    expect(workflowRun).toEqual({ workflows: ['weighted-approval-review-event'], types: ['completed'] })
+    expect(publisher.permissions).toEqual({})
+    expect(job.permissions).toBeUndefined()
+    expect(publisher.concurrency).toBeUndefined()
+    if (!isRecord(publisher.jobs)) throw new TypeError('weighted approval workflow must define jobs')
+    expect(Object.keys(publisher.jobs)).toEqual(['review_coverage', 'evaluate'])
+    expect(job.concurrency).toEqual({
+      group: "weighted-approval-machine-${{ ((github.event_name == 'pull_request_target' && (github.event.pull_request.state != 'open' || "
+        + "(github.event.action == 'edited' && github.event.changes.base.ref == null))) || "
+        + "(github.event_name == 'workflow_dispatch' && github.ref != format('refs/heads/{0}', github.event.repository.default_branch)) || "
+        + "(github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'success') || "
+        + "(github.event_name == 'issue_comment' && (!github.event.issue.pull_request || github.event.issue.state != 'open' || "
+        + 'github.event.comment.user.id == 345756341 || '
+        + "(!contains(github.event.comment.body, '/delegate') && !contains(github.event.changes.body.from, '/delegate'))))) && "
+        + "format('ignored:{0}', github.run_id) || "
+        + "((inputs.pull_number || github.event.pull_request.number || github.event.issue.number) && format('weighted-approval-review-event:{0}', inputs.pull_number || github.event.pull_request.number || github.event.issue.number) || "
+        + 'github.event.workflow_run.display_title) }}',
+      'cancel-in-progress': false,
+    })
+    expect(job).toMatchObject({
+      needs: 'review_coverage',
+      if: "!cancelled() && (vars.DSH_APPROVAL_REVIEW_SCOPE == 'all' || (vars.DSH_APPROVAL_REVIEW_SCOPE != '' &&\n"
+        + "  (github.event_name == 'workflow_run' && github.event.workflow_run.display_title == format('weighted-approval-review-event:{0}', vars.DSH_APPROVAL_REVIEW_SCOPE) ||\n"
+        + "  vars.DSH_APPROVAL_REVIEW_SCOPE == format('{0}', inputs.pull_number || github.event.pull_request.number || github.event.issue.number)))) &&\n"
+        + "(github.event_name != 'workflow_dispatch' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) && "
+        + "(github.event_name != 'pull_request_target' || github.event.pull_request.state == 'open') && "
+        + "(github.event_name != 'pull_request_target' || github.event.action != 'edited' || github.event.changes.base.ref != null) && "
+        + "(github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') && "
+        + "(github.event_name != 'issue_comment' || (github.event.issue.pull_request && github.event.issue.state == 'open' &&\n"
+        + '  github.event.comment.user.id != 345756341 &&\n'
+        + "  (contains(github.event.comment.body, '/delegate') || contains(github.event.changes.body.from, '/delegate'))))",
+      name: 'weighted approval review',
+      'runs-on': 'ubuntu-latest',
+      'timeout-minutes': 5,
+    })
+    const { checkout, readToken } = expectApprovalReadSetup(steps)
+    // The machine workflow mints one repository-scoped App token for the status comment. It carries
+    // pull-requests write only, and a failed mint leaves the final step to retract a stale review.
+    const token = steps.find(step => step.id === 'comment-token')
+    expect(token).toMatchObject({
+      name: 'Create comment token',
+      'continue-on-error': true,
+      uses: 'actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1',
+    })
+    expect(token?.with).toEqual({
+      'client-id': '${{ vars.DSH_APPROVAL_APP_CLIENT_ID }}',
+      'private-key': '${{ secrets.DSH_APPROVAL_APP_PRIVATE_KEY }}',
+      owner: 'deepseek-harness',
+      repositories: 'deepseek-harness',
+      'permission-pull-requests': 'write',
+    })
+    const teamToken = steps.find(step => step.id === 'team-token')
+    expect(teamToken).toMatchObject({
+      name: 'Create team read token',
+      if: "vars.DSH_PRODUCT_APPROVAL_TEAM != ''",
+      'continue-on-error': true,
+      uses: 'actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1',
+    })
+    expect(teamToken?.with).toEqual({
+      'client-id': '${{ vars.DSH_APPROVAL_APP_CLIENT_ID }}',
+      'private-key': '${{ secrets.DSH_APPROVAL_APP_PRIVATE_KEY }}',
+      owner: 'deepseek-harness',
+      repositories: 'deepseek-harness',
+      'permission-members': 'read',
+    })
+    const setupIndex = steps.findIndex(step => typeof step.uses === 'string' && step.uses.startsWith('actions/setup-python@'))
+    const tokenIndex = steps.indexOf(token!)
+    const teamTokenIndex = steps.indexOf(teamToken!)
+    expect(tokenIndex).toBeGreaterThan(steps.indexOf(checkout!))
+    expect(tokenIndex).toBeLessThan(setupIndex)
+    expect(teamTokenIndex).toBeGreaterThan(steps.indexOf(checkout!))
+    expect(teamTokenIndex).toBeLessThan(setupIndex)
+    expect(setupIndex).toBeGreaterThan(steps.indexOf(checkout!))
+    expect(steps[setupIndex]?.if).toBeUndefined()
+    expect(steps[setupIndex]?.uses).toBe('actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1')
+    expect(steps[setupIndex]?.with).toMatchObject({ token: readTokenExpression })
+    const pythonJob = workflowJob(loadWorkflow('.github/workflows/ci-python.yml'), 'python-sdk')
+    expect(pythonJob.steps).toContainEqual({
+      name: 'Test production blame scoring',
+      run: "uv run --python 3.10 --with-requirements .github/review-ownership/requirements.txt python -m unittest discover -s .github/review-ownership -p 'test_*.py'",
+    })
+    expect(steps.find(step => step.name === 'Install production lexer')).toMatchObject({
+      run: 'python3 -m pip install -r .github/review-ownership/requirements.txt',
+    })
+    expect(steps.at(-1)).toMatchObject({
+      name: 'Evaluate weighted approval',
+      run: 'node .github/review-ownership/publish-approval.mjs',
+    })
+    // The final step receives the configured scope verbatim; an unset variable stays unset. It also
+    // receives the read token for repository reads, the PAT for native reviews, and the App token
+    // for the status comment; no job token is available to fall back to.
+    expect(steps.at(-1)?.env).toEqual({
+      READ_TOKEN: '${{ steps.read-token.outputs.token }}',
+      TEAM_READ_TOKEN: '${{ steps.team-token.outputs.token }}',
+      APPROVAL_TOKEN: '${{ secrets.DSH_APPROVAL_BOT_TOKEN }}',
+      COMMENT_TOKEN: '${{ steps.comment-token.outputs.token }}',
+      COMMENT_APP_SLUG: '${{ steps.comment-token.outputs.app-slug }}',
+      REVIEW_RESULT_JSON: '${{ needs.review_coverage.outputs.review_result }}',
+      REVIEW_RESULT_HEAD_SHA: '${{ needs.review_coverage.outputs.head_sha }}',
+      DSH_APPROVAL_REVIEW_SCOPE: '${{ vars.DSH_APPROVAL_REVIEW_SCOPE }}',
+      DSH_PRODUCT_APPROVAL_TEAM: '${{ vars.DSH_PRODUCT_APPROVAL_TEAM }}',
+    })
+    expect(steps.at(-1)?.env).not.toHaveProperty('GITHUB_TOKEN')
+    expect(steps.filter(step => typeof step.run === 'string' && step.run.startsWith('node .github/review-ownership/publish-approval.mjs'))).toHaveLength(1)
+    expect(JSON.stringify(publisher)).not.toContain('GITHUB_RUN_URL')
+    expect(JSON.stringify(steps.slice(0, -1))).not.toContain('DSH_APPROVAL_BOT_TOKEN')
+    expect(steps.filter(step => JSON.stringify(step).includes('DSH_APPROVAL_APP_PRIVATE_KEY'))).toEqual([readToken, token, teamToken])
+    expect(JSON.stringify(steps.slice(0, -1))).not.toContain('COMMENT_TOKEN')
+    expect(JSON.stringify(steps.slice(0, -1))).not.toContain('TEAM_READ_TOKEN')
+    expect(JSON.stringify(publisher)).not.toContain('permission-issues')
+    expect(JSON.stringify(publisher)).not.toContain('github.event.pull_request.head')
+    expect(JSON.stringify(publisher)).not.toContain('github.token')
+    expect(JSON.stringify(publisher)).not.toContain('GITHUB_TOKEN')
+    expect([...new Set(JSON.stringify(publisher).match(/secrets\.[A-Za-z0-9_]+/gu))]).toEqual(['secrets.DSH_APPROVAL_APP_PRIVATE_KEY', 'secrets.DSH_APPROVAL_BOT_TOKEN'])
+    expect(workflowTokenViolations(publisher)).toEqual([])
+  })
+
+  it('computes advisory review coverage in a read-only job without the PAT', () => {
+    const workflow = loadWorkflow('.github/workflows/weighted-approval-machine.yml')
+    const evaluateJob = workflowJob(workflow, 'evaluate')
+    const job = workflowJob(workflow, 'review_coverage')
+    if (!isRecord(job) || !Array.isArray(job.steps) || typeof evaluateJob.if !== 'string' || typeof job.if !== 'string') {
+      throw new TypeError('the review coverage job must define steps and a condition')
+    }
+    const steps = job.steps.filter(isRecord)
+    expect(job).toMatchObject({
+      name: 'weighted approval review coverage',
+      permissions: {},
+      'runs-on': 'ubuntu-latest',
+      'timeout-minutes': 10,
+      outputs: {
+        review_result: '${{ steps.review.outputs.review_result }}',
+        head_sha: '${{ steps.target.outputs.head_sha }}',
+      },
+    })
+    expect(job.environment).toBeUndefined()
+    expect(job.needs).toBeUndefined()
+    expect(job.if).toBe(evaluateJob.if.slice('!cancelled() && '.length))
+    const readToken = steps.find(step => step.id === 'read-token')
+    expect(readToken?.with).toEqual({
+      'client-id': '${{ vars.DSH_APPROVAL_APP_CLIENT_ID }}',
+      'private-key': '${{ secrets.DSH_APPROVAL_APP_PRIVATE_KEY }}',
+      owner: 'deepseek-harness',
+      repositories: 'deepseek-harness',
+      'permission-contents': 'read',
+      'permission-pull-requests': 'read',
+    })
+    expect(steps.filter(step => JSON.stringify(step).includes('DSH_APPROVAL_APP_PRIVATE_KEY'))).toEqual([readToken])
+    expect(JSON.stringify(steps)).not.toContain('DSH_APPROVAL_BOT_TOKEN')
+    expect(JSON.stringify(steps)).not.toContain('COMMENT_TOKEN')
+    expect(JSON.stringify(steps)).not.toContain('APPROVAL_TOKEN')
+    expect(workflowTokenViolations(workflow)).toEqual([])
+    expectImplicitDefaultDetected(workflow, 'review_coverage', (steps) => {
+      const step = steps.find(value => value.name === 'Check out pull request head')
+      if (!isRecord(step) || !isRecord(step.with)) throw new TypeError('review checkout must define with')
+      delete step.with.token
+    }, 'review_coverage: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 must pass the read token explicitly')
+    expectImplicitDefaultDetected(workflow, 'review_coverage', (steps) => {
+      removeWorkflowStep(steps, 'Require read token')
+    }, 'review_coverage: missing read-token guard')
+    expectImplicitDefaultDetected(workflow, 'review_coverage', (steps) => {
+      const step = steps.find(value => typeof value.uses === 'string' && value.uses.startsWith('actions/setup-node@'))
+      if (!isRecord(step) || !isRecord(step.with)) throw new TypeError('review Node setup must define with')
+      delete step.with.token
+    }, 'review_coverage: actions/setup-node@v7.0.0 must pass the read token explicitly')
+
+    expect(steps.find(step => step.id === 'target')).toEqual({
+      name: 'Resolve review target',
+      id: 'target',
+      env: { READ_TOKEN: readTokenExpression },
+      run: 'node .dsh-policy/.github/review-ownership/resolve-review-target.mjs',
+    })
+    expect(steps.find(step => step.name === 'Check out trusted approval policy')).toMatchObject({
+      uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1',
+      with: {
+        ref: '${{ github.event.repository.default_branch }}',
+        token: readTokenExpression,
+        path: '.dsh-policy',
+        'persist-credentials': false,
+      },
+    })
+    expect(steps.find(step => step.name === 'Check out pull request head')).toMatchObject({
+      if: "steps.target.outputs.found == 'true' && steps.target.outputs.draft == 'false'",
+      uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1',
+      with: {
+        ref: '${{ steps.target.outputs.head_sha }}',
+        token: readTokenExpression,
+        'fetch-depth': 1,
+        filter: 'blob:none',
+        'sparse-checkout': 'README.md',
+        'sparse-checkout-cone-mode': false,
+      },
+    })
+    expect(steps.find(step => typeof step.uses === 'string' && step.uses.startsWith('actions/setup-node@'))).toMatchObject({
+      name: 'Set up Node.js',
+      if: "steps.target.outputs.found == 'true' && steps.target.outputs.draft == 'false'",
+      uses: 'actions/setup-node@v7.0.0',
+      with: {
+        'node-version': '^24.22.3',
+        'package-manager-cache': false,
+        token: readTokenExpression,
+      },
+    })
+    expect(steps.find(step => step.id === 'review')).toMatchObject({
+      name: 'Evaluate review coverage',
+      if: "steps.target.outputs.found == 'true' && steps.target.outputs.draft == 'false'",
+      uses: 'deepseek-harness/deepseek-harness-check@master',
+      env: { CHECK_MODE: 'report', MERGE_POLICY_LANGUAGE: 'en' },
+      with: {
+        check: 'review',
+        token: readTokenExpression,
+        'base-branch': '${{ steps.target.outputs.base_branch }}',
+        'head-sha': '${{ steps.target.outputs.head_sha }}',
+        'pr-number': '${{ steps.target.outputs.pull_number }}',
+        'pr-author': '${{ steps.target.outputs.pr_author }}',
+        'publish-check-run': 'false',
+      },
+    })
+    expect(JSON.stringify(job)).not.toMatch(/"(?:permission-)?(?:statuses|checks)":/u)
+  })
+})
+
+describe('Weighted approval credentials', () => {
+  const workflows = [
+    ['.github/workflows/weighted-approval.yml', 'reconcile-delegations'],
+    ['.github/workflows/weighted-approval-machine.yml', 'evaluate'],
+  ] as const
+
+  it.each(workflows)('%s passes every action token explicitly and leaves the job token unset', (file, jobName) => {
+    const workflow = loadWorkflow(file)
+    expect(workflowTokenViolations(workflow)).toEqual([])
+    expect(JSON.stringify(workflow)).not.toContain('github.token')
+    expect(JSON.stringify(workflow)).not.toContain('GITHUB_TOKEN')
+
+    // Red controls: deleting an explicit token input must make the checker report the action's
+    // implicit `github.token` default, so the assertion above cannot pass after a regression.
+    const checkoutViolation = `${jobName}: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 must pass the read token explicitly`
+    expectImplicitDefaultDetected(workflow, jobName, (steps) => {
+      const step = steps.find(value => value.name === 'Check out trusted approval policy')
+      if (!isRecord(step) || !isRecord(step.with)) throw new TypeError('checkout step must define with')
+      delete step.with.token
+    }, checkoutViolation)
+    expectImplicitDefaultDetected(workflow, jobName, (steps) => {
+      removeWorkflowStep(steps, 'Require read token')
+    }, `${jobName}: missing read-token guard`)
+    expectImplicitDefaultDetected(workflow, jobName, (steps) => {
+      const last = steps.at(-1)
+      if (!isRecord(last) || !isRecord(last.env)) throw new TypeError('publisher step must define env')
+      last.env.GITHUB_TOKEN = '${{ github.token }}'
+    }, 'workflow must not reference the job token')
+
+    const widened = structuredClone(workflow)
+    widened.permissions = { contents: 'read' }
+    expect(workflowTokenViolations(widened)).toContain('workflow permissions must be empty')
+  })
+
+  it('detects a missing explicit read token on machine workflow Python setup', () => {
+    const workflow = loadWorkflow('.github/workflows/weighted-approval-machine.yml')
+    const setupViolation = 'evaluate: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 must pass the read token explicitly'
+    expectImplicitDefaultDetected(workflow, 'evaluate', (steps) => {
+      const step = steps.find(value => typeof value.uses === 'string' && value.uses.startsWith('actions/setup-python@'))
+      if (!isRecord(step) || !isRecord(step.with)) throw new TypeError('setup-python step must define with')
+      delete step.with.token
+    }, setupViolation)
+  })
+
+  it.each(workflows)('%s requests no check-run or commit-status permissions', (file) => {
+    expect(JSON.stringify(loadWorkflow(file))).not.toMatch(/"(?:permission-)?(?:statuses|checks)":/u)
+  })
+})
+
+describe('Plugin compatibility workflows', () => {
+  const CHECK_ACTION = 'deepseek-harness/deepseek-harness-check/plugin-compat@master'
+  const NODE_VERSION = '${{ env.PRIMARY_NODE_VERSION }}'
+  const ANALYZED_RUN = "github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && !contains(fromJSON('[\"skipped\", \"cancelled\", \"action_required\"]'), github.event.workflow_run.conclusion)"
+
+  /** The one step of a plugin-compat job, which calls the check action with a job command. */
+  function onlyStep(workflow: Record<string, unknown>, name: string): unknown {
+    const steps = workflowJob(workflow, name).steps
+    if (!Array.isArray(steps)) throw new TypeError(`plugin-compat job ${name} must define steps`)
+    expect(steps, `${name} must be one call of the check action`).toHaveLength(1)
+    return steps[0]
+  }
+
+  it('emits declarations from the pull request commits and analyzes them with the check action, read-only and without secrets', () => {
+    const analysis = loadWorkflow('.github/workflows/plugin-compat.yml')
+    if (!isRecord(analysis.on)) throw new TypeError('plugin-compat workflow must define events')
+    expect(analysis.name).toBe('plugin-compat')
+    expect(analysis['run-name']).toBe('plugin-compat:${{ github.event.pull_request.number }}')
+    expect(Object.keys(analysis.on)).toEqual(['pull_request'])
+    expect(workflowEvent(analysis, 'pull_request').types).toEqual(['opened', 'synchronize', 'reopened', 'edited', 'ready_for_review'])
+    expect(analysis.permissions).toEqual({ contents: 'read' })
+    // A no-op edit (title or body) gets a group of its own, so it never cancels a running analysis.
+    expect(analysis.concurrency).toEqual({
+      'group': "plugin-compat-${{ github.event.pull_request.number }}${{ github.event.action == 'edited' && github.event.changes.base.ref.from == null && format('-edit-{0}', github.run_id) || '' }}",
+      'cancel-in-progress': true,
+    })
+    expect(JSON.stringify(analysis)).not.toContain('secrets.')
+
+    const types = workflowJob(analysis, 'types')
+    expect(types).toMatchObject({
+      'name': 'declarations',
+      'if': "!github.event.pull_request.draft && (github.event.action != 'edited' || github.event.changes.base.ref.from != null)",
+      'timeout-minutes': 30,
+      'strategy': { 'fail-fast': false, 'matrix': { side: ['before', 'after'] } },
+    })
+    // The typecheck runs on the 8-vCPU Blacksmith runner or the 16-core hosted runner; the self-hosted pool is never selected.
+    for (const [mode, runner] of [['blacksmith', 'blacksmith-8vcpu-ubuntu-2404'], ['selfhosted', 'dsh-ubuntu-24-04-16core'], ['', 'dsh-ubuntu-24-04-16core']] as const) {
+      expect(evaluateRunsOn(types['runs-on'], { vars: { DSH_CI_FAILOVER_LINUX: mode } }), `types runner for "${mode}"`).toBe(runner)
+    }
+    expect(onlyStep(analysis, 'types')).toEqual({ uses: CHECK_ACTION, with: { 'command': 'declarations', 'side': '${{ matrix.side }}', 'node-version': NODE_VERSION } })
+
+    const analyze = workflowJob(analysis, 'analyze')
+    expect(analyze).toMatchObject({ 'needs': 'types', 'if': "${{ !cancelled() && needs.types.result != 'skipped' }}", 'timeout-minutes': 45 })
+    // Each analysis worker needs more heap than the 8 GB hosted runner's default allows.
+    for (const [mode, runner] of [['blacksmith', 'blacksmith-4vcpu-ubuntu-2404'], ['selfhosted', 'dsh-ubuntu-24-04-16core'], ['', 'dsh-ubuntu-24-04-16core']] as const) {
+      expect(evaluateRunsOn(analyze['runs-on'], { vars: { DSH_CI_FAILOVER_LINUX: mode } }), `analyze runner for "${mode}"`).toBe(runner)
+    }
+    expect(onlyStep(analysis, 'analyze')).toEqual({ uses: CHECK_ACTION, with: { 'command': 'community', 'node-version': NODE_VERSION } })
+  })
+
+  it('publishes both reports and prunes previews with the check action after an analysis run completes', () => {
+    const publisher = loadWorkflow('.github/workflows/plugin-compat-publish.yml')
+    if (!isRecord(publisher.on)) throw new TypeError('plugin-compat-publish workflow must define events')
+    expect(publisher.name).toBe('plugin-compat-publish')
+    expect(Object.keys(publisher.on)).toEqual(['workflow_run', 'schedule'])
+    expect(workflowEvent(publisher, 'workflow_run')).toEqual({ workflows: ['plugin-compat'], types: ['completed'] })
+    // Each job declares its own permissions; contents: write creates the preview commits and refs.
+    expect(publisher.permissions).toEqual({})
+    expect(publisher).not.toHaveProperty('concurrency')
+    // The only repository variable is the workflow-level compiler switch every workflow carries; no job reads one.
+    expect(JSON.stringify(publisher.jobs)).not.toContain('vars.')
+
+    // Runs that analyzed nothing (skipped, superseded, awaiting approval) leave the comments alone.
+    const publish = workflowJob(publisher, 'publish')
+    expect(publish).toMatchObject({
+      'if': ANALYZED_RUN,
+      'permissions': { 'contents': 'write', 'pull-requests': 'write', 'actions': 'read' },
+      'concurrency': { 'group': 'plugin-compat-publish-${{ github.event.workflow_run.display_title }}', 'cancel-in-progress': false },
+      'runs-on': 'ubuntu-24.04',
+      'timeout-minutes': 15,
+    })
+    expect(onlyStep(publisher, 'publish')).toEqual({ uses: CHECK_ACTION, with: { 'command': 'publish', 'node-version': NODE_VERSION } })
+
+    // The plugin index secrets live in a default-branch-only environment and reach only the internal job's action call.
+    const internal = workflowJob(publisher, 'internal')
+    expect(internal).toMatchObject({
+      'if': `false && ${ANALYZED_RUN}`,
+      'environment': 'plugin-compat-internal',
+      'permissions': { contents: 'read', actions: 'read' },
+      'runs-on': ['self-hosted', 'linux', 'x64', 'vm-backup'],
+      'timeout-minutes': 30,
+    })
+    expect(internal).not.toHaveProperty('concurrency')
+    expect(onlyStep(publisher, 'internal')).toEqual({
+      uses: CHECK_ACTION,
+      with: {
+        'command': 'internal',
+        'node-version': NODE_VERSION,
+        'plugin-index-url': '${{ secrets.PLUGIN_COMPAT_INDEX_URL }}',
+        'gitlab-host': '${{ secrets.PLUGIN_COMPAT_GITLAB_HOST }}',
+        'gitlab-token': '${{ secrets.PLUGIN_COMPAT_GITLAB_TOKEN }}',
+      },
+    })
+    expect(JSON.stringify(publisher).match(/secrets\./gu)).toHaveLength(3)
+
+    // A failed internal job is still published, so its comment reports the failure; the comment publishes in a group of its own.
+    const publishInternal = workflowJob(publisher, 'publish-internal')
+    expect(publishInternal).toMatchObject({
+      'needs': 'internal',
+      'if': "${{ !cancelled() && needs.internal.result != 'skipped' }}",
+      'permissions': publish.permissions,
+      'concurrency': { 'group': 'plugin-compat-publish-internal-${{ github.event.workflow_run.display_title }}', 'cancel-in-progress': false },
+      'runs-on': publish['runs-on'],
+      'timeout-minutes': publish['timeout-minutes'],
+    })
+    expect(publishInternal).not.toHaveProperty('environment')
+    expect(onlyStep(publisher, 'publish-internal')).toEqual({
+      uses: CHECK_ACTION,
+      with: { 'command': 'publish-internal', 'node-version': NODE_VERSION, 'internal-result': '${{ needs.internal.result }}' },
+    })
+
+    // The daily run only deletes expired preview refs, with the contents token alone.
+    const prune = workflowJob(publisher, 'prune-previews')
+    expect(prune).toMatchObject({ if: "github.event_name == 'schedule'", permissions: { contents: 'write' } })
+    expect(onlyStep(publisher, 'prune-previews')).toEqual({ uses: CHECK_ACTION, with: { 'command': 'prune', 'node-version': NODE_VERSION } })
   })
 })
 
@@ -1805,7 +2722,7 @@ describe('npm release workflows', () => {
       && step.run.includes('release:publish') ? [step.run] : [])
     expect(publications).toHaveLength(1)
     expect(publications[0]).toContain('--from dist/npm-entry')
-    expect(workflowJob(loadWorkflow('.github/workflows/release-publish.yml'), 'pack').needs).toBe('cua-helper-macos')
+    expect(workflowJob(loadWorkflow('.github/workflows/release-publish.yml'), 'pack').needs).toEqual(['cua-helper-macos', 'cua-helper-windows'])
   })
 
   it('checks the repository npm identity without requiring organization access or an environment secret override', () => {
@@ -1899,6 +2816,29 @@ describe('Git hooks', () => {
       expect(pairing).toMatchObject({ exclude: ['.agents/notes/archived/**'] })
     }
   })
+
+  it('repeats the pre-commit whitespace check in CI over the pull request range, with the history that range needs', () => {
+    const preCommit = loadWorkflow('lefthook.yml')['pre-commit']
+    if (!isRecord(preCommit) || !Array.isArray(preCommit.jobs)) throw new TypeError('lefthook must define pre-commit jobs')
+    expect(preCommit.jobs).toContainEqual({ name: 'whitespace (staged)', run: 'git diff --cached --check' })
+
+    const { steps } = workflowJob(loadWorkflow('.github/workflows/ci.yml'), 'node-24')
+    if (!Array.isArray(steps)) throw new TypeError('node-24 must define steps')
+    const names = steps.map((step: unknown) => isRecord(step) ? step.name ?? step.uses : undefined)
+    const whitespace = names.indexOf('Check whitespace in the pull request\'s changes')
+    expect(steps[whitespace]).toEqual({
+      name: 'Check whitespace in the pull request\'s changes',
+      env: {
+        BASE_SHA: '${{ github.event.pull_request.base.sha }}',
+        HEAD_SHA: '${{ github.event.pull_request.head.sha }}',
+      },
+      run: 'git diff --check "$BASE_SHA...$HEAD_SHA"',
+    })
+    // The merge base can be any number of commits behind either tip, and the check needs no installed dependency.
+    expect(names[whitespace - 1]).toMatch(/^actions\/checkout@/)
+    expect(steps[whitespace - 1]).toMatchObject({ with: { 'fetch-depth': 0 } })
+    expect(whitespace).toBeLessThan(names.indexOf('Install (immutable)'))
+  })
 })
 
 function loadWorkflow(path: string): Record<string, unknown> {
@@ -1967,7 +2907,9 @@ describe('Policy workflows', () => {
 
   it.each(workflows)('%s runs each check from master and reads its mode from a repository variable', (file, jobs) => {
     const workflow = loadWorkflow('.github/workflows/' + file)
-    expect(Object.keys(workflow).filter(key => key !== 'name')).toEqual(['on', 'permissions', 'concurrency', 'jobs'])
+    expect(Object.keys(workflow).filter(key => key !== 'name')).toEqual(['on', 'permissions', 'concurrency', 'env', 'jobs'])
+    // The experimental compiler switch, which every workflow file carries, is the only workflow-level variable.
+    expect(workflow.env).toEqual({ DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER: '${{ vars.DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER }}' })
     const events = workflow.on
     if (!isRecord(events)) throw new TypeError(`${file} must declare events`)
     expect(events).not.toHaveProperty('pull_request')
@@ -1993,20 +2935,6 @@ describe('Policy workflows', () => {
     expect(events.push.branches).toEqual(branches)
   })
 
-  it('decides the review verdict in one Approve Check job that can publish the check run', () => {
-    const workflow = loadWorkflow('.github/workflows/pr-check-after-approve.yml')
-    if (!isRecord(workflow.jobs)) throw new TypeError('the workflow must define jobs')
-    expect(Object.keys(workflow.jobs)).toEqual(['approve'])
-    const job = workflow.jobs.approve
-    if (!isRecord(job) || !isRecord(job.permissions)) throw new TypeError('the approve job must declare permissions')
-    expect(job.name).toBe('Approve Check')
-    expect(job.permissions.checks).toBe('write')
-    const check = stepsOf(job).find(step => typeof step.uses === 'string' && step.uses.startsWith('deepseek-harness/deepseek-harness-check@'))
-    if (check === undefined || !isRecord(check.env)) throw new TypeError('the job must run the check action with env')
-    expect(String(check.env.CHECK_MODE)).toContain('vars.MERGE_POLICY_HEAD_DIFF')
-    expect(JSON.stringify(workflow)).not.toContain('MERGE_POLICY_REVIEW')
-  })
-
   it('keeps the pre-merge build behind the merge step, which honours the mode on its failures', () => {
     const steps = stepsOf(workflowJob(loadWorkflow('.github/workflows/pr-check-on-head-branch.yml'), 'pre-merge'))
     const merge = steps.findIndex(step => step.id === 'merge')
@@ -2027,5 +2955,33 @@ describe('Policy workflows', () => {
     // The script annotates its own failures; the step keeps a mode-aware guard for a check that crashes.
     expect(run).toContain('exited without reporting')
     expect(run).toContain('"$CHECK_MODE" = block')
+  })
+
+  it('keeps Approve Check on the head-diff check without publishing a review check run', () => {
+    const workflow = loadWorkflow('.github/workflows/pr-check-after-approve.yml')
+    if (!isRecord(workflow.jobs)) throw new TypeError('the workflow must define jobs')
+    expect(Object.keys(workflow.jobs)).toEqual(['approve'])
+    const job = workflow.jobs.approve
+    if (!isRecord(job)) throw new TypeError('the workflow must define the approve job')
+    expect(job.name).toBe('Approve Check')
+    expect(job.if).toBe("${{ vars.MERGE_POLICY_HEAD_DIFF != '' && vars.MERGE_POLICY_HEAD_DIFF != 'off' }}")
+    expect(job.permissions).toBeUndefined()
+    const steps = stepsOf(job)
+    expect(steps.some(step => typeof step.uses === 'string' && step.uses.startsWith('actions/create-github-app-token@'))).toBe(false)
+    const check = stepsOf(job).find(step => typeof step.uses === 'string' && step.uses.startsWith('deepseek-harness/deepseek-harness-check@'))
+    if (check === undefined || !isRecord(check.env) || !isRecord(check.with)) throw new TypeError('the job must run the check action with env and inputs')
+    expect(check.uses).toBe('deepseek-harness/deepseek-harness-check@master')
+    expect(check.env).toEqual({ CHECK_MODE: '${{ vars.MERGE_POLICY_HEAD_DIFF }}' })
+    expect(check.with).toMatchObject({
+      check: 'head-diff',
+      'base-branch': '${{ github.event.pull_request.base.ref }}',
+      'head-sha': '${{ github.event.pull_request.head.sha }}',
+      'pr-number': '${{ github.event.pull_request.number }}',
+      'pr-author': '${{ github.event.pull_request.user.login }}',
+    })
+    const serialized = JSON.stringify(workflow)
+    expect(workflow.permissions).toEqual({ contents: 'read', 'pull-requests': 'read' })
+    expect(serialized).not.toContain('CHECK_TOKEN')
+    expect(serialized).not.toMatch(/"(?:permission-)?checks":/u)
   })
 })

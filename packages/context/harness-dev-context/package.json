@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-harness-dev-context",
   "description": "Model context naming the DeepSeek Harness checkout and Web GUI URL without letting either change the system prompt",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -50,6 +50,8 @@
     "@knyazevai/dsh-session": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
     "@knyazevai/dsh-system-prompt": "workspace:*",
-    "@knyazevai/dsh-web-app": "workspace:*"
+    "@knyazevai/dsh-web-app": "workspace:*",
+    "@knyazevai/dsh-tool-exec-host": "workspace:*",
+    "@knyazevai/dsh-working-directory": "workspace:*"
   }
 }

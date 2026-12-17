@@ -70,11 +70,11 @@ kind: "package-reference"
 
 ### 共享任务板
 
-任何成员都可以添加任务，包含标题、详情、对其他任务的可选依赖，以及可选的文件触及提示。只有其全部依赖完成后，任务才可 claim。
+任何成员都可以添加任务，包含标题、详情、对其他任务的可选依赖，以及可选的文件触及提示。只有 pending 且全部依赖完成的任务才可 claim。认领被拒绝时，`TEAM_TASK_BLOCKED` 会指出当前非 pending 状态或依赖未完成；仍先检查所有权。
 
 成员可认领任务开始工作、完成任务、释放任务或重新打开任务。根 agent 可将任务重新分配给自身或任意可达的可继续执行后代。其他成员自行认领任务。所有变更均采用比较并交换，过期更新无法覆盖较新的工作。
 
-当两个 in-progress 任务计划触及重叠路径时，文件提示会产生警告——它们绝不阻止任何操作。已删除任务保留在历史中，但从活动列表中消失。
+pending 和 in-progress 任务会提示与其他 in-progress 任务的写入范围重叠。completed 和 deleted 任务不再返回重叠警告。警告不会阻止操作。已删除任务保留在历史中，但从活动列表中消失。
 
 ### 等待与中断
 
@@ -105,7 +105,7 @@ kind: "package-reference"
 - **显式权限。** 每个服务方法都接收确切的 live 调用方 `Agent`；任务 owner 或 Lead 可以变更任务，只有 Lead 可以 reassign。
 - **超出上限时明确失败。** `maxTasks` 是经过校验的部署值，耗尽时报告类型化错误，而不是复用 id。
 
-[仅等待收件箱的决策](../../../.agents/notes/implemented/simplification/2026-10-29-inbox-only-agent-wait.zh.md)区分任务提交与 Agent 输入等待。
+任务提交与 Agent 输入等待保持分离；[`wait_agent`](../../subagent/tool-subagent-control/README.zh.md#wait_agent) 仅等待调用者的收件箱。
 
 ### 源码地图
 
@@ -158,12 +158,11 @@ Team 在激活前要求 `sessionPersistence` 可用。`Service.init` 等待 `age
 <a id="further-exploration"></a>
 ## 进一步探索
 
-当包级约定不够用时阅读以下页面。它们从共享子系统类型逐步进入工具表面与设计背后的决策。
+当包级约定不够用时阅读以下页面。它们从共享子系统类型逐步进入工具表面、subagent 运行时与升级指南。
 
 - [Agent Teams 子系统](../../../docs/subsystems/agent-team.zh.md)——持久 Team 类型与 `ctx.agentTeams` 服务 API。
 - [tool-agent-team 包](../tool-agent-team/README.zh.md) — 任务工具和共享任务板策略。
 - [Subagent 运行时](../../subagent/subagent/README.zh.md)——teammate 使用的可继续子级、消息、中断与生命周期。
-- [subagent teammate Agent Note](../../../.agents/notes/implemented/architecture/2026-10-15-agent-teams-as-subagents.zh.md)——为何 teammate 是subagent，以及 Team 保留了什么。
 - [升级指南](../../../docs/upgrade-guide/v0.2.1-rc.2/agent-team-subagents/guide.zh.md)——已移除的 Team 工具、服务方法与配置键的替代方式。
 
 -----

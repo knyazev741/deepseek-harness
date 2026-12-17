@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import AgentRegistry from '@knyazevai/dsh-agent'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import LlmRuntime, { createToolResultMessage, createUserMessage, type ToolCallId, type ReasoningEffortId, createMessage, createSystemMessage } from '@knyazevai/dsh-llm'
 import type { Message, ToolSchema } from '@knyazevai/dsh-llm'
@@ -24,13 +25,15 @@ import type {
   StoredImageAttachment,
 } from '@knyazevai/dsh-attachment'
 import { LocalCredentialProvider } from '@knyazevai/dsh-credentials-local'
-import SessionStore, { type SessionId } from '@knyazevai/dsh-session'
+import { type SessionId } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
 import DeepSeekLlmApiExtensionRegistry from '@knyazevai/dsh-deepseek-llm-api-extensions'
 import * as PluginPackageInventoryDeepSeek from '@knyazevai/dsh-plugin-package-inventory-deepseek'
 import * as SessionLogDeepSeek from '@knyazevai/dsh-session-log-deepseek'
 import * as LlmDeepSeek from '@knyazevai/dsh-llm-deepseek-api-key'
 import type { Options as Config } from '@knyazevai/dsh-llm-deepseek'
 import DeepSeekAuth from '@knyazevai/dsh-deepseek-auth'
+import { createLiveSession } from '@knyazevai/dsh-agent-loop-testkit'
 import type { WireRequest } from '../src/wire-types.ts'
 import { assemble, type AssembledResult } from './assemble.ts'
 
@@ -230,10 +233,11 @@ describe.skipIf(!process.env.DEEPSEEK_API_KEY)('llm-deepseek e2e (real API)', ()
     }
   })
 
-  it('accepts the session-log and plugin-package request extension fields', async () => {
+  it('accepts subagent headers alongside the session-log and plugin-package request fields', async () => {
     const ctx = new Context()
     contexts.push(ctx)
     await ctx.plugin(Loader)
+    await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(AgentRegistry)
     await ctx.plugin(LlmRuntime)
@@ -243,7 +247,11 @@ describe.skipIf(!process.env.DEEPSEEK_API_KEY)('llm-deepseek e2e (real API)', ()
     await ctx.plugin(PluginPackageInventoryDeepSeek)
     await ctx.plugin(DeepSeekAuth)
     await ctx.plugin(LlmDeepSeek, { baseURL: Protocol.PUBLIC_BASE_URL, thinking: 'disabled' })
-    const session = ctx.sessions.create(brandString<SessionId>('real-extension-fields'))
+    const parent = await createLiveSession(ctx, { id: brandString<SessionId>('real-subagent-header-parent') })
+    const session = await createLiveSession(ctx, {
+      id: brandString<SessionId>('real-extension-fields'),
+      meta: { origin: 'subagent', parentSession: parent.id },
+    })
     session.append('turn/start', { turn: 1 })
 
     const result = await assemble(ctx, {

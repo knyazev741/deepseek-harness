@@ -2,7 +2,7 @@
 /** Dormant saved layouts expose only provider metadata, with in-window stores authoritative. */
 import { afterEach, expect, it, vi } from 'vitest'
 import type { SessionId } from '@knyazevai/dsh-session/types'
-import type { TabRecord } from '@knyazevai/dsh-client-ui-dockkit'
+import type { TabRecord } from '@knyazevai/dsh-client-ui-dockkit/client'
 import { SidebarTabInventory } from '../src/client/tab-inventory.ts'
 import { sidebarPersistence } from '../src/client/persistence.ts'
 

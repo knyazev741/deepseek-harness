@@ -8,7 +8,7 @@ import { resolvePersistentExecution } from './configuration.ts'
 export interface Config {
   /** Worker invocation in the subprocess world; omitted selects the local carrier. */
   launch?: LaunchConfig
-  /** per-call uses fresh async function bodies; vm-script uses VM contexts; persistent-in-memory retains a REPL per owner. */
+  /** persistent-in-memory, the default, retains a REPL per owner; per-call uses fresh async function bodies; vm-script uses VM contexts. */
   executionMode?: 'per-call' | 'persistent-in-memory' | 'vm-script'
   /** Retain a Script process and context per stateOwner; only supported with executionMode: vm-script. */
   scriptPersistence?: boolean
@@ -17,6 +17,15 @@ export interface Config {
    * omitted, it is `SCOPED_REPL_BY_DEFAULT` from configuration.ts, currently true, with persistent-in-memory and false otherwise.
    */
   replScoped?: boolean
+  /**
+   * Restrict the program-visible API surface in VM-backed modes (`scoped-repl`, `repl`, `vm-script`) by
+   * exposing only ECMAScript built-ins, standard timers, `console`, `inspect`, `Image`, and host bindings,
+   * rejecting `import`/`import()` (unless satisfied by a runner `ProgramImportHandler`), and disabling
+   * string/Wasm code generation in `scoped-repl` and `vm-script`. This is not a security isolation boundary
+   * (host functions share the process, and OS file/process access is enforced by `sandbox`).
+   * Unsupported with `executionMode: per-call` (rejects at load).
+   */
+  disableNodeApi?: boolean
   /** Default elapsed deadline, including nested tool and approval waits. */
   timeoutMs?: number
   /** Maximum numeric elapsed budget accepted by resolve. */
@@ -39,9 +48,10 @@ export interface Config {
 export type ResolvedConfig = Required<Config>
 /** Loader defaults for the Node PTC provider. */
 export const NodeConfig: z<Config> = z.object({
-  executionMode: z.union([z.const('per-call'), z.const('persistent-in-memory'), z.const('vm-script')]).default('per-call'),
+  executionMode: z.union([z.const('per-call'), z.const('persistent-in-memory'), z.const('vm-script')]).default('persistent-in-memory'),
   scriptPersistence: z.boolean().default(false),
   replScoped: z.boolean(),
+  disableNodeApi: z.boolean().default(false),
   timeoutMs: z.number().default(120_000),
   maxTimeoutMs: z.number().default(600_000),
   maxOutputBytes: z.number().default(67_108_864),
@@ -73,6 +83,7 @@ export function resolveReplScoped(config: Pick<Config, 'executionMode' | 'replSc
 export function validateConfig(config: ResolvedConfig): void {
   if (config.scriptPersistence && config.executionMode !== 'vm-script') throw new Error('ptc-runtime-node: scriptPersistence requires executionMode: vm-script')
   if (config.replScoped && config.executionMode !== 'persistent-in-memory') throw new Error('ptc-runtime-node: replScoped requires executionMode: persistent-in-memory')
+  if (config.disableNodeApi && config.executionMode === 'per-call') throw /* plain-error: plugin load-time config validation matching sibling checks. */ new Error('ptc-runtime-node: disableNodeApi is not supported with executionMode: per-call')
   for (const [key, value] of Object.entries(config)) {
     if (typeof value === 'number' && (!Number.isFinite(value) || value <= 0)) throw new Error(`ptc-runtime-node: ${key} must be positive and finite`)
   }

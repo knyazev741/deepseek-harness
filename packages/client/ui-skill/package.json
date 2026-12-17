@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-client-ui-skill",
   "description": "Web skill references and the dedicated skill tool row",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -65,8 +65,8 @@
     "@knyazevai/dsh-session": "workspace:*",
     "@testing-library/react": "^16.3.3",
     "@deepseek-ai/cordis": "workspace:~",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "@knyazevai/dsh-client-ui-sidebar-right": "workspace:*",
     "@knyazevai/dsh-util-values": "workspace:*",
     "@knyazevai/dsh-util-workspace-path": "workspace:*",

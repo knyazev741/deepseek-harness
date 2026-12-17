@@ -14,7 +14,7 @@ import type { Context as ClientContext } from '@deepseek-ai/cordis'
 // Type-only: the root `main` keyed slot the page registers into, declared by
 // ui-layout with the panel id brand, and the `sidebar.panellist` list the
 // entry registers into, declared by ui-sidebar.
-import type { HostObservable } from '@knyazevai/dsh-client-ui-slots'
+import type { HostObservable } from '@knyazevai/dsh-client-ui-slots/client'
 import type { MainPanelId } from '@knyazevai/dsh-client-ui-layout/client'
 import type {} from '@knyazevai/dsh-client-ui-sidebar/client'
 import type {} from '@knyazevai/dsh-client-ui-renderer/client'
@@ -22,6 +22,7 @@ import type {} from '@knyazevai/dsh-client-ui-renderer/client'
 import type {} from '@knyazevai/dsh-api-remote-access/client'
 // Type-only: the ctx.remote Context merge and the forwarded-event key face.
 import type {} from '@knyazevai/dsh-api-remotes/client'
+import { installPluginReference } from './plugin-reference.ts'
 // Type-only: the forwarded events' own declaration (`$on`'s key face resolves
 // through the owning package's client-safe types subpath).
 import type {} from '@knyazevai/dsh-plugin-manager/types'
@@ -29,7 +30,6 @@ import { PluginManagerPage } from './PluginManagerPage.tsx'
 import { createPluginHeaderRef } from './header-scroll.ts'
 import { PluginRefreshToast, type PluginRefreshToastFace } from './PluginRefreshToast.tsx'
 import { PluginsPanelIcon } from './PluginsPanelIcon.tsx'
-import { PluginsSettingsLink, type PluginsSettingsLinkInjected } from './PluginsSettingsLink.tsx'
 import { configLedgerSource } from './config-ledger.ts'
 import { tabLedgerSource } from './tab-ledger.ts'
 import { PluginManagerController } from './manager-store.ts'
@@ -57,6 +57,10 @@ declare module '@deepseek-ai/cordis' {
        * @param packageName - npm package name of the bundle.
        */
       openBundle(packageName: string): void
+      /** Open a registered built-in settings page.
+       * @param id Registration id of the settings item.
+       */
+      openItem(id: string): void
       /** Open the Plugins main list without opening a dialog or changing the current Session. */
       openList(): void
     }
@@ -72,7 +76,7 @@ export type {
   PluginConfigViewProps, PluginDetailProps, PluginPackageRef, PluginRowRef, PluginsSubject,
 } from './slot-contract.ts'
 
-declare module '@knyazevai/dsh-client-ui-slots' {
+declare module '@knyazevai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** Plugin manager tab copy. */
     'pluginManager': PluginManagerLocaleKey
@@ -97,6 +101,7 @@ export const inject = ['slots', 'locale', 'remote', 'remote.pluginManager', 'rem
 export function apply(ctx: ClientContext): void {
   ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'ui-plugin-manager: dictionaries')
   const t = ctx.locale.bind(NS)
+  installPluginReference(ctx, t)
   const controller = new PluginManagerController(ctx)
   ctx.effect(() => () => { controller.dispose() }, 'ui-plugin-manager: controller')
   ctx.provide('pluginChanges', { bundle: packageName => controller.observeChanges(packageName) })
@@ -147,6 +152,7 @@ export function apply(ctx: ClientContext): void {
           'plugins.add.actions': { kind: 'list', scope: 'root' },
           'plugins.tab': { kind: 'list', scope: 'root' },
           'plugins.item': { kind: 'list', scope: 'root' },
+          'plugins.item.control': { kind: 'keyed', scope: 'root' },
           'plugins.bundle.activation': { kind: 'keyed', scope: 'root' },
           'plugins.bundle.config': { kind: 'keyed', scope: 'root' },
           'plugins.row.config': { kind: 'keyed', scope: 'root' },
@@ -165,6 +171,10 @@ export function apply(ctx: ClientContext): void {
       }
       const disposeNavigation = ctx.reflect.provide('pluginNavigation', {
         openList,
+        openItem: (id: string) => {
+          openList()
+          instance.actions.setView({ kind: 'item', id })
+        },
         openBundle: (packageName: string) => {
           ctx.layout.selectPanel(PANEL_ID)
           instance.actions.setTab('installed')
@@ -172,14 +182,6 @@ export function apply(ctx: ClientContext): void {
         },
       })
       yield () => { void disposeNavigation() }
-      // Settings lists one entry that leads here.
-      yield ctx.slots.inject('settings.section', () => ctx.slots.register({
-        name: 'settings.section',
-        id: PANEL_ID,
-        order: 15,
-        label: () => t('settingsEntry'),
-        inject: (): PluginsSettingsLinkInjected => ({ openPlugins: openList }),
-      }, PluginsSettingsLink))
     })
     yield ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
       name: 'sidebar.panellist',

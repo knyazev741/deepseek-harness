@@ -2,9 +2,11 @@ import { describe, expect, it, onTestFinished } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { createUserMessage } from '@knyazevai/dsh-llm'
 import type { ContextFormed, ContextSnapshotSection } from '@knyazevai/dsh-llm'
-import SessionStore, { type SessionId } from '@knyazevai/dsh-session'
+import { type SessionId } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
 import { RuntimeContextProjection } from '../src/runtime-context.ts'
 import { brandString } from '@knyazevai/dsh-brand'
+import { createLiveSession, MemorySessionDataService } from '@knyazevai/dsh-agent-loop-testkit'
 
 declare module '@knyazevai/dsh-llm' {
   interface MessageSourceMap {
@@ -25,7 +27,8 @@ async function harness() {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
   await ctx.plugin(SessionStore)
-  return { ctx, session: ctx.sessions.create(brandString<SessionId>('runtime-context-replay')) }
+  await ctx.plugin(MemorySessionDataService)
+  return { ctx, session: await createLiveSession(ctx, { id: brandString<SessionId>('runtime-context-replay') }) }
 }
 
 function contextMessage(text: string, contributions?: readonly ContextSnapshotSection[]) {
@@ -60,7 +63,7 @@ describe('RuntimeContextProjection', () => {
       },
     })
 
-    const other = ctx.sessions.create(brandString<SessionId>('runtime-context-other'))
+    const other = await createLiveSession(ctx, { id: brandString<SessionId>('runtime-context-other') })
     other.append('user/message', contextMessage('other'), { surfaceOp: 'append' })
     expect(projection.project(sections('retained'))).toBeUndefined()
   })

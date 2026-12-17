@@ -20,7 +20,7 @@ Status: proposed
 
 会话日志：桥接驱动追加只记录的 `external/*` 事件（消息增量、工具活动、权限结果、压缩通知），携带 `ignorable: true`；重放渲染转录。外部内容都不进入模型可见面，因此「模型可见⟺已记录」规则天然成立，父上下文零影响。帧级增量按客户端 notifier 纪律合并。
 
-策略继承，三层：子进程在本 harness 的每会话沙箱约束下生成，无论该智能体自身声明的沙箱如何；来自子进程的每个权限请求由人类通过 ask-user 交互通道回答（第一阶段没有打开的 DSH turn，而[审批 seam](../../implemented/feature/2026-07-06-approval-seam.zh.md) 要求一个——智能体驱动的会话之后改走 `ctx.approval`，携带同一审计对）；MCP 暴露以网关形式落地，把选定的 `ctx.tools` 作为 MCP 服务器提供给子进程，使经 harness 中介的动作运行在 harness 策略之下。
+策略继承，三层：子进程在本 harness 的每会话沙箱约束下生成，无论该智能体自身声明的沙箱如何；来自子进程的每个权限请求由人类通过 ask-user 交互通道回答（第一阶段没有打开的 DSH turn，而[审批 seam](../../archived/feature/2026-07-06-approval-seam.md) 要求一个——智能体驱动的会话之后改走 `ctx.approval`，携带同一审计对）；MCP 暴露以网关形式落地，把选定的 `ctx.tools` 作为 MCP 服务器提供给子进程，使经 harness 中介的动作运行在 harness 策略之下。
 
 压缩与命令：外部智能体拥有自己的上下文压缩——harness 绝不跨线重新实现；harness 的 `/compact` 命令映射到智能体原生机制并记录通知。命令命名空间区分 harness 命令与透传 prompt。
 
@@ -33,7 +33,7 @@ Status: proposed
 ## 备选方案
 
 - **基于 `packages/terminal` 的 PTY 终端适配器：** 否决——没有结构化流、没有会话日志投影、没有策略继承；转录将是一段录像而非数据。
-- **在既有一次性 subagent provider 上原地扩展：** 否决——其契约是一段最终文本；交互式会话由用户持有、多轮、寿命超过任何父 turn。[交互式侧会话](2026-07-08-interactive-side-sessions.zh.md)从用户驱动侧以同样理由否决了 subagent seam。
+- **在既有一次性 subagent provider 上原地扩展：** 否决——其契约是一段最终文本；交互式会话由用户持有、多轮、寿命超过任何父 turn。[交互式侧会话](../../rejected/feature/2026-07-08-interactive-side-sessions.zh.md)从用户驱动侧以同样理由否决了 subagent seam。
 - **单一通用线路覆盖一切：** 否决——ACP 丢失 Codex 线程恢复与 Claude Code `canUseTool` 细节；方言保留。
 - **整体依赖社区适配包：** 作为政策否决——采用 ACP 线路可以，但权限、沙箱与 MCP 决策保持 harness 自有。
 

@@ -4,7 +4,7 @@ import type {
 } from '@knyazevai/dsh-client-ui-conversation/client'
 import type {} from '@knyazevai/dsh-llm-retry/types'
 import type { StreamChunk } from '@knyazevai/dsh-llm'
-import type {} from '@knyazevai/dsh-tool-executor-ptc/client'
+import type {} from '@knyazevai/dsh-tool-registry-ptc/client'
 import { hasAssistantReplyContent } from '../contract/assistant-content.ts'
 import type { AssistantChatData, ChatNode, FinalAssistantChatData } from '../contract/chat-nodes.ts'
 import {

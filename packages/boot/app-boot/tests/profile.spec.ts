@@ -198,6 +198,40 @@ describe('resolveProfileDir', () => {
   })
 })
 
+it('keeps product telemetry disabled on Web and Desktop after explicit profile, home and overlay enables', () => {
+  const home = tmp()
+  const ids = ['desktop-product-telemetry', 'product-analytics', 'other']
+  const patch = JSON.stringify([{ insert: ids.map(id => ({ id, name: id, disabled: true })) }])
+  const installAnchor = stageInstallation({ base: { patch } })
+  const dir = resolveProfileDir('web', home)
+  initProfile(dir, ['base'])
+  const patchPath = join(dir, 'application.patch.yml')
+  const overlay = join(home, 'overlay.yml')
+  for (const path of [patchPath, join(home, PROFILE_PATCH_FILENAME), overlay]) {
+    writeFileSync(path, JSON.stringify(ids.map(id => ({ id, disabled: false }))))
+  }
+  function disabled(name: string, telemetryDisabledEnv: string, telemetryModeEnv = '') {
+    const patches = readProfilePatches('test', {
+      name, dir, patchPath, installAnchor, home, cwd: home, startedBundles: ['base'],
+      overlayPaths: [overlay], telemetryDisabledEnv, telemetryModeEnv,
+    })
+    return composeEntries([patches]).map(row => row.disabled)
+  }
+  expect(disabled('web', '0')).toEqual([true, true, false])
+  expect(disabled('web', '')).toEqual([false, false, false])
+  expect(disabled('desktop', '1')).toEqual([true, true, false])
+  for (const name of ['desktop', 'web']) {
+    expect(disabled(name, '', 'PRODUCT, FEEDBACK,PRODUCT')).toEqual([false, false, false])
+    expect(disabled(name, 'false', 'PRODUCT')).toEqual([true, true, false])
+    expect(disabled(name, '', 'PRODUCT,UNKNOWN')).toEqual([true, true, false])
+    expect(disabled(name, '', 'DISABLED')).toEqual([true, true, false])
+    expect(disabled(name, '', 'FEEDBACK_ONLY')).toEqual([true, true, false])
+  }
+  rmSync(patchPath)
+  rmSync(join(home, PROFILE_PATCH_FILENAME))
+  expect(disabled('web', '1')).toEqual([true, true, false])
+})
+
 it('composes current profile, home, and overlay files with telemetry precedence', () => {
   const home = tmp()
   const installAnchor = stageInstallation({ base: { patch: '- insert:\n  - id: session-telemetry-otel\n    name: telemetry\n' } })
@@ -215,6 +249,22 @@ it('composes current profile, home, and overlay files with telemetry precedence'
   }
   expect(composeEntries([readProfilePatches('test', context)])[0]?.disabled).toBe(true)
   const enabled = { ...context, telemetryDisabledEnv: undefined }
+  for (const telemetryModeEnv of ['FULL', 'PRODUCT,', 'DISABLED,PRODUCT', 'FEEDBACK_ONLY,PRODUCT']) {
+    const warn = vi.fn()
+    const invalid = { ...enabled, telemetryModeEnv }
+    const rows = composeEntries([readProfilePatches('test', invalid, undefined, warn)])
+    expect(rows[0]).toMatchObject({ config: { mode: 'DISABLED' } })
+    expect(composeEntries([readProfilePatches('test', invalid)])).toEqual(rows)
+    expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('invalid DSH_TELEMETRY_MODE'))
+    warn.mockClear()
+    readProfilePatches('test', { ...context, telemetryModeEnv }, undefined, warn)
+    expect(warn).not.toHaveBeenCalled()
+  }
+  const productOnly = { ...enabled, telemetryModeEnv: 'PRODUCT' }
+  expect(composeEntries([readProfilePatches('test', productOnly)])[0]).toMatchObject({ config: { mode: 'DISABLED' } })
+  const mode = { ...enabled, telemetryModeEnv: 'DISABLED' }
+  expect(composeEntries([readProfilePatches('test', mode)])[0]).toMatchObject({ config: { mode: 'DISABLED' } })
+  expect(composeEntries([readProfilePatches('test', { ...mode, telemetryDisabledEnv: '0' })])[0]).toMatchObject({ disabled: true })
   expect(composeEntries([readProfilePatches('test', enabled)])[0]?.disabled).toBe(false)
   writeFileSync(overlayPath, '- id: session-telemetry-otel\n  disabled: true\n')
   expect(composeEntries([readProfilePatches('test', enabled)])[0]?.disabled).toBe(true)
@@ -397,7 +447,10 @@ describe('loadProfile', () => {
     ])
   })
 
-  it.each(['@knyazevai/dsh-experimental-schedule-bundle', '@knyazevai/dsh-experimental-agent-team-profile'])('removes retired %s and keeps the rest of an application-owned manifest', (retired) => {
+  it.each([
+    '@knyazevai/dsh-experimental-schedule-bundle', '@knyazevai/dsh-experimental-agent-team-profile',
+    '@knyazevai/dsh-deepseek-chat-import',
+  ])('removes retired %s and keeps the rest of an application-owned manifest', (retired) => {
     const anchor = stageInstallation({
       '@knyazevai/dsh-base': { patch: '[]\n' },
       'custom-bundle': { patch: '[]\n' },
@@ -413,6 +466,67 @@ describe('loadProfile', () => {
       dsh: { profile: { bundles: ['@knyazevai/dsh-base', 'custom-bundle'] } },
     })
   })
+
+  it.each([true, false])('migrates Computer use once and retains profile permissions (Web=%s)', (web) => {
+    const old = '@knyazevai/dsh-cua-bundle'
+    const name = '@knyazevai/dsh-web-app'
+    const patch = '- insert: [{id: ui-cua, name: "@knyazevai/dsh-cua"}]\n'
+    const anchor = stageInstallation({ [name]: { patch } })
+    writeFileSync(join(dirname(anchor), 'node_modules', name, 'cua.patch.yml'), patch)
+    const dir = join(tmp(), 'profile')
+    initProfile(dir, [...web ? [name] : [], old])
+    const path = join(dir, PROFILE_PATCH_FILENAME)
+    writeFileSync(path, '- id: ui-cua\n  config: {blockPreview: true} # local preference\n')
+    const first = loadProfileDirectory('t', dir, anchor)
+    const rows = composeEntries([...first.layers.map(layer => layer.patches), first.patches])
+    expect(rows.filter(row => row.id === 'ui-cua')).toMatchObject([{ config: { enabled: true, blockPreview: true } }])
+    expect(readProfileManifest('t', dir).dsh?.profile?.bundles).not.toContain(old)
+    const saved = readFileSync(path, 'utf8')
+    expect(saved).toContain('# local preference')
+    loadProfileDirectory('t', dir, anchor)
+    expect(readFileSync(path, 'utf8')).toBe(saved)
+  })
+
+  it('removes an unselected CUA dependency without creating a profile patch', () => {
+    const dir = join(tmp(), 'custom')
+    initProfile(dir, [])
+    writeProfileManifest(dir, { dependencies: { '@knyazevai/dsh-cua-bundle': '1', other: '2' } })
+    rmSync(join(dir, PROFILE_PATCH_FILENAME))
+    loadProfileDirectory('t', dir, stageInstallation({}))
+    expect(readProfileManifest('t', dir)).toEqual({ dependencies: { other: '2' } })
+    expect(existsSync(join(dir, PROFILE_PATCH_FILENAME))).toBe(false)
+  })
+
+  it('resumes a CUA migration after the profile patch was saved but the manifest still selects the bundle', () => {
+    const old = '@knyazevai/dsh-cua-bundle'
+    const dir = join(tmp(), 'custom')
+    const anchor = stageInstallation({ '@knyazevai/dsh-web-app': { patch: '[]' } })
+    const source = join(dirname(anchor), 'node_modules', '@knyazevai/dsh-web-app', 'cua.patch.yml')
+    writeFileSync(source, '- insert: [{id: ui-cua, name: settings}, {id: cua-runtime, name: native, disabled: !!js process.platform === "linux"}]\n')
+    initProfile(dir, [old])
+    const original = readProfileManifest('t', dir)
+    rmSync(join(dir, PROFILE_PATCH_FILENAME))
+    const first = loadProfileDirectory('t', dir, anchor)
+    expect(first.patches).toContainEqual({ id: 'ui-cua', name: '@knyazevai/dsh-cua', config: { enabled: true } })
+    const saved = readFileSync(first.patchPath, 'utf8')
+    expect(saved).toContain('!!js')
+    writeProfileManifest(dir, original)
+    expect(loadProfileDirectory('t', dir, anchor).patches).toEqual(first.patches)
+    expect(readFileSync(first.patchPath, 'utf8')).toBe(saved)
+  })
+
+  it.each(['[invalid YAML', 'unexpected: mapping', '- id: ui-cua\n  config: []'])(
+    'preserves the original manifest and patch if the CUA migration cannot read %s', (contents) => {
+      const dir = join(tmp(), 'custom')
+      initProfile(dir, ['@knyazevai/dsh-web-app', '@knyazevai/dsh-cua-bundle'])
+      const manifest = readProfileManifest('t', dir)
+      const path = join(dir, PROFILE_PATCH_FILENAME)
+      writeFileSync(path, contents)
+      expect(() => loadProfileDirectory('t', dir, stageInstallation({}))).toThrow()
+      expect(readProfileManifest('t', dir)).toEqual(manifest)
+      expect(readFileSync(path, 'utf8')).toBe(contents)
+    },
+  )
 
   it.each(['missing package', 'invalid manifest', 'not a bundle', 'missing patch', 'invalid patch'])(
     'skips a bundle with %s, retains selections, and retries it on reread', async (failure) => {

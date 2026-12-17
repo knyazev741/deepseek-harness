@@ -2,8 +2,8 @@ import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import { Context } from '@deepseek-ai/cordis'
 import AgentRegistry from '@knyazevai/dsh-agent'
 import type { Agent } from '@knyazevai/dsh-agent'
-import { unsupportedModel, unsupportedInbox } from '@knyazevai/dsh-agent-loop-testkit'
-import { Session, type SessionId } from '@knyazevai/dsh-session'
+import { createUnpublishedSession, MemorySessionDataService, unsupportedModel, unsupportedInbox, registerTestAgent } from '@knyazevai/dsh-agent-loop-testkit'
+import { type SessionId } from '@knyazevai/dsh-session'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BrowserSessionError, SessionResources } from '../src/index.ts'
 import type { BrowserSessionErrorCode } from '../src/index.ts'
@@ -18,11 +18,12 @@ function browserError(code: BrowserSessionErrorCode, message: string) {
 async function fixture() {
   const ctx = new Context()
   contexts.push(ctx)
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
   async function owner(id: string) {
     const fiber = ctx.plugin(() => {})
-    const session = Session.create(brandString<SessionId>(id))
+    const session = await createUnpublishedSession(ctx, { id: brandString<SessionId>(id) })
     const agent: Agent = {
       id: session.id, session, ctx: fiber.ctx, options: {}, status: 'idle',
       model: unsupportedModel(),
@@ -31,7 +32,7 @@ async function fixture() {
       runMaintenance: task => task(new AbortController().signal),
       whenIdle: () => Promise.resolve(undefined),
     }
-    const unregister = ctx.agents.register(agent)
+    const unregister = registerTestAgent(ctx, agent)
     await unregister
     return { agent, async dispose() { await fiber.dispose(); await unregister() } }
   }

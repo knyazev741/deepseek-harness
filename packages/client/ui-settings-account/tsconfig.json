@@ -30,6 +30,9 @@
       "path": "../ui-renderer"
     },
     {
+      "path": "../ui-responsive"
+    },
+    {
       "path": "../ui-slots"
     },
     {
@@ -49,6 +52,9 @@
     },
     {
       "path": "../ui-chat/tsconfig.client.json"
+    },
+    {
+      "path": "../ui-conversation/tsconfig.client.json"
     },
     {
       "path": "../ui-layout"

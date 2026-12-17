@@ -10,8 +10,10 @@ import { loadOverlayPatches } from '@knyazevai/dsh-app-boot'
 import WorkspaceFiles, { type WorkspaceFileScope } from '@knyazevai/dsh-api-workspace-files'
 import OfficeKit from '@knyazevai/dsh-office-kit'
 import * as DocumentPreview from '@knyazevai/dsh-client-ui-sidebar-documentpreview'
-import SessionStore, { type SessionId } from '@knyazevai/dsh-session'
+import { type SessionId } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
+import { MemorySessionDataService, createLiveSession } from '@knyazevai/dsh-agent-loop-testkit'
 import SandboxPolicyService from '@knyazevai/dsh-sandbox-policy'
 import LocalFileSystem from '@knyazevai/dsh-fs-local'
 import { FsError } from '@knyazevai/dsh-fs'
@@ -51,7 +53,8 @@ it('loads the shipped Office rows with separately patched settings and authorize
   ], (message) => { throw new Error(message) }).data
   expect(configured.find(row => row.id === 'ui-sidebar-documentpreview')!.config).toEqual(clientConfig)
   await writeFile(configPath, JSON.stringify([
-    { name: '@knyazevai/dsh-session' },
+    { name: '@knyazevai/dsh-agent-loop-testkit' },
+    { name: '@knyazevai/dsh-session-store' },
     { name: '@knyazevai/dsh-session-projection' },
     { name: '@knyazevai/dsh-sandbox-policy', config: { workspaceRoot: directory } },
     { name: '@knyazevai/dsh-fs-local', config: { cwd: directory } },
@@ -76,7 +79,8 @@ it('loads the shipped Office rows with separately patched settings and authorize
   ctx.loader.builtins.include = Include
   // Loader's native imports must share the test's source-plane Service classes.
   const modules = new Map<string, unknown>([
-    ['@knyazevai/dsh-session', SessionStore],
+    ['@knyazevai/dsh-agent-loop-testkit', MemorySessionDataService],
+    ['@knyazevai/dsh-session-store', SessionStore],
     ['@knyazevai/dsh-session-projection', SessionProjectionRegistry],
     ['@knyazevai/dsh-sandbox-policy', SandboxPolicyService],
     ['@knyazevai/dsh-fs-local', LocalFileSystem],
@@ -101,7 +105,7 @@ it('loads the shipped Office rows with separately patched settings and authorize
   expect(preview.office.get()).toEqual({ maxCachedEntries: 3, maxCachedBytes: 8192, maxPending: 8, maxReaders: 32 })
 
   const id = brandString<SessionId>('office-loader')
-  const session = ctx.sessions.create(id, { meta: { cwd: directory } })
+  const session = await createLiveSession(ctx, { id, meta: { cwd: directory } })
   const lookup = ctx.typert.lookups.get('workspaceFileScope')!
   const scope = await lookup.resolve(id) as WorkspaceFileScope | undefined
   if (scope === undefined) throw new Error('Expected the Session workspace scope')

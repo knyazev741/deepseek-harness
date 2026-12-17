@@ -1,9 +1,9 @@
 /** Create a plugin through the existing Creator flow from the Add plugin menu. */
-import { useEffect } from 'react'
+import { useCallback, useEffect } from 'react'
 import type { SnapshotStore } from '@knyazevai/dsh-client-store'
-import type { InjectFace, PropsLocale, PropsRuntime } from '@knyazevai/dsh-client-ui-slots'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@knyazevai/dsh-client-ui-slots/client'
 import type {} from '@knyazevai/dsh-client-ui-plugin-manager/client'
-import { IconAgentPresetOutlineRegular, MenuItemButton } from '@knyazevai/dsh-client-ui-primitives'
+import { IconAgentPresetOutlineRegular, MenuItemButton } from '@knyazevai/dsh-client-ui-primitives/client'
 import type { AgentPresetSettingsState } from './settings-store.ts'
 import css from './CreatePluginMenuItem.module.css'
 
@@ -35,12 +35,13 @@ export function CreatePluginMenuItem({
   if (roster.status === 'idle' || roster.status === 'loading') description = t('createPluginChecking')
   else if (roster.status === 'error' || roster.status === 'unavailable') description = t('createPluginUnavailable')
   else if (!enabled) description = t('createPluginMissing')
+  const onSelect = useCallback((): void => {
+    onDismiss()
+    startCreatorDraft()
+  }, [onDismiss, startCreatorDraft])
 
   return (
-    <MenuItemButton icon={<IconAgentPresetOutlineRegular size={14} />} disabled={!enabled} onSelect={() => {
-      onDismiss()
-      startCreatorDraft()
-    }}>
+    <MenuItemButton icon={<IconAgentPresetOutlineRegular size={14} />} disabled={!enabled} onSelect={onSelect}>
       <span className={css.copy}>
         <span>{t('createPlugin')}</span>
         <span className={css.description} title={description}>{description}</span>

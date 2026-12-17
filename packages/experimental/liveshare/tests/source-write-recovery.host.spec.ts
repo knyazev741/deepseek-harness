@@ -15,7 +15,8 @@ import { Peer } from '@knyazevai/dsh-client-connection'
 import RemoteAccessService from '@knyazevai/dsh-api-remote-access'
 import { randomUUID } from 'node:crypto'
 import { createScope } from '@knyazevai/dsh-scope'
-import { Session, type SessionId, SESSION_FORMAT_VERSION } from '@knyazevai/dsh-session'
+import { type SessionId, SESSION_FORMAT_VERSION } from '@knyazevai/dsh-session'
+import { MemorySessionDataService, createUnpublishedSession } from '@knyazevai/dsh-agent-loop-testkit'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -84,10 +85,11 @@ async function host(options: HostOptions = {}) {
   }] }))
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(RemoteAccessService)
-  const session = Session.create(brandString<SessionId>('source'), [], {
+  const session = await createUnpublishedSession(ctx, { id: brandString<SessionId>('source'), seed: [], header: {
     version: SESSION_FORMAT_VERSION, id: brandString<SessionId>('source'), cwd: root, createdAt: 0, isSeeded: false,
-  })
+  } })
   let registrations = 0
   const tools = {
     get: () => ({ execute: () => Promise.resolve({ path: root }), parameters: {} }),

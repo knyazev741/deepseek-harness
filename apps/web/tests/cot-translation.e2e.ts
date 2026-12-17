@@ -5,7 +5,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { pluginRecordOf, SessionSeq, type SessionEvent } from '@knyazevai/dsh-session'
+import { SessionSeq, type SessionEvent } from '@knyazevai/dsh-session'
+import { pluginRecordOf } from '@knyazevai/dsh-session-store'
 import { chromium, type Browser } from 'playwright'
 import { expect, it, onTestFailed, onTestFinished } from 'vitest'
 import {

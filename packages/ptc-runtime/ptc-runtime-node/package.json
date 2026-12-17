@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-ptc-runtime-node",
   "description": "Node PTC execution with async function, REPL, scoped REPL and VM Script evaluators and optional retained state",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -63,6 +63,7 @@
     "@deepseek-ai/cordis": "workspace:~",
     "@knyazevai/dsh-ptc-runtime": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-timeout": "workspace:*",
     "@knyazevai/dsh-fs": "workspace:*",
     "@knyazevai/dsh-subprocess": "workspace:*",
@@ -72,6 +73,8 @@
     "@knyazevai/dsh-subprocess-local": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
     "@knyazevai/dsh-sandbox-local": "workspace:*",
-    "@knyazevai/dsh-attachment": "workspace:*"
+    "@knyazevai/dsh-attachment": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*",
+    "@knyazevai/dsh-agent-loop-testkit": "workspace:*"
   }
 }

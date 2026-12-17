@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-experimental-inspector-profile",
   "description": "Optional Web bundle for raw Session logs and Chat node inspection",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "icon": "./icon.svg",
   "publishConfig": {
     "access": "public"
@@ -42,6 +42,7 @@
     }
   },
   "dependencies": {
+    "@knyazevai/dsh-client-ui-slot-inspector": "workspace:*",
     "@knyazevai/dsh-experimental-inspector": "workspace:*",
     "@knyazevai/dsh-experimental-session-inspector": "workspace:*",
     "@knyazevai/dsh-experimental-client-ui-stats": "workspace:*"

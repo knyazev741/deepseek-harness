@@ -6,7 +6,7 @@
  */
 
 import type {} from '@knyazevai/dsh-fs'
-import type { Context } from '@deepseek-ai/cordis'
+import { FiberState, type Context, type Fiber } from '@deepseek-ai/cordis'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { resolve } from 'node:path'
 import { QueryActivity } from './query-activity.ts'
@@ -18,11 +18,15 @@ import type { Agent, AgentHandle } from '@knyazevai/dsh-agent'
 import { admitEncodedImages, type EncodedImageAttachment, type ImageAttachmentRef } from '@knyazevai/dsh-attachment'
 import { createUserMessage, type ReasoningEffortId, type ContentBlock, type LlmRuntime } from '@knyazevai/dsh-llm'
 import type { SessionId, SessionLogOffset } from '@knyazevai/dsh-session'
-import type {} from '@knyazevai/dsh-working-directory'
+import { canonicalClientTimeZone } from '@knyazevai/dsh-util-time'
+import { WorkingDirectoryError } from '@knyazevai/dsh-working-directory'
+import type { WorkingDirectoryService } from '@knyazevai/dsh-working-directory'
 import type {} from '@knyazevai/dsh-user-approval'
 import type {} from '@knyazevai/dsh-permission-presets'
 
 import type {} from '@knyazevai/dsh-schedule'
+import type {} from '@knyazevai/dsh-mcp-manager'
+import type {} from '@knyazevai/dsh-agent-preset-registry'
 import type { SubagentRunEndInfo } from '@knyazevai/dsh-subagent'
 import DeepSeekAuth from '@knyazevai/dsh-deepseek-auth'
 import * as LlmDeepSeek from '@knyazevai/dsh-llm-deepseek-api-key'
@@ -47,10 +51,34 @@ import type {
   SubagentStartedNotification,
 } from '@knyazevai/dsh-sdk-protocol'
 
+declare module '@knyazevai/dsh-llm' {
+  interface MessageSourceMap {
+    /** SDK prompt with its canonical user time zone, when one was reported or sampled. */
+    'sdk-user': { kind: 'user'; clientTimeZone?: string }
+  }
+}
+
 interface SessionRecord {
   handle: AgentHandle
   /** Latest live failure not superseded by a subsequently committed terminal. */
   failure: { readonly error: unknown; readonly atOffset: SessionLogOffset } | undefined
+  /** When the registry dropped this Agent while the server still held its handle, and the first plugin unloading at that time. */
+  disposal: { readonly at: Date; readonly origin: string | undefined } | undefined
+}
+
+/** A process event observed by the hosting plugin entry. */
+export interface RuntimeProcessEvent {
+  /** Event name and, for a failure, the first line of its message. */
+  readonly description: string
+  readonly at: Date
+}
+
+/** What the hosting plugin entry observes about the runtime that surrounds the server. */
+export interface RuntimeObservation {
+  /** Whether disposal of the whole runtime is in progress, which ends every plugin in the process. */
+  unloading(): boolean
+  /** The last process event recorded before that disposal began; an observation, not an established cause. */
+  lastProcessEvent(): RuntimeProcessEvent | undefined
 }
 
 function encodedImage(block: SessionPromptParams['contentBlocks'][number]): block is SdkEncodedImageBlock {
@@ -73,10 +101,34 @@ async function durablePromptContent(ctx: Context, blocks: SessionPromptParams['c
     : block)
 }
 
+/**
+ * Resolve the canonical zone recorded on one SDK prompt.
+ * An explicit zone must canonicalize; an omitted zone samples this process at call time.
+ * @param requested - caller-reported zone, or undefined to sample the process zone.
+ * @returns the canonical zone, or undefined when the sampled process zone is absent or unusable.
+ * @throws TypeError naming the rejected explicit value and the accepted formats.
+ */
+function promptTimeZone(requested: string | undefined): string | undefined {
+  if (requested !== undefined) {
+    const canonical = canonicalClientTimeZone(requested)
+    if (canonical === undefined) {
+      throw new TypeError(`timeZone must be UTC or a valid IANA Area/Location name: ${JSON.stringify(requested)}`)
+    }
+    return canonical
+  }
+  // ICU reports an unknown TZ as undefined, Etc/Unknown, or an offset such as +00:00 for TZ=GMT.
+  const sampled = new Intl.DateTimeFormat().resolvedOptions().timeZone as string | undefined
+  return sampled === undefined ? undefined : canonicalClientTimeZone(sampled)
+}
+
 /** Deployment-specific status mapping for SDK turn and subagent outcomes. */
 export interface HarnessSdkJsonRpcServerOptions {
   /** Report max-token termination as an accepted result instead of an infrastructure error. */
   maxTokensAsSuccess?: boolean
+  /** Runtime state that a liveness failure reports; without it the failure makes no statement about the runtime. */
+  runtime?: RuntimeObservation
+  /** Longest `initialize` wait, in milliseconds, for startup work that finishes after Loader settlement; omission or `0` skips it. */
+  startupWaitMs?: number
 }
 
 function successStatus(reason: string, options: HarnessSdkJsonRpcServerOptions): 'ok' | 'error' {
@@ -106,6 +158,9 @@ export class HarnessSdkJsonRpcServer {
   private readonly disposers: (() => void)[] = []
   private shutdownTask: Promise<Record<string, never>> | undefined
   private shuttingDown = false
+  private readonly unloading = new Set<Fiber>()
+  /** Name of the plugin whose unload began while no other was in progress; overlapping unloads can make it an unrelated plugin. */
+  private unloadOrigin: string | undefined
   private initialized = false
   private approvalRequests = false
   private readonly lifetime = new AbortController()
@@ -179,6 +234,19 @@ export class HarnessSdkJsonRpcServer {
       if (record?.handle.agent !== agent) return
       record.failure = { error, atOffset: agent.session.seq }
     }))
+    this.disposers.push(ctx.on('agent/disposed', ({ agent }) => {
+      const record = this.sessions.get(agent.session.id)
+      if (record?.handle.agent === agent) record.disposal = { at: new Date(), origin: this.unloadOrigin }
+    }))
+    this.disposers.push(ctx.on('internal/status', (fiber, previous) => {
+      if (fiber.state === FiberState.UNLOADING) {
+        if (this.unloading.size === 0) this.unloadOrigin = fiber.name
+        this.unloading.add(fiber)
+      } else if (previous === FiberState.UNLOADING) {
+        this.unloading.delete(fiber)
+        if (this.unloading.size === 0) this.unloadOrigin = undefined
+      }
+    }))
     this.disposers.push(ctx.on('agent/status', ({ agent, status }) => {
       this.transport.notify('session.status', { sessionId: String(agent.session.id), status })
     }))
@@ -212,7 +280,8 @@ export class HarnessSdkJsonRpcServer {
   }
 
   /**
-   * Validate and configure the SDK route, mounting the DeepSeek fallback only when unowned.
+   * Validate and configure the SDK route, mounting the DeepSeek fallback only when unowned, then hold the answer for
+   * startup work for at most the configured `startupWaitMs`.
    * @param params - SDK handshake parameters.
    * @returns server identity for the handshake.
    */
@@ -256,6 +325,7 @@ export class HarnessSdkJsonRpcServer {
       ...reasoningEffort === undefined ? {} : { reasoningEffort },
       ...params.maxTokens === undefined ? {} : { maxTokens: params.maxTokens },
     })
+    await this.awaitStartup()
     this.cwd = cwd
     this.provider = provider
     this.model = model
@@ -269,12 +339,30 @@ export class HarnessSdkJsonRpcServer {
   }
 
   /**
+   * Wait, for at most `startupWaitMs`, for startup work that finishes after Loader settlement, so its results reach the
+   * first prompt: MCP manager servers in their first connection attempt. An exhausted budget logs the work still
+   * pending and returns; that work keeps running and its results join later requests.
+   */
+  private async awaitStartup(): Promise<void> {
+    const timeoutMs = this.options.startupWaitMs
+    const manager = this.ctx.get('mcpManager')
+    if (manager === undefined || timeoutMs === undefined || timeoutMs === 0) return
+    const pending = await manager.whenSettled(AbortSignal.timeout(timeoutMs))
+    if (pending.length > 0) {
+      this.ctx.logger.warn(`sdk-jsonrpc-server: initialize continues after ${String(timeoutMs)} ms while MCP servers are still connecting: ${pending.join(', ')}`)
+    }
+  }
+
+  /**
    * Queue one identified prompt without assigning later activity to it.
-   * @param params - target session and user content.
+   * The message records the explicit or sampled canonical zone; an unusable sampled zone records none.
+   * @param params - target session, user content, and optional user time zone.
    * @returns the durable message identity.
+   * @throws TypeError before Session creation when an explicit time zone is not UTC or IANA Area/Location.
    */
   async prompt(params: SessionPromptParams): Promise<SessionPromptResult> {
     if (!this.initialized) throw new Error('SDK server is not initialized')
+    const clientTimeZone = promptTimeZone(params.timeZone)
     const rec = await this.getOrCreateSession(params.sessionId)
     this.lifetime.signal.throwIfAborted()
     // An agent-loop-only reload disposes the loop's agents while this record
@@ -288,7 +376,7 @@ export class HarnessSdkJsonRpcServer {
     this.assertLiveAgent(rec, params.sessionId)
     const message = createUserMessage({
       content,
-      source: { kind: 'user' },
+      source: clientTimeZone === undefined ? { kind: 'user' } : { kind: 'user', clientTimeZone },
     })
     rec.handle.agent.followup(message)
     return { messageId: message.id }
@@ -296,13 +384,16 @@ export class HarnessSdkJsonRpcServer {
 
   /**
    * Dispatch text as a Desktop-style input; native commands own Session state changes.
-   * @param params - ordered content blocks and receiving Session.
+   * Only the prompt branch records the time zone; native commands do not, matching Desktop command input.
+   * @param params - ordered content blocks, receiving Session, and optional prompt time zone.
    * @returns a prompt receipt or native command acknowledgment; command activity completes by notification.
+   * @throws TypeError before routing when an explicit time zone is not UTC or IANA Area/Location.
    * @throws on runtime failure; a recognized command failure never falls back to a prompt.
    */
   async query(params: SessionQueryParams): Promise<SessionQueryResult> {
     if (!this.initialized) throw new Error('SDK server is not initialized')
     if (this.shuttingDown) throw new Error('SDK server is shutting down')
+    if (params.timeZone !== undefined) promptTimeZone(params.timeZone)
     const text = params.contentBlocks.find(block => block.type === 'text')
     if (text?.text.trim().startsWith('/')) {
       const commands = this.ctx.get('commands')
@@ -341,6 +432,7 @@ export class HarnessSdkJsonRpcServer {
     const receipt = await this.prompt({
       sessionId: params.sessionId,
       contentBlocks: params.contentBlocks,
+      ...params.timeZone === undefined ? {} : { timeZone: params.timeZone },
     })
     return { kind: 'prompt', ...receipt }
   }
@@ -424,10 +516,27 @@ export class HarnessSdkJsonRpcServer {
     return this.sessions.get(root.session.id)?.handle.agent === root
   }
 
+  /** Reject a retained record whose Agent left the registry, naming what the server observed. */
   private assertLiveAgent(rec: SessionRecord, sessionId: string): void {
-    if (this.ctx.agents.get(rec.handle.agent.id) !== rec.handle.agent) {
-      throw new Error(`session agent was disposed outside the server: ${sessionId}`)
+    // Root disposal also unloads the registry; reading it as optional keeps one failure for both stages.
+    if (this.ctx.get('agents')?.get(rec.handle.agent.id) === rec.handle.agent) return
+    throw new Error(`session agent was disposed outside the server: ${sessionId}; ${this.disposalContext(rec)}`)
+  }
+
+  private disposalContext(rec: SessionRecord): string {
+    const runtime = this.options.runtime
+    if (runtime?.unloading()) {
+      const event = runtime.lastProcessEvent()
+      return event === undefined
+        ? 'the runtime is shutting down; no process event was observed before teardown'
+        : `the runtime is shutting down; last process event before teardown: ${event.description} at ${event.at.toISOString()}`
     }
+    if (this.shuttingDown) return 'the SDK server is shutting down'
+    // Runtime disposal removes this server's listeners before the Agent leaves, so a record exists only here.
+    const at = rec.disposal === undefined ? '' : ` at ${rec.disposal.at.toISOString()}`
+    const running = runtime === undefined ? '' : ' while the runtime keeps running'
+    const origin = rec.disposal?.origin ? `; first plugin unloading at that time: "${rec.disposal.origin}"` : ''
+    return `the agent loop was unloaded${at}${running}${origin}`
   }
 
   /**
@@ -437,7 +546,7 @@ export class HarnessSdkJsonRpcServer {
    */
   async getWorkingDirectory(params: SessionWorkingDirectoryParams): Promise<SessionWorkingDirectoryResult> {
     const agent = await this.workingDirectoryAgent(params.sessionId)
-    return { cwd: await this.ctx.workingDirectory.ensure(agent) }
+    return { cwd: await this.workingDirectory().ensure(agent) }
   }
 
   /**
@@ -447,7 +556,23 @@ export class HarnessSdkJsonRpcServer {
    */
   async setWorkingDirectory(params: SessionWorkingDirectorySetParams): Promise<SessionWorkingDirectoryResult> {
     const agent = await this.workingDirectoryAgent(params.sessionId)
-    return { cwd: await this.ctx.workingDirectory.set(agent, params.path) }
+    return { cwd: await this.workingDirectory().set(agent, params.path) }
+  }
+
+  /**
+   * Read the Session directory service for one call, so its reload leaves this server and its handshake mounted.
+   * @returns the service the composition currently provides.
+   * @throws WorkingDirectoryError `WORKING_DIRECTORY_UNAVAILABLE` while no provider is mounted.
+   */
+  private workingDirectory(): WorkingDirectoryService {
+    const service = this.ctx.get('workingDirectory')
+    if (service === undefined) {
+      throw new WorkingDirectoryError(
+        'working-directory: the service is not mounted; retry after it reloads, or add the working-directory plugin to the profile',
+        'WORKING_DIRECTORY_UNAVAILABLE',
+      )
+    }
+    return service
   }
 
   private async workingDirectoryAgent(sessionId: string): Promise<Agent> {
@@ -524,14 +649,21 @@ export class HarnessSdkJsonRpcServer {
       case 'initialize':
         return this.initialize(params as unknown as InitializeParams)
       case 'session/prompt':
+        if (params?.timeZone !== undefined && typeof params.timeZone !== 'string') {
+          throw new TypeError('session/prompt timeZone must be a string')
+        }
         return this.prompt(params as unknown as SessionPromptParams)
       case 'session/query': {
         if (typeof params?.sessionId !== 'string' || params.sessionId.length === 0
-          || Object.keys(params).some(key => key !== 'sessionId' && key !== 'contentBlocks')) {
-          throw new TypeError('session/query requires only a non-empty sessionId and contentBlocks')
+          || Object.keys(params).some(key => key !== 'sessionId' && key !== 'contentBlocks' && key !== 'timeZone')) {
+          throw new TypeError('session/query requires a non-empty sessionId and contentBlocks, with an optional timeZone')
+        }
+        if (params.timeZone !== undefined && typeof params.timeZone !== 'string') {
+          throw new TypeError('session/query timeZone must be a string')
         }
         return this.query({
           sessionId: brandString<SessionId>(params.sessionId), contentBlocks: queryContent(params.contentBlocks),
+          ...params.timeZone === undefined ? {} : { timeZone: params.timeZone },
         })
       }
       case 'session/resume': {
@@ -600,10 +732,10 @@ export class HarnessSdkJsonRpcServer {
     if (resume && (await this.ctx.get('sessionPersistence')?.stat(brandString<SessionId>(sessionId)))?.header.origin === 'subagent') {
       throw new Error(`subagent session "${sessionId}" cannot be resumed directly; resume its root session instead`)
     }
-    // No preset composition: this server's compositions keep the model-facing
-    // rows in the host plane, so this agent reads them from the global layer. A
-    // deployment that configures a roster has to join one here first
-    // (@knyazevai/dsh-agent-preset-registry README, "Composing a child agent").
+    // A profile without the preset registry keeps the model-facing rows in the
+    // host plane, and this Agent reads them from the global layer.
+    const presets = this.ctx.get('agentPresets')
+    const createdPreset = presets === undefined || resume ? undefined : (await presets.resolve()).id
     const agentOptions = {
       provider: this.provider,
       model: this.model,
@@ -613,11 +745,14 @@ export class HarnessSdkJsonRpcServer {
     // The header records the canonical spelling of the configured directory; see SessionHeader.cwd.
     const fs = this.ctx.get('fs')
     const cwd = fs === undefined ? this.cwd : fs.processPath(await fs.resolve(this.cwd))
+    const meta = createdPreset === undefined ? { cwd } : { cwd, agentPreset: createdPreset }
     const handle = await (resume ? this.ctx.agents.resume({
       resumeSessionId: brandString<SessionId>(sessionId),
       agentOptions,
       // The initialized route replaces the restored Session's model selection.
-      setup: (_agentCtx, agent) => {
+      setup: async (agentCtx, agent) => {
+        // A Session that records no preset joins the registry default.
+        await presets?.mount(agentCtx, presets.presetForSession(agent.session) ?? undefined)
         if (permissionMode !== undefined && permissions !== undefined) {
           permissions.set(agent.session, permissionMode)
         }
@@ -632,10 +767,11 @@ export class HarnessSdkJsonRpcServer {
       },
     }) : this.ctx.agents.create({
       sessionId: brandString<SessionId>(sessionId),
-      meta: { cwd },
+      meta,
       agentOptions,
+      setup: async (agentCtx) => { await presets?.mount(agentCtx, createdPreset) },
     }))
-    const rec: SessionRecord = { handle, failure: undefined }
+    const rec: SessionRecord = { handle, failure: undefined, disposal: undefined }
     this.sessions.set(sessionId, rec)
     return rec
   }

@@ -6,6 +6,9 @@
 - id: fs
   name: '@knyazevai/dsh-fs-local'
 
+- id: session-data-persisted
+  name: '@knyazevai/dsh-session-data-persisted'
+
 - id: session-projections
   name: '@knyazevai/dsh-session-projection'
 
@@ -15,8 +18,8 @@
 - id: tools
   name: '@knyazevai/dsh-tools'
 
-- id: tool-executor-native
-  name: '@knyazevai/dsh-tool-executor-native'
+- id: tool-registry-native
+  name: '@knyazevai/dsh-tool-registry-native'
 
 - id: subprocess
   name: '@knyazevai/dsh-subprocess-local'

@@ -1,12 +1,14 @@
 import { Context } from '@deepseek-ai/cordis'
 import AgentRegistry from '@knyazevai/dsh-agent'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
-import { unsupportedInbox } from '@knyazevai/dsh-agent-loop-testkit'
+import { createLiveSession, unsupportedInbox, registerTestAgent } from '@knyazevai/dsh-agent-loop-testkit'
 import type { Agent } from '@knyazevai/dsh-agent'
 import type { JobId, JobOutcome } from '@knyazevai/dsh-jobs'
 import LocalJobRegistry from '@knyazevai/dsh-jobs-local'
-import SessionStore from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
 import type { Session } from '@knyazevai/dsh-session'
+import { SessionId } from '@knyazevai/dsh-session'
 import { remoteErrorOf, remoteMethods } from '@knyazevai/dsh-typert-protocol'
 import type { InvocationDescriptor, InvocationParameterDescriptor } from '@knyazevai/dsh-typert-protocol'
 import TypertRegistry from '@knyazevai/dsh-typert-registry'
@@ -40,7 +42,7 @@ async function registerAgent(ctx: Context, session: Session): Promise<Agent> {
     status: 'idle',
     ctx,
   } as Agent
-  await ctx.agents.register(agent)
+  await registerTestAgent(ctx, agent)
   return agent
 }
 
@@ -52,13 +54,14 @@ async function harness(): Promise<{
 }> {
   const ctx = new Context()
   await ctx.plugin(SessionStore)
+  await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
   await ctx.plugin(LocalJobRegistry)
   ctx.jobs.attachController('kill-test')
   await ctx.plugin(TypertRegistry)
   await ctx.plugin(JobController, {})
-  const session = ctx.sessions.create()
+  const session = await createLiveSession(ctx, { id: SessionId('kill-harness-agent') })
   const agent = await registerAgent(ctx, session)
   return { ctx, session, agent, controller: ctx.jobController }
 }
@@ -196,7 +199,7 @@ describe('JobController.kill', () => {
     const { ctx, controller } = await harness()
     const task = producer('unowned work')
     const id = ctx.jobs.start(task.spec)
-    const cold = ctx.sessions.create()
+    const cold = await createLiveSession(ctx, { id: SessionId('kill-agentless-session') })
 
     expect(controller.kill({ sessionId: cold.id, jobId: id })).toEqual({ outcome: 'requested' })
   })
@@ -212,7 +215,7 @@ describe('JobController.kill', () => {
     const task = producer()
     const id = ctx.jobs.start({ ...task.spec, owner: agent.id })
     // The other session cannot see the owned job.
-    const other = ctx.sessions.create()
+    const other = await createLiveSession(ctx, { id: SessionId('kill-foreign-session') })
 
     expect(failureCode(() => controller.kill({ sessionId: other.id, jobId: id })))
       .toBe('job/not-found')
@@ -238,7 +241,7 @@ describe('JobController.kill', () => {
 
   it('kills a child session\'s own job from its list: the owner fence is the only access rule', async () => {
     const { ctx, controller } = await harness()
-    const child = ctx.sessions.create(undefined, { meta: { origin: 'subagent' } })
+    const child = await createLiveSession(ctx, { id: SessionId('kill-child-session'), meta: { origin: 'subagent' } })
     const childAgent = await registerAgent(ctx, child)
     const task = producer('child work')
     const id = ctx.jobs.start({ ...task.spec, owner: childAgent.id })

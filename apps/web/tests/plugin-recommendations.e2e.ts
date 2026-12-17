@@ -23,13 +23,14 @@ describe('official plugin recommendation in a conversation', () => {
 
   beforeAll(async () => {
     scaffold = await launchWebScaffold({ replayFixture: fixture, compareReplaySession: true,
-      profile: { packages: [{ dir: fileURLToPath(new URL('../../../packages/experimental/personalized-recommendations', import.meta.url)), enabled: true }] },
+      actionCards: true,
     })
     // The recorded conversation exercises voice input; unrelated installed plugins vary by Host.
     // Keep the real inventory read so accidental enablement still changes the observed selection.
     const listBundles = scaffold.ctx.pluginManager.listBundles.bind(scaffold.ctx.pluginManager)
     const catalog = vi.spyOn(scaffold.ctx.pluginManager, 'listBundles')
-      .mockImplementation(async () => (await listBundles()).filter(bundle => bundle.name === voiceBundle))
+      .mockImplementation(async (options?: Parameters<typeof listBundles>[0]) =>
+        (await listBundles(options)).filter(bundle => bundle.name === voiceBundle))
     restoreCatalog = () => { catalog.mockRestore() }
     browser = await chromium.launch()
     page = await newEnglishPage(browser)
@@ -91,7 +92,7 @@ describe('official plugin recommendation in a conversation', () => {
     expect(tripwire.pageErrors).toEqual([])
     expect(tripwire.warnings).toEqual([])
     if (scaffold.mode === 'replay') await assertFixtureInventory(directory, [
-      'session.v4.jsonl', 'offered.expected.md', 'dismissed.expected.md', 'system-prompt.expected.md', 'tool-schemas.expected.json',
+      'session.v4.jsonl', 'offered.expected.md', 'dismissed.expected.md',
     ])
   })
 })

@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-client-ui-workflow-run",
   "description": "Durable workflow-run Conversation Node and nested member disclosure for dsh web",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -75,6 +75,6 @@
     "@knyazevai/dsh-tool-workflow": "workspace:*",
     "@knyazevai/dsh-workflow": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~",
-    "react": "^18.2.0"
+    "react": "^19.3.1"
   }
 }

@@ -2,11 +2,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { Context } from '@deepseek-ai/cordis'
-import type { HostObservable } from '@knyazevai/dsh-client-ui-slots'
+import type { HostObservable } from '@knyazevai/dsh-client-ui-slots/client'
 import type { SessionId } from '@knyazevai/dsh-session/types'
 import type { SessionListState, SessionSummary } from '@knyazevai/dsh-api-session-controller/client'
 import type { WorkspaceId, WorkspaceSnapshot as WorkspaceListState, WorkspaceView } from '@knyazevai/dsh-api-workspace-controller/client'
-import { allowAllAccess, bindSnapshotSelector, makeTranslate } from '@knyazevai/dsh-client-test-runtime'
+import { allowAllAccess, bindSnapshotSelector, makeTranslate, responsiveHooks, themeHooks } from '@knyazevai/dsh-client-test-runtime'
 import { zh as commonZh } from '@knyazevai/dsh-client-locale/src/locales/zh.ts'
 import type { WorkspaceBrowserProps } from '../src/client/contract/slots.ts'
 import type { WorkspaceListPolicy, WorkspaceListView, WorkspaceSessionRowContext } from '../src/client/contract/contributions.ts'
@@ -19,10 +19,13 @@ import { zh } from '../src/client/locales.ts'
 afterEach(cleanup)
 
 const browserSeats = {
+  ...responsiveHooks(),
+  ...themeHooks(),
   useSectionScroller: () => ({ bindScrollerRef: () => {} }),
   useWorkspaceActionRequest: <T,>(select: (value: null) => T) => select(null),
   settleWorkspaceAction: () => {},
-  useContextMenuTarget: <T,>(select: (value: null) => T) => select(null),
+  useContextMenuOpener: <T,>(select: (value: null) => T) => select(null),
+  useHeaderActionCount: <T,>(select: (value: number) => T) => select(0),
   useContextMenu: () => ({ getTriggerProps: () => ({}) }),
   renderFactorySlot: () => null,
 } satisfies Partial<WorkspaceBrowserProps>

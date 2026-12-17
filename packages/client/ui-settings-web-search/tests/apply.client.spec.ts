@@ -2,7 +2,7 @@
 
 import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it, vi } from 'vitest'
-import { resolveSlotLabel } from '@knyazevai/dsh-client-ui-slots'
+import { resolveSlotLabel } from '@knyazevai/dsh-client-ui-slots/client'
 import { SlotRegistry } from '@knyazevai/dsh-client-ui-renderer/client'
 import { RemoteError, TestRemote } from '@knyazevai/dsh-client-test-runtime'
 import { LocaleRuntime } from '@knyazevai/dsh-client-locale/client'

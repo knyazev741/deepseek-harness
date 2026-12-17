@@ -8,7 +8,7 @@ import type { SessionId } from '@knyazevai/dsh-session/types'
 import type {
   SessionProviderComponent, StoredEntry, ScopedStandardSourceBinding,
   SlotRendererHost, SlotScopeAdapter, StandardSourceBinding,
-} from '@knyazevai/dsh-client-ui-slots'
+} from '@knyazevai/dsh-client-ui-slots/client'
 import type {} from '@knyazevai/dsh-client-ui-session/client'
 import { renderSessionArea } from '../../ui-session/src/client/session-provider.tsx'
 import { createSlotRenderer } from '../src/client/scoped-slots.tsx'

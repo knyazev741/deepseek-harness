@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-session",
-  "description": "Event-sourced session store for the DeepSeek Harness",
-  "version": "0.2.14",
+  "description": "Session definitions for the DeepSeek Harness: types, constants, type guards, and validators; @knyazevai/dsh-session-store provides ctx.sessions",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -22,20 +22,10 @@
       "types": "./lib/types/types.d.ts",
       "default": "./lib/types/types.js"
     },
-    "./fork": {
-      "types": "./lib/types/fork.d.ts",
-      "default": "./lib/types/fork.js"
-    },
     "./src/*": "./src/*",
-    "./package.json": "./package.json",
-    "./surface": {
-      "types": "./lib/types/surface.d.ts",
-      "default": "./lib/types/surface.js"
-    },
-    "./locale/*.json": "./locale/*.json"
+    "./package.json": "./package.json"
   },
   "files": [
-    "locale/*.json",
     "lib/index.js",
     "lib/types/**/*.js",
     "lib/types/**/*.d.ts",
@@ -45,17 +35,16 @@
   ],
   "license": "MIT",
   "peerDependencies": {
-    "@knyazevai/dsh-scope": "workspace:*",
+    "@knyazevai/dsh-llm": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~"
   },
   "devDependencies": {
     "@knyazevai/dsh-scope": "workspace:*",
+    "@knyazevai/dsh-llm": "workspace:*",
     "@knyazevai/dsh-typert-protocol": "workspace:*",
-    "@knyazevai/dsh-typert-registry": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~"
   },
   "dependencies": {
-    "@knyazevai/dsh-llm": "workspace:*",
     "@knyazevai/dsh-brand": "workspace:*",
     "@knyazevai/dsh-util-values": "workspace:*"
   }

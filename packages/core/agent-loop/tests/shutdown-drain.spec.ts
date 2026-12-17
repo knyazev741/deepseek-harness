@@ -1,6 +1,6 @@
 /** Root-fiber shutdown drains buffered session events durably (both mount orders). */
 
-import * as NativeToolExecutor from '@knyazevai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@knyazevai/dsh-tool-registry-native'
 import { describe, expect, it, afterEach } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -8,7 +8,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createUserMessage } from '@knyazevai/dsh-llm'
 import LlmRuntime from '@knyazevai/dsh-llm'
-import SessionStore, { type SessionId } from '@knyazevai/dsh-session'
+import { type SessionId } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import SystemPrompt from '@knyazevai/dsh-system-prompt'
 import ToolRuntime from '@knyazevai/dsh-tools'
@@ -35,16 +37,17 @@ async function mount(order: 'backend-first' | 'loop-first'): Promise<{ ctx: Cont
   const ctx = new Context()
   await ctx.plugin(LlmRuntime)
   await ctx.plugin(SessionStore)
+  await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeToolExecutor)
+  await ctx.plugin(NativeToolRegistry)
   await ctx.plugin(AgentRegistry)
   if (order === 'backend-first') {
     await ctx.plugin(JsonlSessionPersistence, { root })
-    await ctx.plugin(AgentLoop, { agents: [] })
+    await ctx.plugin(AgentLoop, {})
   } else {
-    await ctx.plugin(AgentLoop, { agents: [] })
+    await ctx.plugin(AgentLoop, {})
     await ctx.plugin(JsonlSessionPersistence, { root })
   }
   ctx.llm.registerAdapter(['mock'], new MockAdapter([textResponse('done')]))

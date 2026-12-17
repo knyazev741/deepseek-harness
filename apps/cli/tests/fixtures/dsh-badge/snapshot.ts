@@ -7,7 +7,7 @@ import { boot, loadOverlayPatches } from '@knyazevai/dsh-app-boot'
 import type { SessionId } from '@knyazevai/dsh-session'
 import type {} from '@knyazevai/dsh-skill'
 import type {} from '@knyazevai/dsh-tools'
-import { unsupportedModel, unsupportedInbox } from '@knyazevai/dsh-agent-loop-testkit'
+import { createLiveSession, unsupportedModel, unsupportedInbox } from '@knyazevai/dsh-agent-loop-testkit'
 
 const overlayPath = process.argv[2]
 if (overlayPath === undefined) throw new Error('dsh-badge snapshot requires an overlay path')
@@ -27,7 +27,7 @@ const ctx = await boot('dsh-badge-snapshot', rootConfigPath, [
 
 try {
   const agentId = brandString<SessionId>('dsh-badge-snapshot')
-  const session = ctx.sessions.create(agentId, { meta: { cwd: process.cwd() } })
+  const session = await createLiveSession(ctx, { id: agentId, meta: { cwd: process.cwd() } })
   const agent: Agent = {
     ctx,
     id: agentId,

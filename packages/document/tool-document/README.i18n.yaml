@@ -1,0 +1,46 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/document/tool-document/README.md
+/:
+  en: 2ec7e66cd18356df
+  zh: 4862555b5a4c9f51
+/knyazevai-dsh-tool-document:
+  en: 8174be7d91a13a87
+  zh: 088c9815a8d382e6
+/knyazevai-dsh-tool-document/summary:
+  en: 56c2057de58e9055
+  zh: 6ca7b2e9e3b1c45d
+/knyazevai-dsh-tool-document/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 09388d293f9be9cb
+/knyazevai-dsh-tool-document/use-this-package:
+  en: 11a3b173d73f3feb
+  zh: 53b20b67fb5c79a8
+/knyazevai-dsh-tool-document/understand-the-implementation:
+  en: 00df3ea88917f549
+  zh: b4d27575c05df671
+/knyazevai-dsh-tool-document/further-exploration:
+  en: 272ba51c6f1753ae
+  zh: 0f3033416e75ba2e
+/knyazevai-dsh-tool-document/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/knyazevai-dsh-tool-document/model-experience/document-render-document-convert-document-recalculate:
+  en: 669fa1ec3c132775
+  zh: 669fa1ec3c132775
+/knyazevai-dsh-tool-document/model-experience/document-render-document-convert-document-recalculate/what-the-model-sees:
+  en: 11c4f182e9fefe16
+  zh: bd297441cf62228d
+/knyazevai-dsh-tool-document/model-experience/document-render-document-convert-document-recalculate/token-effect:
+  en: b8d5d8c33c7563d4
+  zh: 5b6cb183b690bdba
+/knyazevai-dsh-tool-document/model-experience/document-render-document-convert-document-recalculate/kv-cache-effect:
+  en: 5b8fc6a904cf0bef
+  zh: 4945b64dbf8c9e2f
+/knyazevai-dsh-tool-document/known-limitations-and-deferred-work:
+  en: 5c9fa6636a91f392
+  zh: 17c427b644e40f8e
+/knyazevai-dsh-tool-document/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: e88aeb617ffb74ea

@@ -1,7 +1,7 @@
 /** One Sidebar view's Session reference, retained bodies and committed mount lifetime. */
 import type { ISessions, SessionReference } from '@knyazevai/dsh-api-session-controller/client'
 import type { SessionId } from '@knyazevai/dsh-session/types'
-import type { TabId } from '@knyazevai/dsh-client-ui-dockkit'
+import type { TabId } from '@knyazevai/dsh-client-ui-dockkit/client'
 
 declare module '@knyazevai/dsh-api-session-controller/client' {
   interface SessionReferenceSourceMap {

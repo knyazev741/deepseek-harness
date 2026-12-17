@@ -1,13 +1,14 @@
 /** One-shot session-lineage and event-relationship tracing helpers. */
 
 import { currentSessionMessageProjections } from '@knyazevai/dsh-session-format-catalog/message-projections'
-import { foldSurface, isSurfaceEvent, snapshotSessionEvent } from '@knyazevai/dsh-session'
+import { isSurfaceEvent, snapshotSessionEvent } from '@knyazevai/dsh-session'
 import type {
   SessionEvent,
   SessionId,
   SessionSeq,
   SurfaceEvent,
 } from '@knyazevai/dsh-session'
+import { foldSurface } from '@knyazevai/dsh-session-store'
 import { SessionQueryError } from './config.ts'
 import type {
   SessionEventRecord,

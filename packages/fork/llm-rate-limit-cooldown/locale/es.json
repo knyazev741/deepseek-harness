@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Rate-limit cooldown",
+    "description": "Reintenta una solicitud limitada por velocidad tras un enfriamiento cuando se agota el presupuesto de reintentos."
+  }
+}

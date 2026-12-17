@@ -1,8 +1,8 @@
 /** App-wide notice for forge panel actions, rendered outside the panel so it outlives it. */
 
 import type { ReactNode } from 'react'
-import { IconWarningOutlineRegular, Toast } from '@knyazevai/dsh-client-ui-primitives'
-import type { InjectFace, PropsLocale } from '@knyazevai/dsh-client-ui-slots'
+import { IconWarningOutlineRegular, Toast } from '@knyazevai/dsh-client-ui-primitives/client'
+import type { InjectFace, PropsLocale } from '@knyazevai/dsh-client-ui-slots/client'
 import type { NS } from './locales.ts'
 import type { NoticeSource } from './source.ts'
 

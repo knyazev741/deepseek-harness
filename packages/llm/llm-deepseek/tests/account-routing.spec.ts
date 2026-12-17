@@ -1,5 +1,5 @@
 /** Account route cancellation uses the real loop, registry, and tool lifecycle. */
-import * as NativeToolExecutor from '@knyazevai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@knyazevai/dsh-tool-registry-native'
 import { afterEach, expect, it, vi } from 'vitest'
 import { accountStub } from '../../../account/deepseek-account/tests/account-stub.ts'
 import { Context } from '@deepseek-ai/cordis'
@@ -7,7 +7,9 @@ import { brandString } from '@knyazevai/dsh-brand'
 import LlmRuntime, { createUserMessage, LlmAdapter, type GenerateOptions, type StreamChunk, type ToolCallId } from '@knyazevai/dsh-llm'
 import AgentRegistry, { type Agent } from '@knyazevai/dsh-agent'
 import AgentLoop from '@knyazevai/dsh-agent-loop'
-import SessionStore, { type SessionId } from '@knyazevai/dsh-session'
+import { type SessionId } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import SystemPrompt from '@knyazevai/dsh-system-prompt'
 import ToolRuntime from '@knyazevai/dsh-tools'
@@ -35,11 +37,12 @@ async function harness() {
   const ctx = new Context()
   contexts.push(ctx)
   for (const plugin of [
-    LlmRuntime, SessionStore, SessionProjectionRegistry, SystemPrompt, ToolRuntime, NativeToolExecutor, AgentRegistry,
+    LlmRuntime, SessionStore, PersistedSessionDataService, SessionProjectionRegistry, SystemPrompt, ToolRuntime, NativeToolRegistry,
+    AgentRegistry,
   ]) {
     await ctx.plugin(plugin)
   }
-  await ctx.plugin(AgentLoop, { agents: [] })
+  await ctx.plugin(AgentLoop, {})
   await ctx.plugin(DeepSeekAuth)
   await ctx.plugin(DeepSeek, {})
   await ctx.plugin(AccountProvider, {})

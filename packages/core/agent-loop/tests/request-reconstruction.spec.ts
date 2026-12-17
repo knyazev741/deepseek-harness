@@ -5,14 +5,16 @@
  * replacement or header change explains the difference.
  */
 
-import * as NativeToolExecutor from '@knyazevai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@knyazevai/dsh-tool-registry-native'
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@knyazevai/dsh-brand'
 import LlmRuntime, { createUserMessage, LlmError, type ReasoningEffortId  } from '@knyazevai/dsh-llm'
 import type { GenerateOptions, LlmModelReasoningInfo, LlmResolvedModelInfo, StreamChunk } from '@knyazevai/dsh-llm'
 import type { ContextFormed } from '@knyazevai/dsh-llm'
-import SessionStore, { Session, type SessionId, foldRequestHeader } from '@knyazevai/dsh-session'
+import type { EpochHeader, SessionId } from '@knyazevai/dsh-session'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
+import SessionStore, { canonicalHeader } from '@knyazevai/dsh-session-store'
 import SystemPrompt from '@knyazevai/dsh-system-prompt'
 import ToolRuntime from '@knyazevai/dsh-tools'
 import { defineContentToolFixture } from '@knyazevai/dsh-tool-testkit'
@@ -20,6 +22,7 @@ import AgentRegistry, { type Agent } from '@knyazevai/dsh-agent'
 
 import AgentLoop from '@knyazevai/dsh-agent-loop'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
+import { createDetachedSession } from '@knyazevai/dsh-agent-loop-testkit'
 import { MockAdapter, textResponse, toolCallResponse } from './mock-adapter.ts'
 
 declare module '@knyazevai/dsh-llm' {
@@ -41,12 +44,13 @@ async function harnessRoutes(
   const ctx = new Context()
   await ctx.plugin(LlmRuntime)
   await ctx.plugin(SessionStore)
+  await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SystemPrompt, { personaPrefix: persona })
   await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeToolExecutor)
+  await ctx.plugin(NativeToolRegistry)
   await ctx.plugin(AgentRegistry)
-  await ctx.plugin(AgentLoop, { agents: [] })
+  await ctx.plugin(AgentLoop, {})
   for (const [provider, adapter] of adapters) ctx.llm.registerAdapter([provider], adapter)
   return ctx
 }
@@ -344,12 +348,13 @@ describe('request stability across the loop', () => {
     const ctx = new Context()
     await ctx.plugin(LlmRuntime)
     await ctx.plugin(SessionStore)
+    await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(SystemPrompt, { personaPrefix: 'stable base' })
     await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeToolExecutor)
+    await ctx.plugin(NativeToolRegistry)
     await ctx.plugin(AgentRegistry)
-    await ctx.plugin(AgentLoop, { agents: [] })
+    await ctx.plugin(AgentLoop, {})
     const started = Promise.withResolvers<undefined>()
     const reasoning = Promise.withResolvers<LlmModelReasoningInfo>()
     const first = new class extends MockAdapter {
@@ -464,12 +469,13 @@ describe('request stability across the loop', () => {
     const ctx = new Context()
     await ctx.plugin(LlmRuntime)
     await ctx.plugin(SessionStore)
+    await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(SystemPrompt, { personaPrefix: 'stable base' })
     await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeToolExecutor)
+    await ctx.plugin(NativeToolRegistry)
     await ctx.plugin(AgentRegistry)
-    await ctx.plugin(AgentLoop, { agents: [] })
+    await ctx.plugin(AgentLoop, {})
     let observed: GenerateOptions | undefined
     ctx.on('llm/stream', (options) => {
       observed = options
@@ -567,7 +573,7 @@ describe('request stability across the loop', () => {
       event.type === 'request/header' ? [event.data.reason] : [])).toEqual(['initial', 'series'])
   })
 
-  it('a system-prompt change replaces surface node 0 and starts a new series under the same header', async () => {
+  it('a new section appends without changing the request header', async () => {
     const adapter = new MockAdapter([textResponse('one'), textResponse('two'), textResponse('three')])
     const ctx = await harness(adapter)
     const agent = await ctx.agentLoop.create(brandString<SessionId>('a1'), { provider: 'mock', model: 'mock' })
@@ -584,16 +590,15 @@ describe('request stability across the loop', () => {
     await waitForIdle(ctx, agent)
 
     const snapshots = agent.session.snapshotEvents().filter(e => e.type === 'request/header')
-    expect(snapshots.map(event => event.data.reason)).toEqual(['initial', 'series'])
+    expect(snapshots.map(event => event.data.reason)).toEqual(['initial'])
     const systemNodes = agent.session.snapshotEvents().filter(e => e.type === 'system/message')
     expect(systemNodes).toHaveLength(2)
-    expect(systemNodes[1]?.surfaceOp).toEqual({ op: 'replace', startSeq: systemNodes[0]?.seq, endSeq: systemNodes[0]?.seq })
-    expect(systemNodes[1]?.sourceEventSeqs).toEqual([systemNodes[0]?.seq])
-    const head = adapter.requests[2]!.messages[0]!
+    expect(systemNodes[1]?.surfaceOp).toBe('append')
+    expect(systemNodes[1]?.sourceEventSeqs).toBeUndefined()
+    const head = adapter.requests[2]!.messages.at(-2)!
     expect(head.role).toBe('system')
     expect(head.content).toContainEqual({ type: 'text', text: expect.stringContaining('new guidance') as unknown })
-    expect(agent.session.surface.nodes[0]).toBe(systemNodes[1]?.seq)
-    // History is preserved across the change — only node 0 moved.
+    expect(agent.session.surface.nodes[0]).toBe(systemNodes[0]?.seq)
     expect(adapter.requests[2]!.messages.length).toBeGreaterThan(adapter.requests[1]!.messages.length)
   })
 
@@ -633,7 +638,7 @@ describe('request stability across the loop', () => {
     expectPrefixExtension(adapter.requests[2]!, adapter.requests[3]!)
   })
 
-  it('on an in-history route a series start folds a prompt change into node 0 and empties later system nodes', async () => {
+  it('explicit series starts preserve sections and append only changed text', async () => {
     const adapter = new MockAdapter([textResponse('one'), textResponse('two'), textResponse('three'), textResponse('four')])
     adapter.systemPromptUpdate = 'in-history'
     const ctx = await harness(adapter)
@@ -647,18 +652,16 @@ describe('request stability across the loop', () => {
     send(agent, 'first')
     await waitForIdle(ctx, agent)
 
-    // Series start with only node 0: the change rewrites node 0 (the cache is lost anyway).
     let disposeSection = ctx.systemPrompt.section({ name: 'extra', order: 2, text: 'new guidance' })
     startSeries = true
     send(agent, 'second')
     await waitForIdle(ctx, agent)
     let systemNodes = agent.session.snapshotEvents().filter(e => e.type === 'system/message')
     expect(systemNodes).toHaveLength(2)
-    expect(systemNodes[1]?.surfaceOp).toEqual({ op: 'replace', startSeq: systemNodes[0]?.seq, endSeq: systemNodes[0]?.seq })
+    expect(systemNodes[1]?.surfaceOp).toBe('append')
     expect(agent.session.snapshotEvents().flatMap(event =>
       event.type === 'request/header' ? [event.data.reason] : [])).toEqual(['initial', 'series'])
 
-    // A continuing series appends a mid-history node…
     startSeries = false
     disposeSection()
     disposeSection = ctx.systemPrompt.section({ name: 'extra', order: 2, text: 'newer guidance' })
@@ -668,24 +671,23 @@ describe('request stability across the loop', () => {
     expect(systemNodes).toHaveLength(3)
     expect(systemNodes[2]?.surfaceOp).toBe('append')
 
-    // A broken series normalizes every active prompt version, preserving intervening messages.
     startSeries = true
     disposeSection()
     ctx.systemPrompt.section({ name: 'extra', order: 2, text: 'newest guidance' })
     send(agent, 'fourth')
     await waitForIdle(ctx, agent)
     systemNodes = agent.session.snapshotEvents().filter(e => e.type === 'system/message')
-    expect(systemNodes).toHaveLength(5)
-    expect(systemNodes[3]?.data.message.content).toEqual([])
-    expect(systemNodes[3]?.surfaceOp).toEqual({ op: 'replace', startSeq: systemNodes[2]?.seq, endSeq: systemNodes[2]?.seq })
-    expect(agent.session.surface.nodes[0]).toBe(systemNodes[4]?.seq)
-    const systemTexts = adapter.requests[3]!.messages.flatMap(message => message.role === 'system' ? [message.content[0]] : [])
-    expect(systemTexts).toEqual([
-      { type: 'text', text: expect.stringContaining('newest guidance') as unknown },
+    expect(systemNodes).toHaveLength(4)
+    expect(systemNodes.every(event => event.surfaceOp === 'append')).toBe(true)
+    expect(agent.session.surface.nodes[0]).toBe(systemNodes[0]?.seq)
+    expect(adapter.requests[3]!.messages.filter(message => message.role === 'system')).toHaveLength(4)
+    expect(systemNodes[3]?.data.message.content).toEqual([
+      { type: 'text', text: 'The following replaces the earlier instructions from extra.' },
+      { type: 'text', text: 'newest guidance' },
     ])
   })
 
-  it('on an in-history route a compaction replace since the last request re-baselines node 0', async () => {
+  it('appends new guidance when compaction preserves the admitted system nodes', async () => {
     const adapter = new MockAdapter([textResponse('one'), textResponse('two')])
     adapter.systemPromptUpdate = 'in-history'
     const ctx = await harness(adapter)
@@ -709,13 +711,14 @@ describe('request stability across the loop', () => {
 
     const systemNodes = agent.session.snapshotEvents().filter(e => e.type === 'system/message')
     expect(systemNodes).toHaveLength(2)
-    expect(systemNodes[1]?.surfaceOp).toEqual({ op: 'replace', startSeq: systemNodes[0]?.seq, endSeq: systemNodes[0]?.seq })
-    expect(adapter.requests[1]!.messages.map(message => message.role)).toEqual(['system', 'user', 'user'])
+    expect(systemNodes[1]?.surfaceOp).toBe('append')
+    expect(adapter.requests[1]!.messages[0]).toEqual(adapter.requests[0]!.messages[0])
+    expect(adapter.requests[1]!.messages.map(message => message.role)).toEqual(['system', 'user', 'system', 'user'])
     expect(agent.session.snapshotEvents().flatMap(event =>
       event.type === 'request/header' ? [event.data.reason] : [])).toEqual(['initial', 'series'])
   })
 
-  it('on an in-history route a tool-schema change re-baselines node 0 together with the changed header', async () => {
+  it('a tool-schema change updates its header without consolidating sections', async () => {
     const adapter = new MockAdapter([textResponse('one'), textResponse('two')])
     adapter.systemPromptUpdate = 'in-history'
     const ctx = await harness(adapter)
@@ -730,11 +733,11 @@ describe('request stability across the loop', () => {
     await waitForIdle(ctx, agent)
 
     const headers = agent.session.snapshotEvents().filter(e => e.type === 'request/header')
-    expect(headers.map(event => [event.data.reason, event.data.startsSeries])).toEqual([['initial', undefined], ['change', true]])
+    expect(headers.map(event => [event.data.reason, event.data.startsSeries])).toEqual([['initial', undefined], ['change', undefined]])
     const systemNodes = agent.session.snapshotEvents().filter(e => e.type === 'system/message')
     expect(systemNodes).toHaveLength(2)
-    expect(systemNodes[1]?.surfaceOp).toEqual({ op: 'replace', startSeq: systemNodes[0]?.seq, endSeq: systemNodes[0]?.seq })
-    expect(adapter.requests[1]!.messages.filter(message => message.role === 'system')).toHaveLength(1)
+    expect(systemNodes[1]?.surfaceOp).toBe('append')
+    expect(adapter.requests[1]!.messages.filter(message => message.role === 'system')).toHaveLength(2)
   })
 
   it('an inject() during the agent/request waterfall joins the NEXT request (the step/start boundary)', async () => {
@@ -872,7 +875,7 @@ describe('request stability across the loop', () => {
     const stepStarts = events.filter(e => e.type === 'step/start')
     expect(stepStarts).toHaveLength(3)
 
-    adapter.requests.forEach((request, index) => {
+    for (const [index, request] of adapter.requests.entries()) {
       const stepStart = stepStarts[index]!
       const settlement = events.find(e =>
         (e.type === 'assistant/message' || e.type === 'assistant/attempt')
@@ -881,12 +884,16 @@ describe('request stability across the loop', () => {
       )!
       // Messages: the entered batch is logged after step/start, so rebuild the
       // complete dispatch prefix through a completely fresh Session.
-      const rebuilt = Session.create(brandString<SessionId>(`rebuild-${index}`), structuredClone(events.slice(0, settlement.seq)))
+      const rebuilt = await createDetachedSession(ctx, { id: brandString<SessionId>(`rebuild-${index}`), seed: structuredClone(events.slice(0, settlement.seq)) })
       expect(structuredClone(request.messages)).toEqual(rebuilt.deriveMessages())
 
       // Header: the latest request/header snapshot up to this step's dispatch
       // (its header event sits between step/start and the Assistant settlement).
-      const header = foldRequestHeader(events.slice(0, settlement.seq))!
+      const header = events.slice(0, settlement.seq)
+        .reduce<EpochHeader | undefined>(
+          (current, event) => event.type === 'request/header' ? canonicalHeader(event.data.header) : current,
+          undefined,
+        )!
       expect(request.model).toBe(header.config.model)
       expect(request.reasoningEffort).toBe(header.config.reasoningEffort)
       expect(request.system).toBeUndefined()
@@ -894,7 +901,7 @@ describe('request stability across the loop', () => {
       expect(request.temperature).toBe(header.config.temperature)
       expect(request.maxTokens).toBe(header.config.maxTokens)
       expect(request.stop).toEqual(header.config.stop)
-    })
+    }
   })
 })
 

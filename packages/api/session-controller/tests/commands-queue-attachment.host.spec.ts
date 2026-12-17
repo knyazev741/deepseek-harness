@@ -10,16 +10,17 @@ import { brandString } from '@knyazevai/dsh-brand'
 import type { ImageAttachmentRef } from '@knyazevai/dsh-attachment'
 import { createUserMessage, type MessageId } from '@knyazevai/dsh-llm'
 import type { ContextFormed } from '@knyazevai/dsh-llm'
-import SessionStore, {
-  Session, type SessionId, SessionLogOffset,
+import {
+  type SessionId, SessionLogOffset,
 } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
 import type { UserMessage } from '@knyazevai/dsh-session'
 import { snapshotSubagentDescriptor, SUBAGENT_DESCRIPTOR_VERSION } from '@knyazevai/dsh-subagent'
 import { subagentIdentityProjectionDefinition } from '@knyazevai/dsh-subagent/src/projection.ts'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiSessionAgentController } from '../src/agent.ts'
 import { SessionCommandController } from '../src/commands.ts'
-import { unsupportedModel, createInboxStub } from '@knyazevai/dsh-agent-loop-testkit'
+import { MemorySessionDataService, unsupportedModel, createInboxStub, createLiveSession, createUnpublishedSession, registerTestAgent } from '@knyazevai/dsh-agent-loop-testkit'
 import { installSessionReadTestServices } from './test-remote.ts'
 
 declare module '@knyazevai/dsh-llm' {
@@ -41,13 +42,14 @@ async function commandHarness(
 }> {
   const ctx = new Context()
   await ctx.plugin(SessionStore)
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
   await ctx.plugin(TypertRegistry)
   await installSessionReadTestServices(ctx)
   await ctx.sessionProjections.register(subagentIdentityProjectionDefinition)
   const sessionId = brandString<SessionId>('commands-session')
-  const ancestor = Session.create(brandString<SessionId>('ancestor'))
+  const ancestor = await createUnpublishedSession(ctx, { id: brandString<SessionId>('ancestor') })
   ancestor.append('subagent/descriptor', snapshotSubagentDescriptor({
     mode: 'continuable', provider: 'test', label: 'ancestor',
   }))
@@ -58,7 +60,8 @@ async function commandHarness(
   const lineage = childMode === 'seeded-continuable' || childMode === 'seed-only'
     ? ancestor.snapshotEvents()
     : undefined
-  const session = ctx.sessions.create(sessionId, {
+  const session = await createLiveSession(ctx, {
+    id: sessionId,
     ...lineage === undefined ? {} : { seed: lineage, inheritedEventCount: SessionLogOffset(lineage.length) },
     meta: {
       cwd: '/workspace',
@@ -103,7 +106,7 @@ async function commandHarness(
     followup: vi.fn(),
     cancel,
   } satisfies Agent
-  await ctx.agents.register(agent)
+  await registerTestAgent(ctx, agent)
   ctx.provide('workspaceRegistry', { get: () => undefined, list: () => [] } as never)
   ctx.provide('agentDefaultModel', {
     currentSelection: () => ({ provider: 'fixture', model: 'fixture-model' }),
@@ -146,6 +149,7 @@ describe('Session queue commands', () => {
   it('preserves the cold Agent resolver rejection', async () => {
     const ctx = new Context()
     await ctx.plugin(SessionStore)
+    await ctx.plugin(MemorySessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(AgentRegistry)
     const error = new RemoteError('session/agent-busy', 'owned by a child', { reason: 'subagent-owned' })
@@ -307,6 +311,19 @@ describe('Session queue commands', () => {
     // Ordering proves the removal happened before delivery rather than after.
     expect(inbox.nextTurn).toEqual([second, first])
     expect(inbox.nextStep).toEqual([])
+    await ctx.fiber.dispose()
+  })
+
+  it('fails the ownership check with the thrown value of a stopped subagent unit', async () => {
+    const { ctx, controller, agent, inbox } = await commandHarness('continuable')
+    const queued = createUserMessage({ content: [{ type: 'text', text: 'queued' }], source: { kind: 'user' } })
+    inbox.append('next-turn', queued)
+    const failure = new Error('subagent unit stopped')
+    vi.spyOn(ctx.sessionProjections, 'getProjections').mockReturnValue({ asOfSeq: -1, values: {}, meta: {}, error: failure })
+    await expect(controller.updateQueue({
+      sessionId: agent.id, itemId: queued.id, action: { kind: 'remove' },
+    })).rejects.toBe(failure)
+    expect(inbox.nextTurn).toEqual([queued])
     await ctx.fiber.dispose()
   })
 

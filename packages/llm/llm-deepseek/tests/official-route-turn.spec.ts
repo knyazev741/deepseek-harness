@@ -4,11 +4,13 @@ import { Context } from '@deepseek-ai/cordis'
 import LlmRuntime, { createUserMessage } from '@knyazevai/dsh-llm'
 import AgentRegistry from '@knyazevai/dsh-agent'
 import AgentLoop from '@knyazevai/dsh-agent-loop'
-import SessionStore, { type SessionId } from '@knyazevai/dsh-session'
+import { type SessionId } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import SystemPrompt from '@knyazevai/dsh-system-prompt'
 import ToolRuntime from '@knyazevai/dsh-tools'
-import * as NativeToolExecutor from '@knyazevai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@knyazevai/dsh-tool-registry-native'
 import * as DeepSeek from '@knyazevai/dsh-llm-deepseek-api-key'
 import DeepSeekAuth from '@knyazevai/dsh-deepseek-auth'
 import { brandString } from '@knyazevai/dsh-brand'
@@ -25,11 +27,13 @@ it('records the prompt and fails the request when the official endpoint has a ma
   const fetch = vi.spyOn(globalThis, 'fetch')
   const ctx = new Context()
   contexts.push(ctx)
-  for (const plugin of [LlmRuntime, SessionStore, SessionProjectionRegistry, SystemPrompt, ToolRuntime, AgentRegistry]) {
+  for (const plugin of [
+    LlmRuntime, SessionStore, PersistedSessionDataService, SessionProjectionRegistry, SystemPrompt, ToolRuntime, AgentRegistry,
+  ]) {
     await ctx.plugin(plugin)
   }
-  await ctx.plugin(NativeToolExecutor)
-  await ctx.plugin(AgentLoop, { agents: [] })
+  await ctx.plugin(NativeToolRegistry)
+  await ctx.plugin(AgentLoop, {})
   await ctx.plugin(DeepSeekAuth)
   await ctx.plugin(DeepSeek, {})
   const agent = await ctx.agentLoop.create(brandString<SessionId>('malformed-official-key'), { provider: 'deepseek-official', model: 'deepseek-flash' })

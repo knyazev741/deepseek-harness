@@ -9,7 +9,7 @@
  * belongs to ui-tool's generic keyed tool view, so this package contributes
  * only the Turn-level card.
  */
-import { isAppendSurfaceEvent } from '@knyazevai/dsh-session/surface'
+import { isAppendSurfaceEvent } from '@knyazevai/dsh-session/types'
 import { PartialArguments } from '@knyazevai/dsh-util-values'
 import type {
   ConversationMatch, ConversationNodeDefinition, ToolResultNode, TurnLocation,

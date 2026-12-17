@@ -3,12 +3,13 @@
 import { installFileActions } from './file-actions.ts'
 import { configurationFailure, channelSaveFailure, configurationMessage } from './update-configuration.ts'
 import type { DesktopChannelState, DesktopChannelChangeResult } from '@knyazevai/dsh-client-ui-settings-general/types'
-import { DesktopUpdateSettings } from './update-settings.ts'
+import { DesktopUpdateSettings, type DesktopUpdateConfigVersion } from './update-settings.ts'
 import { isDesktopUpdateChannel } from './settings-file.ts'
 import type { ProductEventMap, ProductEvent } from '@knyazevai/dsh-client-product-analytics/types'
 import { WINDOWS_TITLEBAR_HEIGHT } from './windows-layout.ts'
 import { access, readFile, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { isAbsolute, join } from 'node:path'
+import { adoptMovedAppImage, installLinuxAppImageEntry } from './linux-appimage-entry.ts'
 import { fileURLToPath } from 'node:url'
 import {
   app,
@@ -23,11 +24,13 @@ import {
   protocol,
   session,
   shell,
+  type IpcMainEvent,
   type IpcMainInvokeEvent,
   type MenuItemConstructorOptions,
 } from 'electron'
 import { resolveDesktopPaths } from './paths.ts'
 import { DesktopProjectManager } from './project-manager.ts'
+import { createDesktopSharedTextures } from './shared-texture/main.ts'
 import { DesktopHostFatalError, DesktopHostProcess, DesktopHostUncleanExitError } from './host-process.ts'
 import { DesktopPlatformView, PLATFORM_IPC, platformBounds } from './platform-view.ts'
 import { installDesktopFileDrag } from './file-drag.ts'
@@ -39,7 +42,6 @@ import { readDeviceInfo } from './device-info.ts'
 import { desktopUpdateReadyConfirmation, formatDesktopMessage, resolveDesktopLocale, resolveDesktopStartupLocale } from './locale.ts'
 import type { DesktopMessages } from './locale.ts'
 import { claimDesktopSingleInstance } from './single-instance.ts'
-import { desktopUpdateChannel } from './update-channel.ts'
 import { DesktopUpdateCoordinator } from './update-coordinator.ts'
 import { prepareDesktopUpdateWindow } from './update-window.ts'
 import { DesktopCommandManager } from './command-management.ts'
@@ -69,10 +71,19 @@ import { DesktopBrowserGuests } from './browser-guests.ts'
 import { installDesktopShortcuts } from './keyboard.ts'
 import { DesktopUpdateOverlays } from './update-overlay.ts'
 import { DesktopQuitConfirmation } from './quit-confirmation.ts'
+import { hasLinuxTrayHost, hasLinuxTrayItem } from './linux-tray.ts'
 import { DesktopTray } from './tray.ts'
 import { DesktopBackgroundNotice } from './background-notice.ts'
 
-let focusPrimaryWindow = (): void => {}
+let appImageWork = Promise.resolve()
+let canMoveImage = (): boolean => true
+
+function appImageDataHome(): string {
+  const data = process.env.XDG_DATA_HOME
+  return data && isAbsolute(data) ? data : join(app.getPath('home'), '.local', 'share')
+}
+
+let focusPrimaryWindow = (_secondLaunch?: boolean): void => {}
 let stopForRecovery = async (): Promise<void> => { await stopOperationReports() }
 let shuttingDown = false
 /**
@@ -93,6 +104,12 @@ const rendererConsole = new RendererConsoleTail()
 // Platform-conventional logs directory (macOS ~/Library/Logs/<name>, otherwise under userData);
 // set before ready so the first fatal report already resolves under it.
 app.setAppLogsPath()
+
+if (process.platform === 'linux' && app.isPackaged) {
+  app.on('browser-window-created', (_event, window) => {
+    window.setIcon(join(process.resourcesPath, 'icon.png'))
+  })
+}
 
 function currentDesktopLocale(): ReturnType<typeof resolveDesktopLocale> {
   return resolveDesktopLocale(windowsLanguage ?? app.getLocale())
@@ -199,6 +216,7 @@ protocol.registerSchemesAsPrivileged([{
 }])
 
 interface RuntimeResources {
+  readonly frameReceiverPath: string
   readonly nodeBin: string
   readonly node: string
   readonly pnpm: string
@@ -214,7 +232,9 @@ function runtimeResources(): RuntimeResources {
       : join(process.resourcesPath, 'runtime', 'primary-runtime', 'dependencies', 'pnpm', 'bin', 'pnpm.mjs'))
   const dsh = (development ? process.env.DSH_DESKTOP_DSH_DIR : undefined)
     ?? (development ? join(app.getAppPath(), '.desktop-build', 'development', 'project') : join(app.getAppPath(), 'dsh'))
-  return { node, nodeBin, pnpm, dsh }
+  const nativeRoot = development ? app.getAppPath() : join(process.resourcesPath, 'app.asar.unpacked')
+  const frameReceiverPath = join(nativeRoot, 'lib', 'native', `${process.platform}-${process.arch}`, 'frame-forwarding.node')
+  return { node, nodeBin, pnpm, dsh, frameReceiverPath }
 }
 
 function developmentPrimaryRuntime(): string {
@@ -268,6 +288,7 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
     minWidth: 520,
     minHeight: 600,
     show,
+    ...(process.platform === 'linux' && primary ? { frame: false, autoHideMenuBar: true } : {}),
     ...(process.platform === 'win32' && primary ? {
       backgroundColor: chromeFallbackFill(),
       titleBarStyle: 'hidden' as const,
@@ -284,6 +305,9 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
       // 'followWindow' washes the sidebar out behind an unfocused window.
       visualEffectState: 'active' as const,
       backgroundColor: '#00000000',
+      // A click on an inactive window also reaches the page, so one click
+      // both activates the window and performs the clicked action.
+      acceptFirstMouse: true,
     } : {}),
     webPreferences: {
       preload,
@@ -299,7 +323,7 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
     if (['http:', 'https:'].includes(new URL(url).protocol)) void shell.openExternal(url)
     return { action: 'deny' }
   })
-  if (process.platform === 'darwin' || process.platform === 'win32') {
+  if (process.platform === 'darwin' || process.platform === 'win32' || primary) {
     // Fullscreen hides native window controls; overlays drop their caption clearance.
     const sendFullscreen = (): void => {
       if (!window.isDestroyed()) window.webContents.send(DESKTOP_IPC.windowFullscreen, window.isFullScreen())
@@ -309,6 +333,14 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
     // Reloads and navigations re-register the preload listener; resend the
     // current state so a fullscreen reload does not fall back to windowed CSS.
     window.webContents.on('did-finish-load', sendFullscreen)
+  }
+  if (process.platform === 'linux' && primary) {
+    const sendMaximized = (): void => {
+      if (!window.isDestroyed()) window.webContents.send(DESKTOP_IPC.linuxMaximized, window.isMaximized())
+    }
+    window.on('maximize', sendMaximized)
+    window.on('unmaximize', sendMaximized)
+    window.webContents.on('did-finish-load', sendMaximized)
   }
   if (process.platform === 'win32' && primary) {
     const updateBackground = (): void => {
@@ -435,6 +467,8 @@ async function main(): Promise<void> {
   let updateStoppedHost = false
   let updateStopFailure: DesktopHostUncleanExitError | undefined
   let updateState: DesktopUpdateState = { phase: 'idle' }
+  let appImagePathLocked = false
+  canMoveImage = () => !quitting && !shellInstallerOwnsQuit && !appImagePathLocked
   let channelState: DesktopChannelState | undefined
   const updatePresentation = (state: DesktopUpdateState) => ({ ...presentDesktopUpdate(state),
     ...(channelState?.error === undefined ? {} : { configurationError: channelState.error }) })
@@ -513,6 +547,13 @@ async function main(): Promise<void> {
     }
     return mainWindow
   }
+  const textures = createDesktopSharedTextures(app.getAppPath(), () => mainWindow)
+  app.on('child-process-gone', (_event, details) => {
+    // A new GPU process can composite on another adapter.
+    if (details.type === 'GPU') void textures.reset({ gpuProcessGone: true }).catch((error: unknown) => {
+      console.error('Shared textures could not reset after GPU exit', error)
+    })
+  })
   let navigation: { window: BrowserWindow; url: string; promise: Promise<void> } | undefined
   const navigateMain = (url: string): Promise<void> => {
     const window = mainWindow
@@ -529,19 +570,28 @@ async function main(): Promise<void> {
     return next.promise
   }
   const platformView = new DesktopPlatformView(join(app.getAppPath(), 'lib', 'preload-platform-account.cjs'),
-    () => locale.id === 'zh-CN' ? 'zh_CN' : 'en_US', process.platform === 'win32' ? 'win32' : 'darwin',
+    () => locale.id === 'zh-CN' ? 'zh_CN' : 'en_US', process.platform === 'win32' || process.platform === 'linux' ? process.platform : 'darwin',
     owner => isMandatory() || updateOverlays.input(owner).blocked)
   const backend = new DesktopBackendController((onFailure) => {
-    const hostInspectPort = developmentHostInspectPort(development)
-    const host = new DesktopHostProcess(resources.node, resources.dsh, activeProject,
-      hostInspectPort, { ...hostEnvironment, DSH_CLIENT_VERSION: desktopClientVersion() }, onFailure,
+    const host = new DesktopHostProcess(resources.node, resources.dsh, activeProject, {
+      inspectPort: developmentHostInspectPort(development),
+      environment: { ...hostEnvironment, DSH_CLIENT_VERSION: desktopClientVersion() },
       primaryRuntime,
-      resources, (next) => { platformView.setSession(next) }, (record) => {
+      packageManager: resources,
+      frameReceiverPath: resources.frameReceiverPath,
+      channels: [textures.channel],
+      onFailure(error) {
+        void textures.dispose().catch((closeError: unknown) => { console.error('Shared texture cleanup failed', closeError) })
+        onFailure(error)
+      },
+      onPlatformSession: (next) => { platformView.setSession(next) },
+      onPluginOperation(record) {
         operationJournal ??= new OperationJournal(join(app.getPath('userData'), 'plugin-operations'), {
           segmentBytes: 256 * 1024, recordBytes: 4096, queuedBytes: 64 * 1024,
         })
         operationJournal.enqueue(JSON.stringify(record))
-      })
+      },
+    })
     return {
       start: async () => {
         const ready = await host.start()
@@ -573,7 +623,10 @@ async function main(): Promise<void> {
           if (previousAccountStatus === 'credential-stored' && state.status === 'signed-out') {
             void readWelcomeState().then(async (value) => {
               if (needsWelcome(value) && !quitting) {
-                enteredWorkspace = false
+                if (enteredWorkspace) {
+                  enteredWorkspace = false
+                  refreshApplicationMenu()
+                }
                 await showWelcome()
                 if (welcomeWindow !== undefined && !welcomeWindow.isDestroyed()) welcomeWindow.webContents.send(WELCOME_IPC.state, state)
               }
@@ -587,7 +640,10 @@ async function main(): Promise<void> {
           void readWelcomeState().then(async (value) => {
             if (!needsWelcome(value) || quitting) return
             pendingWelcomeNotice = 'session-expired'
-            enteredWorkspace = false
+            if (enteredWorkspace) {
+              enteredWorkspace = false
+              refreshApplicationMenu()
+            }
             await showWelcome()
             const state = await accountBackend.state()
             if (welcomeWindow !== undefined && !welcomeWindow.isDestroyed()) welcomeWindow.webContents.send(WELCOME_IPC.state, state)
@@ -600,8 +656,11 @@ async function main(): Promise<void> {
         try { await host.stop(requireCleanStop) }
         catch (error) {
           if (!requireCleanStop || !(error instanceof DesktopHostUncleanExitError)) throw error
-          // Backend cleanup succeeded; installation still rejects the unsuccessful task teardown.
+          // Installation still rejects the unsuccessful task teardown after resources are released.
           updateStopFailure = error
+        } finally {
+          // A cleanup failure must not replace the stop outcome.
+          await textures.dispose().catch((error: unknown) => { console.error('Shared texture cleanup failed', error) })
         }
       },
       updateTasks: (action: 'inspect' | 'lock' | 'unlock') => host.updateTasks(action),
@@ -695,13 +754,21 @@ async function main(): Promise<void> {
   }
 
   const manifest: unknown = JSON.parse(await readFile(join(app.getAppPath(), 'package.json'), 'utf8'))
-  const packagedChannel = desktopUpdateChannel(manifest)
-  const channelSettings = new DesktopUpdateSettings(app.getPath('userData'), packagedChannel)
+  const defaultChannel = typeof manifest === 'object' && manifest !== null
+    && 'dshDesktopUpdateChannel' in manifest && manifest.dshDesktopUpdateChannel === 'develop' ? 'develop' : 'stable'
+  const channelSettings = new DesktopUpdateSettings(app.getPath('userData'), defaultChannel)
   const initialChannel = await channelSettings.load()
-  channelState = { channel: initialChannel.kind === 'ready' ? initialChannel.channel : null,
-    packagedChannel, changing: false,
-    ...(initialChannel.kind === 'error' ? { error: configurationFailure(initialChannel.error) } : {}) }
-  const updateChannel = initialChannel.kind === 'ready' ? initialChannel.channel : packagedChannel
+  let configVersion: DesktopUpdateConfigVersion = initialChannel.kind === 'ready' ? initialChannel.configVersion : '0'
+  channelState = {
+    channel: initialChannel.kind === 'ready' ? initialChannel.channel : null,
+    unlocked: initialChannel.kind === 'ready' ? initialChannel.unlocked : false,
+    changing: false,
+    ...(initialChannel.kind === 'error' ? { error: configurationFailure(initialChannel.error) } : {}),
+  }
+  const updateChannel = initialChannel.kind === 'ready' ? initialChannel.channel : 'stable'
+  let cachedBundledDshVersion: string | undefined
+  const readBundledDshVersion = (): string =>
+    cachedBundledDshVersion ??= app.isPackaged ? readDesktopRuntime(resources.dsh).release.version : app.getVersion()
   const updates = new DesktopUpdateCoordinator(
     publishUpdate,
     async () => {
@@ -730,7 +797,10 @@ async function main(): Promise<void> {
       // The update lock rejects new HTTP requests, including analytics intake.
       await track('desktop_upgrade_install_restart_click', {})
       if (backend.host !== host) throw new DesktopUpdatePreparationError('tasks-unavailable', locale.messages.updateTasksUnavailable)
+      // Freeze new moves only after confirmation and drain moves accepted while the dialog was open.
+      appImagePathLocked = true
       try {
+        if (launchIdentity) await appImageWork
         const stillActive = await host.updateTasks('lock')
         if (stillActive && !active) throw new DesktopUpdatePreparationError('tasks-changed', locale.messages.updateTasksChanged)
         mandatoryUI?.preparingRestart(stillActive)
@@ -753,6 +823,7 @@ async function main(): Promise<void> {
         if (!updateStoppedHost) await host.updateTasks('unlock').catch((unlockError: unknown) => { console.error(unlockError) })
         throw error
       } finally {
+        appImagePathLocked = false
         requireCleanStop = false
       }
       return true
@@ -760,6 +831,8 @@ async function main(): Promise<void> {
     undefined, undefined, undefined,
     (success, reason) => { void track('desktop_upgrade_download_result', { is_success: success, ...reason === undefined ? {} : { error_reason: reason } }) },
     updateChannel,
+    undefined,
+    () => ({ configVersion, unlocked: channelState?.unlocked ?? false, bundledDshVersion: readBundledDshVersion() }),
   )
 
   if (initialChannel.kind === 'error') updates.suspendConfiguration(initialChannel.error.path)
@@ -815,7 +888,8 @@ async function main(): Promise<void> {
   installDesktopDirectoryPicker(() => mainWindow)
   installMicrophonePermissions(session.defaultSession, () => mainWindow?.webContents)
   const shortcuts = installDesktopShortcuts(() => mainWindow, app.getPath('userData'),
-    process.platform === 'darwin' ? 'macos' : process.platform === 'win32' ? 'windows' : 'linux', () => { refreshApplicationMenu() }, window => updateOverlays.input(window))
+    process.platform === 'darwin' ? 'macos' : process.platform === 'win32' ? 'windows' : 'linux', () => { refreshApplicationMenu() }, window => updateOverlays.input(window),
+    process.platform === 'linux' ? (window) => { dismissLinuxWindow(window, () => false) } : undefined)
   app.on('will-quit', () => { shortcuts.dispose() })
 
   ipcMain.handle(DESKTOP_IPC.boot, async (event) => {
@@ -910,30 +984,58 @@ async function main(): Promise<void> {
     return channelState
   })
   let channelRequests = 0
-  ipcMain.handle(DESKTOP_IPC.updatesChannelSet, async (event, channel: unknown): Promise<DesktopChannelChangeResult> => {
-    assertProductSender(event)
+  const changeChannel = async (channel: unknown, unlock: boolean): Promise<DesktopChannelChangeResult> => {
     if (!isDesktopUpdateChannel(channel)) throw new Error('desktop update: unsupported channel')
     if (channelState === undefined) throw new Error('desktop update: settings are not initialized')
+    if (channel === 'nightly' && !channelState.unlocked && !unlock) {
+      throw new Error('desktop update: nightly requires explicit confirmation')
+    }
     channelRequests++
     publishChannel({ ...channelState, changing: true })
     try {
       const kind = await updates.switchChannel(channel, async () => {
-        try { await channelSettings.save(channel) } catch (error) {
+        try {
+          const unlocked = channelState?.unlocked === true || unlock
+          await channelSettings.save(channel, unlocked)
+          configVersion = '1'
+          if (channelState !== undefined) channelState = { ...channelState, unlocked }
+        } catch (error) {
           if (channelSaveFailure(error) === 'uncertain') {
+            configVersion = '0'
             updates.suspendConfiguration('desktop update: settings save outcome is unknown')
-            publishChannel({ channel: updates.selectedChannel, packagedChannel, changing: true, error: 'read' })
+            publishChannel({
+              channel: updates.selectedChannel,
+              unlocked: channelState?.unlocked ?? false,
+              changing: true,
+              error: 'read',
+            })
           }
           throw error
         }
       })
       if (kind === 'applied') void mandatoryPolicy?.check('channel-change', true).catch((error: unknown) => { console.error(error) })
-      return { kind, state: publishChannel({ channel: updates.selectedChannel, packagedChannel, changing: --channelRequests > 0 }) }
+      return {
+        kind,
+        state: publishChannel({
+          channel: updates.selectedChannel,
+          unlocked: channelState.unlocked,
+          changing: --channelRequests > 0,
+        }),
+      }
     } catch (error) {
       console.error('desktop update: channel change failed', error)
       const state = publishChannel({ ...channelState, changing: --channelRequests > 0,
         ...(updates.configurationFailure === 'cleanup' ? { error: 'cleanup' as const } : {}) })
       return { kind: 'failed', state, reason: channelSaveFailure(error) }
     }
+  }
+  ipcMain.handle(DESKTOP_IPC.updatesChannelSet, (event, channel: unknown) => {
+    assertProductSender(event)
+    return changeChannel(channel, false)
+  })
+  ipcMain.handle(DESKTOP_IPC.updatesChannelUnlock, (event) => {
+    assertProductSender(event)
+    return changeChannel('nightly', true)
   })
   ipcMain.handle(DESKTOP_IPC.updatesStatus, (event) => {
     assertProductSender(event)
@@ -947,16 +1049,25 @@ async function main(): Promise<void> {
     assertProductSender(event)
     return (await readWelcomeState()).hasApiKey
   })
+  const fromProductDocument = (event: IpcMainEvent): boolean => {
+    const window = mainWindow
+    return window !== undefined && !window.isDestroyed() && event.sender === window.webContents
+      && event.senderFrame === window.webContents.mainFrame && event.senderFrame.url.startsWith(`${SCHEME}://app/`)
+  }
   ipcMain.on(DESKTOP_IPC.onboardingActive, (event, active: unknown) => {
     const window = mainWindow
-    if (window === undefined || window.isDestroyed() || event.sender !== window.webContents
-      || event.senderFrame !== window.webContents.mainFrame
-      || !event.senderFrame.url.startsWith(`${SCHEME}://app/`) || typeof active !== 'boolean') return
+    if (window === undefined || !fromProductDocument(event) || typeof active !== 'boolean') return
     window.setMinimumSize(active ? 960 : 520, 600)
     if (active) {
       const { width, height } = window.getBounds()
       if (width < 960) window.setSize(960, height)
     }
+  })
+  ipcMain.on(DESKTOP_IPC.sharedTextureImported, (event, id: unknown, result: unknown) => {
+    if (fromProductDocument(event) && typeof id === 'number') textures.rendererImported(id, result)
+  })
+  ipcMain.on(DESKTOP_IPC.sharedTextureReleased, (event, id: unknown) => {
+    if (fromProductDocument(event) && typeof id === 'number') textures.rendererReleased(id)
   })
   ipcMain.handle(DESKTOP_IPC.updatesOpen, async (event) => {
     assertProductSender(event)
@@ -980,11 +1091,18 @@ async function main(): Promise<void> {
               try {
                 const loaded = await channelSettings.load()
                 if (loaded.kind === 'error') {
+                  configVersion = '0'
                   publishChannel({ ...channelState, changing: true, error: configurationFailure(loaded.error) })
                   return false
                 }
+                configVersion = loaded.configVersion
+                channelState = { ...channelState, unlocked: loaded.unlocked }
                 await updates.switchChannel(loaded.channel, async () => {})
-                publishChannel({ channel: updates.selectedChannel, packagedChannel, changing: true })
+                publishChannel({
+                  channel: updates.selectedChannel,
+                  unlocked: loaded.unlocked,
+                  changing: true,
+                })
                 return true
               } catch (error) {
                 console.error('desktop update: settings reload failed', error)
@@ -1200,16 +1318,27 @@ async function main(): Promise<void> {
       { role: 'hideOthers', label: currentDesktopLocale().messages.hideOtherApplications },
       { role: 'unhide', label: currentDesktopLocale().messages.showAllApplications }, { type: 'separator' }]
     : []
+  const quitMenuItem = (): MenuItemConstructorOptions => {
+    const { messages } = currentDesktopLocale()
+    switch (process.platform) {
+      case 'linux': return { role: 'quit', label: messages.quitApplication, accelerator: 'Ctrl+Q' }
+      case 'darwin': return { role: 'quit', label: messages.quitApplication }
+      case 'win32': return { role: 'quit', label: messages.exitApplication }
+      default: return { role: 'quit' }
+    }
+  }
   const applicationItems = (): MenuItemConstructorOptions[] => [
-    // Windows has no system About panel; Electron's fallback is a plain
-    // message box, so the shell shows its own dimmed dialog instead.
-    process.platform === 'win32'
+    process.platform === 'win32' || process.platform === 'linux'
       ? { label: currentDesktopLocale().messages.aboutMenu,
         click: () => { void showAbout().catch((error: unknown) => { console.error(error) }) } }
       : { label: currentDesktopLocale().messages.aboutMenu, role: 'about' },
     { type: 'separator' },
+    shortcuts.settingsMenuItem(currentDesktopLocale().messages.settingsMenu,
+      enteredWorkspace && !isMandatory(), () => { focusPrimaryWindow() }),
+    { type: 'separator' },
     { label: currentDesktopLocale().messages.checkUpdatesMenu, click: () => { void openUpdatePrompt(true) } },
     ...process.platform === 'darwin' || process.platform === 'win32'
+      || (process.platform === 'linux' && app.isPackaged && process.env.APPIMAGE && process.getuid?.() !== 0)
       ? [{ label: currentDesktopLocale().messages.cliCommandMenu, click: () => { void commandManager.show() } }] : [],
     { type: 'separator' },
     ...development ? [
@@ -1223,8 +1352,7 @@ async function main(): Promise<void> {
     { role: 'toggleDevTools', label: currentDesktopLocale().messages.toggleDevToolsMenu },
     { type: 'separator' },
     ...hideCommands,
-    { role: 'quit', ...(darwin ? { label: currentDesktopLocale().messages.quitApplication }
-      : process.platform === 'win32' ? { label: currentDesktopLocale().messages.exitApplication } : {}) },
+    quitMenuItem(),
   ]
   const devToolsF12Shortcut: MenuItemConstructorOptions = { role: 'toggleDevTools', visible: false, accelerator: 'F12' }
   const windowsDevToolsShortcuts: MenuItemConstructorOptions[] = [
@@ -1232,22 +1360,28 @@ async function main(): Promise<void> {
     devToolsF12Shortcut,
   ]
   const refreshApplicationMenu = (): void => {
-    Menu.setApplicationMenu(Menu.buildFromTemplate(process.platform === 'win32'
-      ? windowsDevToolsShortcuts : [{
+    const items = (): MenuItemConstructorOptions[] => {
+      if (process.platform === 'win32') return windowsDevToolsShortcuts
+      // The hidden Quit menu item registers Ctrl+Q for the custom Linux caption.
+      if (process.platform === 'linux') return [...windowsDevToolsShortcuts, { ...quitMenuItem(), visible: false }]
+      return [{
         label: darwin ? app.name : currentDesktopLocale().messages.application,
         submenu: [...applicationItems(), devToolsF12Shortcut],
-      }, ...platformMenus()]))
+      }, ...platformMenus()]
+    }
+    Menu.setApplicationMenu(Menu.buildFromTemplate(items()))
     tray?.relabel()
   }
   refreshApplicationMenu()
   const trayIconPath = development ? join(app.getAppPath(), 'resources', 'tray-windows.ico') : join(process.resourcesPath, 'tray.ico')
-  if (process.platform === 'win32') {
+  const createDesktopTray = (): void => {
     // The tray is the way back to a hidden window; without it, relaunching the application still focuses it.
     try {
-      tray = new DesktopTray({ iconPath: trayIconPath, locale: currentDesktopLocale,
+      tray = new DesktopTray({ iconPath: process.platform === 'linux' ? applicationIconPath : trayIconPath, locale: currentDesktopLocale,
         open: () => { focusPrimaryWindow() }, quit: () => { app.quit() } })
     } catch (error) { console.warn('desktop tray: unavailable', error) }
   }
+  if (process.platform === 'win32' || (process.platform === 'linux' && desktopSettings.linuxTrayEnabled && await hasLinuxTrayHost())) createDesktopTray()
   const backgroundNotice = process.platform === 'win32'
     ? new DesktopBackgroundNotice({ markerPath: join(app.getPath('userData'), 'background-close-confirmed'),
       locale: () => locale, show: ordinaryMessageBox, focus: () => { updateDialog.focus() } })
@@ -1255,22 +1389,29 @@ async function main(): Promise<void> {
   const quitConfirmation = new DesktopQuitConfirmation({
     locale: () => locale,
     inspect: () => backend.host?.inspectQuit(),
-    // No owner window: a hidden window stays hidden and the native box is its own top-level window.
-    show: options => dialog.showMessageBox(options),
+    show: (options) => {
+      const owner = process.platform === 'linux' ? currentDialogWindow() : undefined
+      if (owner && !owner.isDestroyed() && owner.isVisible() && !owner.isMinimized()) {
+        return dialog.showMessageBox(owner, options)
+      }
+      return dialog.showMessageBox(options)
+    },
     // macOS raises the open alert with the application; Electron exposes no handle to the Windows task
     // dialog, so a repeated request there only joins the open decision.
     focus: () => { if (process.platform === 'darwin') app.focus({ steal: true }) },
     // The task dialog draws its main icon at the system icon size; the multi-size ICO yields that
     // size directly, where the 1024 px PNG would be scaled down by GDI.
     ...(process.platform === 'win32' ? { icon: nativeImage.createFromPath(trayIconPath) } : {}),
+    // Resize before GTK draws its 48 px message icon to avoid bilinear scaling from the full PNG.
+    ...(process.platform === 'linux' ? { icon: nativeImage.createFromPath(applicationIconPath).resize({ width: 48, height: 48 }) } : {}),
   })
 
-  if (process.platform === 'win32') {
+  if (process.platform === 'win32' || process.platform === 'linux') {
     ipcMain.handle(DESKTOP_IPC.windowsMenu, (event, name: unknown, x: unknown, y: unknown) => {
       assertDesktopSender(event, ['app'])
       if (mainWindow === undefined || event.sender !== mainWindow.webContents
         || event.senderFrame !== mainWindow.webContents.mainFrame) throw new Error('desktop menu: rejected sender')
-      if ((name !== 'application' && name !== 'edit')
+      if ((name !== 'application' && name !== 'edit' && !(name === 'terminal' && process.platform === 'linux'))
         || typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)
         || x < 0 || y < 0 || x > 100_000 || y > 100_000) throw new Error('desktop menu: invalid popup request')
       const window = mainWindow
@@ -1282,23 +1423,37 @@ async function main(): Promise<void> {
           shortcuts.sendEditingKey(keyCode, modifiers)
         },
       })
-      const items: MenuItemConstructorOptions[] = name === 'application' ? applicationItems() : [
-        editItem(currentDesktopLocale().messages.undo, 'Z', ['control'], 'Ctrl+Z'),
-        editItem(currentDesktopLocale().messages.redo, 'Y', ['control'], 'Ctrl+Y'),
+      const { messages } = currentDesktopLocale()
+      let items: MenuItemConstructorOptions[]
+      if (name === 'application') items = applicationItems()
+      else if (name === 'terminal') {
+        // Synthetic editing keys can send control characters to the foreground process.
+        items = [
+          { role: 'copy', label: messages.copy },
+          { role: 'paste', label: messages.paste },
+          { label: messages.selectAll, click: () => { window.webContents.send(DESKTOP_IPC.terminalSelectAll) } },
+        ]
+      } else items = [
+        editItem(messages.undo, 'Z', ['control'], 'Ctrl+Z'),
+        editItem(messages.redo, 'Y', ['control'], 'Ctrl+Y'),
         { type: 'separator' },
-        editItem(currentDesktopLocale().messages.cut, 'X', ['control'], 'Ctrl+X'),
-        editItem(currentDesktopLocale().messages.copy, 'C', ['control'], 'Ctrl+C'),
-        editItem(currentDesktopLocale().messages.paste, 'V', ['control'], 'Ctrl+V'),
-        editItem(currentDesktopLocale().messages.delete, 'Delete', []),
+        editItem(messages.cut, 'X', ['control'], 'Ctrl+X'),
+        process.platform === 'linux'
+          ? { role: 'copy', label: messages.copy, accelerator: 'Ctrl+C' }
+          : editItem(messages.copy, 'C', ['control'], 'Ctrl+C'),
+        editItem(messages.paste, 'V', ['control'], 'Ctrl+V'),
+        editItem(messages.delete, 'Delete', []),
         { type: 'separator' },
-        editItem(currentDesktopLocale().messages.selectAll, 'A', ['control'], 'Ctrl+A'),
+        editItem(messages.selectAll, 'A', ['control'], 'Ctrl+A'),
       ]
       const zoom = mainWindow.webContents.getZoomFactor()
       return new Promise<void>((resolve) => {
         Menu.buildFromTemplate(items).popup({ window, x: Math.round(x * zoom), y: Math.round(y * zoom), callback: resolve })
       })
     })
-    ipcMain.on(DESKTOP_IPC.windowsAppearance, (event, _language: unknown, color: unknown, symbolColor: unknown) => {
+  }
+  if (process.platform === 'win32') {
+    ipcMain.on(DESKTOP_IPC.windowsAppearance, (event, color: unknown, symbolColor: unknown) => {
       if (mainWindow === undefined || event.sender !== mainWindow.webContents
         || event.senderFrame !== mainWindow.webContents.mainFrame) return
       if (!event.senderFrame.url.startsWith(`${SCHEME}://app/`)) return
@@ -1319,14 +1474,60 @@ async function main(): Promise<void> {
       window.hide()
     }
   }
+  const pendingLinuxCloses = new WeakMap<BrowserWindow, symbol>()
+  const linuxCloseAllowed = (businessClose: () => boolean): boolean =>
+    quitting || shellInstallerOwnsQuit || sessionEnding || recovery.active || businessClose()
+  const dismissLinuxWindow = (window: BrowserWindow, businessClose: () => boolean): void => {
+    if (linuxCloseAllowed(businessClose) || window.isDestroyed()) return
+    if (updateDialog.isOpen) { updateDialog.focus(); return }
+    if (!desktopSettings.linuxTrayEnabled) { window.minimize(); return }
+    if (pendingLinuxCloses.has(window)) return
+    const request = Symbol()
+    pendingLinuxCloses.set(window, request)
+    void (async () => {
+      if (tray === undefined && await hasLinuxTrayHost()) {
+        if (pendingLinuxCloses.get(window) !== request) return
+        if (!linuxCloseAllowed(businessClose) && !window.isDestroyed()) createDesktopTray()
+      }
+      const registered = tray !== undefined && await hasLinuxTrayItem()
+      if (pendingLinuxCloses.get(window) !== request) return
+      pendingLinuxCloses.delete(window)
+      if (linuxCloseAllowed(businessClose) || window.isDestroyed()) return
+      if (updateDialog.isOpen) { updateDialog.focus(); return }
+      if (registered) window.hide()
+      else window.minimize()
+    })()
+  }
+  const bindLinuxClose = (window: BrowserWindow, businessClose: () => boolean): void => {
+    window.on('close', (event) => {
+      if (linuxCloseAllowed(businessClose)) return
+      event.preventDefault()
+      if (updateDialog.isOpen) { updateDialog.focus(); return }
+      app.quit()
+    })
+    const caption = (event: Electron.IpcMainEvent, action: unknown): void => {
+      if (linuxCloseAllowed(businessClose) || window.isDestroyed() || event.sender !== window.webContents
+        || event.senderFrame !== window.webContents.mainFrame) return
+      if (action === 'maximize' && window === mainWindow) {
+        if (window.isMaximized()) window.unmaximize()
+        else window.maximize()
+        return
+      }
+      if (action === 'minimize') { window.minimize(); return }
+      if (action === 'dismiss') dismissLinuxWindow(window, businessClose)
+    }
+    ipcMain.on(DESKTOP_IPC.linuxCaption, caption)
+    window.once('closed', () => { ipcMain.removeListener(DESKTOP_IPC.linuxCaption, caption) })
+  }
   const createMainWindow = (): BrowserWindow => {
     const window = createWindow(appPreload, false, true)
     mainWindow = window
     browserGuests.bind(window, (guest, name) => shortcuts.attachGuest(window, guest, name))
     shortcuts.attach(window)
     window.on('focus', automaticCheck)
-    // Closing hides: the page and the Host keep running, and the next show resumes the same document.
-    window.on('close', (event) => {
+    // Linux separates the caption button from compositor close requests.
+    if (process.platform === 'linux') bindLinuxClose(window, () => false)
+    else window.on('close', (event) => {
       if (quitting || shellInstallerOwnsQuit || sessionEnding) return
       event.preventDefault()
       if (updateDialog.isOpen) { updateDialog.focus(); return }
@@ -1346,7 +1547,11 @@ async function main(): Promise<void> {
       window.on('focus', () => { sessionEnding = false })
       window.on('show', () => { sessionEnding = false })
     }
-    window.on('closed', () => { if (mainWindow === window) mainWindow = undefined })
+    window.on('closed', () => {
+      if (mainWindow !== window) return
+      mainWindow = undefined
+      void textures.reset().catch((error: unknown) => { console.error('Shared texture cleanup failed', error) })
+    })
     window.webContents.on('console-message', (details) => {
       if (details.level !== 'error') return
       rendererConsole.push(`${details.sourceId}:${String(details.lineNumber)} ${details.message}`)
@@ -1359,7 +1564,13 @@ async function main(): Promise<void> {
     window.webContents.on('preload-error', (_event, _path, error) => {
       if (!quitting && !window.isDestroyed()) reportFatal(error, 'renderer')
     })
+    // Only a committed cross-document navigation replaces the document; cancelled, intercepted, and same-document
+    // navigations keep its textures.
+    window.webContents.on('did-navigate', () => {
+      void textures.reset().catch((error: unknown) => { console.error('Shared texture cleanup after navigation failed', error) })
+    })
     window.webContents.on('render-process-gone', (_event, details) => {
+      void textures.reset().catch((error: unknown) => { console.error('Shared texture cleanup failed', error) })
       navigation = undefined
       if (!quitting && !window.isDestroyed() && details.reason !== 'clean-exit') {
         reportFatal(new Error(`Desktop renderer exited: ${details.reason}`), 'renderer')
@@ -1375,7 +1586,9 @@ async function main(): Promise<void> {
     if (process.platform === 'win32') window.setBackgroundColor(chromeFallbackFill())
     if (activate) window.show()
     else window.showInactive()
+    const wasInWorkspace = enteredWorkspace
     enteredWorkspace = true
+    if (!wasInWorkspace) refreshApplicationMenu()
     if (welcomeWindow !== undefined) {
       welcomeWindow.close()
       window.webContents.send(DESKTOP_IPC.enterWorkspace)
@@ -1433,6 +1646,7 @@ async function main(): Promise<void> {
         skip: enterWorkspace,
       })
       const window = welcomeWindow
+      if (process.platform === 'linux') bindLinuxClose(window, () => enteredWorkspace)
       window.once('closed', () => {
         void welcomeBackend?.account.state().then((state) => {
           if (state.attempt !== null && !enteredWorkspace) return welcomeBackend?.account.cancel(state.attempt.id)
@@ -1441,7 +1655,7 @@ async function main(): Promise<void> {
       })
       window.once('closed', () => {
         if (welcomeWindow === window) welcomeWindow = undefined
-        if (enteredWorkspace || recovery.active) return
+        if (enteredWorkspace || recovery.active || (process.platform === 'linux' && (quitting || shellInstallerOwnsQuit || sessionEnding))) return
         // Nothing runs before the workspace opens. macOS keeps the Dock convention and drops the
         // unused main window so the next activation rebuilds the welcome; elsewhere the close quits.
         if (process.platform === 'darwin') mainWindow?.destroy()
@@ -1469,9 +1683,22 @@ async function main(): Promise<void> {
       await enterWorkspace()
     }
   }
-  focusPrimaryWindow = () => {
+  if (process.platform === 'linux' && app.isPackaged && process.env.APPIMAGE) {
+    appImageWork = appImageWork.then(async () => {
+      if (process.env.APPIMAGE) await installLinuxAppImageEntry(appImageDataHome(), process.env.APPIMAGE, process.resourcesPath)
+    }).catch((error: unknown) => {
+      console.warn('Could not register the Linux AppImage desktop entry. Check desktop-file-utils (update-desktop-database) and XDG data directory permissions.', error)
+    })
+    await appImageWork
+  } else if (app.isPackaged || process.env.DSH_DESKTOP_DEV_APP === '1') app.setAsDefaultProtocolClient('dsh')
+
+  focusPrimaryWindow = (secondLaunch = false) => {
     if (quitting) return
-    if (isMandatory()) { mandatoryUI?.focus(); return }
+    if (isMandatory()) {
+      if (mainWindow) pendingLinuxCloses.delete(mainWindow)
+      mandatoryUI?.focus()
+      return
+    }
     const window = welcomeWindow ?? mainWindow
     if (window === undefined || window.isDestroyed()) {
       try { createMainWindow() } catch (error) { reportFatal(error, 'main'); return }
@@ -1480,12 +1707,18 @@ async function main(): Promise<void> {
     }
     // Startup and sign-out select the visible window before activation may reveal the workspace.
     if (window === mainWindow && !enteredWorkspace) return
+    pendingLinuxCloses.delete(window)
     if (window.isMinimized()) window.restore()
+    else if (secondLaunch && process.platform === 'linux' && app.commandLine.getSwitchValue('ozone-platform') === 'wayland'
+      && window.isVisible() && !window.isFocused()) {
+      // On Ubuntu Wayland, Electron 44.11.5 reports "wayland" here even without an explicit platform flag.
+      // A compositor-minimized Wayland surface can still report isMinimized() === false.
+      window.hide()
+    }
     window.show()
     window.focus()
   }
 
-  if (app.isPackaged || process.env.DSH_DESKTOP_DEV_APP === '1') app.setAsDefaultProtocolClient('dsh')
   app.on('open-url', (event, url) => {
     event.preventDefault()
     if (url === 'dsh://open' || url === 'dsh://open/') focusPrimaryWindow()
@@ -1540,7 +1773,8 @@ async function main(): Promise<void> {
     void quitConfirmation.confirm().then((approved) => {
       if (quitting || shellInstallerOwnsQuit) return
       if (approved) { finishQuit(); return }
-      // A quit that started from closing the welcome window destroyed it; a cancelled quit needs it back.
+      // Keep a live Linux welcome window hidden or minimized when a tray quit is cancelled.
+      if (process.platform === 'linux' && welcomeWindow !== undefined && !welcomeWindow.isDestroyed()) return
       if (!enteredWorkspace && !recovery.active) void showWelcome().catch((error: unknown) => { reportFatal(error, 'main') })
     }).catch((error: unknown) => { console.error(error); if (!quitting && !shellInstallerOwnsQuit) finishQuit() })
   })
@@ -1558,12 +1792,12 @@ async function main(): Promise<void> {
         () => mandatoryUI?.confirmationWindow ?? currentDialogWindow(),
         (event) => { console.info(`desktop policy authentication: ${event}`); updateJournal?.action(`policy-login-${event}`) })
     }
-    if (!['win32', 'darwin'].includes(process.platform) || !['x64', 'arm64'].includes(process.arch)) throw new Error('desktop policy: unsupported platform')
+    if ((process.platform !== 'win32' && process.platform !== 'darwin' && process.platform !== 'linux') || (process.arch !== 'x64' && process.arch !== 'arm64')) throw new Error('desktop policy: unsupported platform')
     let wasBlocking = false
     mandatoryPolicy = new DesktopMandatoryUpdatePolicy(policyConfig, {
-      platform: process.platform as 'win32' | 'darwin', arch: process.arch as 'x64' | 'arm64',
+      platform: process.platform, arch: process.arch,
       get channel() { return updates.selectedChannel },
-      bundledDshVersion: app.isPackaged ? readDesktopRuntime(resources.dsh).release.version : app.getVersion(),
+      bundledDshVersion: readBundledDshVersion(),
     }, (state) => {
       if (state.error !== 'authentication-required') policyAuthenticationQueued = false
       if (state.blocking) {
@@ -1572,7 +1806,10 @@ async function main(): Promise<void> {
       }
       mandatoryUI?.sync()
       if (state.blocking && !wasBlocking) void updateSchedule.check(false, true).catch((error: unknown) => { console.error(error) })
-      wasBlocking = state.blocking
+      if (state.blocking !== wasBlocking) {
+        wasBlocking = state.blocking
+        refreshApplicationMenu()
+      }
     }, policyAuth?.request, () => desktopClientMetadata(locale.id))
     const policy = mandatoryPolicy
     mandatoryUI = new DesktopMandatoryUpdateWindow({
@@ -1601,7 +1838,20 @@ async function main(): Promise<void> {
   publishUpdate(updateState)
 }
 
-const ownsDesktopInstance = claimDesktopSingleInstance(app, () => { focusPrimaryWindow() })
+const launchIdentity = process.platform === 'linux' && app.isPackaged && process.env.APPIMAGE
+  ? { appImagePath: process.env.APPIMAGE, appVersion: app.getVersion() } : undefined
+const ownsDesktopInstance = claimDesktopSingleInstance(app, (data) => {
+  if (!launchIdentity || !data || !canMoveImage()) {
+    focusPrimaryWindow(true)
+    return
+  }
+  appImageWork = appImageWork.then(async () => {
+    await adoptMovedAppImage(appImageDataHome(), launchIdentity.appVersion, data, process.env)
+  }).catch((error: unknown) => {
+    console.warn('Could not update the moved AppImage path.', error)
+  })
+  void appImageWork.then(() => { focusPrimaryWindow(true) })
+}, launchIdentity)
 
 if (ownsDesktopInstance) void app.whenReady().then(main).catch(async (error: unknown) => {
   const message = error instanceof Error ? error.message : String(error)

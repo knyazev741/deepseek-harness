@@ -1,5 +1,5 @@
 /** Chat-owned approval detail resolving a correlated Tool call's command. */
-import type { PropsRuntime } from '@knyazevai/dsh-client-ui-slots'
+import type { PropsRuntime } from '@knyazevai/dsh-client-ui-slots/client'
 import type {} from '@knyazevai/dsh-client-ui-approval/client'
 import type { ChatNode } from '../contract/chat-nodes.ts'
 

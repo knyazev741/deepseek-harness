@@ -10,6 +10,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 |---|---|---|
 | `@knyazevai/dsh-deepseek-account` | yes | Sign in to DeepSeek and manage account credentials and notifications |
 | `@knyazevai/dsh-deepseek-auth` | no | DeepSeek request authentication (ctx.deepseekAuth): choose between the API key and the account sign-in for one DeepSeek API request and release its headers |
+| `@knyazevai/dsh-deepseek-chat-import` | yes | Import DeepSeek chat exports as stored Sessions in a chosen Workspace |
 
 ## acp
 
@@ -29,7 +30,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@knyazevai/dsh-api-settings-controller` | yes | Remote owner for the configuration surfaces over the settings-domain seams |
 | `@knyazevai/dsh-api-terminal-controller` | yes | Session-owned interactive terminals with shell discovery, screen recovery and typed Remote control |
 | `@knyazevai/dsh-api-workspace-controller` | yes | Workspace Remote commands and reconnect-safe state transport |
-| `@knyazevai/dsh-api-workspace-files` | yes | Workspace file service and Client resource provider: bounded reads, directory listing, and live metadata over the workspaceFiles Remote namespace |
+| `@knyazevai/dsh-api-workspace-files` | yes | Workspace file service and Client resource provider: bounded reads, directory listing, and live metadata over the workspaceFiles Remote namespace, plus verified native desktop opening over desktopFiles |
 
 ## attachment
 
@@ -45,6 +46,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@knyazevai/dsh-hmr` | yes | Coordinated module and profile configuration hot reload |
 | `@knyazevai/dsh-plugin-manager` | yes | Current-profile plugin and bundle management shared by dsh CLI, Web and agent tools |
 | `@knyazevai/dsh-plugin-market` | yes | Configured plugin market indexes for the Web Discover page and the plugin_market agent tool |
+| `@knyazevai/dsh-remote-config` | yes | Periodic remote configuration retrieval with persistent validated snapshots |
 
 ## browser-use
 
@@ -72,11 +74,13 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@knyazevai/dsh-client-locale` | no | Locale plugin: Host-backed preference, extensible language catalog, browser fallback, and typed built-in dictionaries |
 | `@knyazevai/dsh-client-modules` | no | Client module system, dual-face: node half composes the __DSH_BOOT__ entry graph (incremental dsh.client scan, bundle route, index tap, webPlugins service); browser half is the lazy-CJS module table the vendored cordis Loader consumes as its internal seam |
 | `@knyazevai/dsh-client-product-analytics` | yes | Desktop product event collection and authenticated Host reporting |
+| `@knyazevai/dsh-client-remote-connection` | yes | QR login, private login links, and owner-approved browser pairing |
 | `@knyazevai/dsh-client-resources` | no | Unified client resource model: protocol-registered providers turn URL addresses into live values, consumed through the useResource global standard hook |
 | `@knyazevai/dsh-client-script-realm` | no | Direct-reference script environments and Cordis-owned provider registration |
 | `@knyazevai/dsh-client-script-realm-iframe` | no | Optional iframe ScriptRealm provider |
 | `@knyazevai/dsh-client-shortcuts` | yes | Application keyboard command registry and physical-key routing |
 | `@knyazevai/dsh-client-ui-account-notifications` | yes | Display account notifications and refresh localized content |
+| `@knyazevai/dsh-client-ui-action-cards` | no | Action cards below completed answers: the shared card frame, kind bodies and the layer that hides the answer blocks offering them |
 | `@knyazevai/dsh-client-ui-agent-preset` | no | Agent-preset surfaces: the default for later sessions, this session's seat, and the composition editor |
 | `@knyazevai/dsh-client-ui-agent-team` | no | Web shared task board for a subagent tree |
 | `@knyazevai/dsh-client-ui-approval` | no | Approval composer takeover over the scoped Remote Event waterfall |
@@ -87,9 +91,12 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@knyazevai/dsh-client-ui-connector-account` | no | Connector account surfaces: the Host registry CLI app plugins and MCP connectors register their accounts with, and the Plugins page section, title tag, activation prompt, and notices it serves over one Remote |
 | `@knyazevai/dsh-client-ui-context-menu` | yes | Typed, plugin-extensible context menus with captured targets and shared Web presentation |
 | `@knyazevai/dsh-client-ui-conversation` | no | Target-neutral Conversation assembly, shell, composer, queue, and view navigation |
+| `@knyazevai/dsh-client-ui-creation-recommendations` | no | Body of the personalized page card: location choice, creation progress, Undo and Restore |
 | `@knyazevai/dsh-client-ui-deliverables` | no | Changed-files card with per-file comparison tabs, delivery cards, and clickable final-response file references for Web |
-| `@knyazevai/dsh-client-ui-directory-picker-browse` | no | In-app directory browsing surface: the workspace directory-flow owner rendering the host's listing and creation primitives |
-| `@knyazevai/dsh-client-ui-directory-picker-native` | no | Native directory-picker surface: the renderless workspace directory-flow occupant driving the local Desktop or Host OS chooser |
+| `@knyazevai/dsh-client-ui-device-info` | no | On-demand browser device information from User-Agent and browser APIs |
+| `@knyazevai/dsh-client-ui-directory-picker-browse` | no | In-app directory browsing surface: provider of the `directory.browser.web` Component Factory, rendering the host's listing and creation primitives |
+| `@knyazevai/dsh-client-ui-directory-picker-native` | no | Native directory-picker surface: provider of the `directory.browser.native` Component Factory, a renderless driver of the local Desktop or Host OS chooser |
+| `@knyazevai/dsh-client-ui-dockkit` | no | Docking layout kit: split-tree engine with invertible operations, and the React components that render and drive it (zero cordis) |
 | `@knyazevai/dsh-client-ui-entry-customization` | no | Customize plugin entries in the left sidebar, conversation views, and right sidebar, and quickly create new plugins. |
 | `@knyazevai/dsh-client-ui-file-actions` | no | Original-file saving and image clipboard actions for Web and Desktop |
 | `@knyazevai/dsh-client-ui-file-drag` | no | Application-owned file drag transfers and localized failure feedback |
@@ -104,8 +111,12 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@knyazevai/dsh-client-ui-plan` | no | Plan mode controls, persistent transcript plan cards, and sidebar Markdown previews |
 | `@knyazevai/dsh-client-ui-plugin-manager` | yes | Plugin management for the dsh web client: the sidebar Plugins panel installs, enables, disables, retries, and composes installed plugin packages |
 | `@knyazevai/dsh-client-ui-plugin-market` | no | Discover tab of the dsh web Plugins page: browse configured plugin market indexes and install their bundles |
+| `@knyazevai/dsh-client-ui-plugin-recommendations` | no | Official plugin card body with catalog text and enabling |
+| `@knyazevai/dsh-client-ui-primitives` | no | Pure React atoms for the dsh web UI: controls, icons, markdown, and JSON inspectors (zero cordis) |
+| `@knyazevai/dsh-client-ui-react` | no | React, React DOM, and TanStack Virtual, provided to the browser module table by one replaceable row |
 | `@knyazevai/dsh-client-ui-reference` | no | Unified Web @file and @session reference source |
 | `@knyazevai/dsh-client-ui-renderer` | no | Browser UI renderer: React slot bindings, ctx.uiRenderer, and the assembled application root |
+| `@knyazevai/dsh-client-ui-responsive` | no | Window media-query answers and mobile-device detection for every Web Client Slot component |
 | `@knyazevai/dsh-client-ui-schedule` | no | Host task management page and Session reminder catalog |
 | `@knyazevai/dsh-client-ui-secret-mask` | no | Web display masking for recognized credentials in sent user text |
 | `@knyazevai/dsh-client-ui-session` | no | Session Controller adapter for React and session-scoped slots |
@@ -118,7 +129,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@knyazevai/dsh-client-ui-settings-models` | yes | Models settings and shared product-onboarding dialogs over existing settings and credential joins |
 | `@knyazevai/dsh-client-ui-settings-session-log` | no | General settings control for Session-log upload with DeepSeek API requests |
 | `@knyazevai/dsh-client-ui-settings-shell` | no | Settings page of the shell executor on the dsh web client's Plugins page: the command timeout and the per-stream output cap of the shell namespace |
-| `@knyazevai/dsh-client-ui-settings-subagent` | no | Settings page of Subagent delegation on the dsh web client's Plugins page: recursion depth, parallel capacity, and the models agents may choose for subagents |
+| `@knyazevai/dsh-client-ui-settings-subagent` | no | Settings page of Subagent delegation on the dsh web client's Plugins page: recursion depth, parallel capacity, the default Subagent model, and the models agents may choose for subagents |
 | `@knyazevai/dsh-client-ui-settings-web-search` | no | Settings page for web search and fetch on the dsh web client's Plugins page: the Search and Fetch provider menus, the DeepSeek Search API result count, DeepSeek Search and Fetch API billing, and legacy Messages search settings |
 | `@knyazevai/dsh-client-ui-shortcuts` | no | Keyboard shortcut reference, recording, and local preference editing |
 | `@knyazevai/dsh-client-ui-sidebar` | no | Sidebar plugin: session multi-level tree, search, grouping, state dots |
@@ -128,6 +139,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@knyazevai/dsh-client-ui-sidebar-right` | no | Right Sidebar: the docking surface's session-bound state, its panel and header expand control, and the navigation service over it |
 | `@knyazevai/dsh-client-ui-sidebar-terminal` | no | Interactive shell tabs for the right Sidebar |
 | `@knyazevai/dsh-client-ui-skill` | no | Web skill references and the dedicated skill tool row |
+| `@knyazevai/dsh-client-ui-slots` | no | Slot registry pure core: typed ordinary Slots and reusable Component Factories, derived props, Store seats, and renderer installation |
 | `@knyazevai/dsh-client-ui-subagent` | no | Subagent conversation catalog, continuation routing UI, and '@' reference source |
 | `@knyazevai/dsh-client-ui-theme` | yes | Theme plugin: Host bootstrap for the pre-plugin palette; ThemeRuntime for light/dark/system state and icon replacements; --dsw-* token styles and Appearance settings row |
 | `@knyazevai/dsh-client-ui-tool` | no | Client Tool call-tree renderer and keyed per-tool presentation slot |
@@ -149,16 +161,27 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 
 | Package | Config | Description |
 |---|---|---|
+| `@knyazevai/dsh-app-cast` | yes | Agent application casting through Desktop shared textures |
 | `@knyazevai/dsh-computer-use` | no | Exclusive named computer-use provider registration |
+| `@knyazevai/dsh-cua` | yes | Shared Computer Use application objects, authorization, and logged tool execution |
+| `@knyazevai/dsh-cua-animations` | yes | Border and pointer animations on the windows that Computer Use operates |
+| `@knyazevai/dsh-cua-macos` | yes | macOS native provider for shared Computer Use application and window objects |
+| `@knyazevai/dsh-cua-mcp` | yes | Computer Use as an MCP stdio server: a dsh profile bundle that exposes cua_run_code to external agent harnesses |
+| `@knyazevai/dsh-cua-windows` | yes | Windows C# computer use through shared application and window objects |
 
 ## connector
 
 | Package | Config | Description |
 |---|---|---|
 | `@knyazevai/dsh-cli-account` | yes | Host Service of CLI app plugins: each plugin registers its third-party CLI and account, and the Service gives the model the CLI's absolute path, runs one account operation at a time, and shows the account on the Plugins page |
+| `@knyazevai/dsh-dingtalk` | yes | DingTalk plugin: the official dws CLI with its skills, and sign-in from the Plugins page |
+| `@knyazevai/dsh-feishu` | yes | Feishu plugin: the official lark-cli with its embedded skills, and account connection from the Plugins page |
 | `@knyazevai/dsh-linear` | yes | Linear plugin: Linear's hosted MCP server, authorized through the shared MCP manager |
 | `@knyazevai/dsh-notion` | yes | Notion plugin: Notion's hosted MCP server, authorized through the shared MCP manager |
+| `@knyazevai/dsh-tencent-docs` | yes | Tencent Docs plugin: Tencent Docs' hosted MCP server, authorized through the shared MCP manager |
+| `@knyazevai/dsh-tencent-meeting` | yes | Tencent Meeting plugin: the official tmeet with its skill, and account connection from the Plugins page |
 | `@knyazevai/dsh-upstream-skills` | yes | Host Service of CLI app plugins: each plugin registers its entry skill and a pinned directory of the vendor's GitHub repository, and the Service downloads that directory into the DSH cache and lists the entry skill over it |
+| `@knyazevai/dsh-wecom` | yes | WeCom plugin: the official wecom-cli with its skills, and authorization from the Plugins page |
 
 ## context
 
@@ -167,9 +190,12 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@knyazevai/dsh-agent-instructions` | yes | Workspace context loader for AGENTS.md/CLAUDE.md instruction files |
 | `@knyazevai/dsh-file-reference-local` | yes | Local-filesystem ctx.fileReferences provider with bounded fuzzy indexes |
 | `@knyazevai/dsh-harness-dev-context` | no | Model context naming the DeepSeek Harness checkout and Web GUI URL without letting either change the system prompt |
+| `@knyazevai/dsh-latest-reminder` | yes | Durable per-turn user metadata in the DeepSeek chat application's reminder format |
+| `@knyazevai/dsh-progress-updates` | no | Prompt the agent to report progress at natural checkpoints. |
 | `@knyazevai/dsh-session-reference` | yes | Cross-session snapshot references and durable untrusted model context (ctx.sessionReferenceResolver) |
 | `@knyazevai/dsh-time-context` | yes | Durable per-step context with the current time and elapsed time |
 | `@knyazevai/dsh-tmux-context` | yes | Opt-in durable per-step context with this agent's tmux pane and window location |
+| `@knyazevai/dsh-working-directory-context` | yes | Session working directory validation and runtime context |
 
 ## core
 
@@ -178,11 +204,11 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@knyazevai/dsh-agent` | no | Agent interface, registry, initiator scope, and event vocabulary for the DeepSeek Harness |
 | `@knyazevai/dsh-agent-default-model` | yes | Default model selection shared by Agent entry points |
 | `@knyazevai/dsh-agent-loop` | yes | The concrete agent loop plugin for the DeepSeek Harness |
-| `@knyazevai/dsh-agent-tool-presentation` | yes | Deprecated tool presentation selector; use dsh-tool-executor-native or dsh-tool-executor-ptc directly |
-| `@knyazevai/dsh-session` | no | Event-sourced session store for the DeepSeek Harness |
+| `@knyazevai/dsh-agent-tool-presentation` | yes | Deprecated tool presentation selector; use dsh-tool-registry-native or dsh-tool-registry-ptc directly |
+| `@knyazevai/dsh-session-store` | no | Event-sourced session store for the DeepSeek Harness: the plugin that provides ctx.sessions |
 | `@knyazevai/dsh-system-prompt` | yes | System prompt assembly registry for the DeepSeek Harness |
-| `@knyazevai/dsh-tool-executor-native` | no | Native tool execution plugin |
-| `@knyazevai/dsh-tool-executor-ptc` | yes | PTC program execution, tool bindings, and generated SDK prompts |
+| `@knyazevai/dsh-tool-registry-native` | yes | Native tool registry plugin |
+| `@knyazevai/dsh-tool-registry-ptc` | yes | PTC program execution, tool bindings, and generated SDK prompts |
 | `@knyazevai/dsh-tools` | no | Tool registry and execution pipeline for the DeepSeek Harness |
 
 ## credentials
@@ -205,22 +231,23 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | Package | Config | Description |
 |---|---|---|
 | `@knyazevai/dsh-office-kit` | yes | Shared Office rendering, conversion, and recalculation with bounded queues and caching |
-| `@knyazevai/dsh-tool-office` | yes | Model-facing Office tools for rendering, converting, and recalculating documents |
+| `@knyazevai/dsh-tool-document` | yes | Model-facing Office tools for rendering, converting, and recalculating documents |
 
 ## experimental
 
 | Package | Config | Description |
 |---|---|---|
-| `@knyazevai/dsh-action-cards` | no | Optional action cards below answers: card state, user actions and status notices |
-| `@knyazevai/dsh-client-ui-action-cards` | no | Action cards below completed answers: the shared card frame, kind bodies and the layer that hides the answer blocks offering them |
-| `@knyazevai/dsh-client-ui-creation-recommendations` | no | Body of the personalized page card: location choice, creation progress, Undo and Restore |
-| `@knyazevai/dsh-client-ui-plugin-recommendations` | no | Official plugin card body with catalog text and enabling |
-| `@knyazevai/dsh-creation-recommendations` | no | Create persistent removable interface plugins from explicit conversation needs |
-| `@knyazevai/dsh-cua` | no | Shared Computer Use application objects, authorization, and logged tool execution |
-| `@knyazevai/dsh-cua-macos` | yes | macOS native provider for shared Computer Use application and window objects |
-| `@knyazevai/dsh-cua-mcp` | yes | Computer Use as an MCP stdio server: a dsh profile bundle that exposes cua_run_code to external agent harnesses |
-| `@knyazevai/dsh-cua-windows` | yes | Windows C# computer use through shared application and window objects |
-| `@knyazevai/dsh-deepseek-chat-import` | yes | Import DeepSeek chat exports as stored Sessions in a chosen Workspace |
+| `@knyazevai/dsh-client-ui-connectors` | no | Plugins page tab that lists, installs, and opens the official connectors and manages custom MCP servers |
+| `@knyazevai/dsh-client-ui-exec-host` | no | New Session option that chooses the execution host and directory the Session's tool calls run on |
+| `@knyazevai/dsh-client-ui-im-connector` | no | IM bots page in the sidebar: add Feishu/Lark or QQ bots by QR code or credentials in a dialog, edit access and dispatch, check readiness |
+| `@knyazevai/dsh-client-ui-office-frame-forwarding` | yes | Experimental Desktop Office native read-only preview |
+| `@knyazevai/dsh-client-ui-read-aloud` | no | Read assistant replies aloud from the message action row |
+| `@knyazevai/dsh-client-ui-sidechat` | no | Branch the conversation at its current point into a side conversation that opens in the right Sidebar |
+| `@knyazevai/dsh-client-ui-slot-inspector` | no | Experimental Slot and Factory tree inspector tab in the Developer tools bottom panel |
+| `@knyazevai/dsh-exec-host` | yes | Runs tool-owned functions in provider-managed execution processes, with calls back to host handlers |
+| `@knyazevai/dsh-exec-host-local` | yes | Local execution host provider using a managed Node process |
+| `@knyazevai/dsh-exec-host-ssh` | yes | OpenSSH transport for the execution host, with strict host-key checking |
+| `@knyazevai/dsh-exec-host-ssh-config` | yes | Execution hosts contributed from OpenSSH configuration aliases |
 | `@knyazevai/dsh-experimental-api-speech-to-text` | yes | Authenticated experimental speech transcription for browser clients |
 | `@knyazevai/dsh-experimental-auto-review` | no | Per-tool LLM authorization review for the DeepSeek Harness Auto permission preset |
 | `@knyazevai/dsh-experimental-browser-use-chrome-devtools-mcp` | yes | Experimental per-Session Chromium browser tools through chrome-devtools-mcp |
@@ -249,11 +276,24 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@knyazevai/dsh-forge-gitlab` | yes | GitLab provider for the experimental forge registry, read and written through the GitLab CLI on the host |
 | `@knyazevai/dsh-hooks-claude-code` | yes | Bridge plugin: run a Claude Code hooks.json / settings hook config on the DeepSeek Harness interception seams |
 | `@knyazevai/dsh-hooks-codex` | yes | Bridge plugin: run a Codex hooks.json hook config on the DeepSeek Harness interception seams |
-| `@knyazevai/dsh-plugin-recommendations` | no | Official plugin suggestions with explicit user activation and persistent conversation decisions |
+| `@knyazevai/dsh-im` | yes | Platform-neutral IM host: intake, message store, im/message waterfall, hosted sessions, send funnel and output renderers |
+| `@knyazevai/dsh-im-connector` | no | IM bots created at run time: platform registration, bot records and secrets, adapter lifecycle and admission rules |
+| `@knyazevai/dsh-im-connector-lark` | no | Feishu / Lark bots for the IM connector: the lark platform, QR-code app registration and readiness checks |
+| `@knyazevai/dsh-im-connector-qq` | no | QQ official bots for the IM connector: the qq platform, QR-code bot binding and credential checks |
+| `@knyazevai/dsh-im-session-commands` | yes | Slash-command handling at the head of the dsh-im message waterfall |
+| `@knyazevai/dsh-im-telegram-store` | no | Durable session storage of the Telegram IM adapter: authorization keys as credential records, update cursors and caches in a storage domain |
+| `@knyazevai/dsh-llm-mock` | yes | Keyless mock model route that answers every call with fixed text |
+| `@knyazevai/dsh-read-aloud` | yes | Experimental paced read-aloud of assistant replies for browser clients |
+| `@knyazevai/dsh-sandbox-policy-git` | no | Grants a Session that works in a linked Git worktree write access to its repository's Git directory |
+| `@knyazevai/dsh-session-auto-resume` | yes | Resume the Sessions a Host restart interrupted, asking first when the previous Host process stopped soon after starting |
 | `@knyazevai/dsh-session-title-all-prompts-llm` | yes | All-user-messages LLM provider plugin for DeepSeek Harness session titles |
 | `@knyazevai/dsh-skill-badge` | no | Bundled dsh badge skill provider for DeepSeek Harness |
+| `@knyazevai/dsh-speech-to-text-deepseek` | yes | DeepSeek speech recognition through the /v1/tools/asr API, authenticated by the DeepSeek account or API key |
 | `@knyazevai/dsh-terminal-panel` | yes | Persistent Agent terminals shown in the Web sidebar, plus read-only access to the user's terminals |
+| `@knyazevai/dsh-text-to-speech` | yes | Experimental speech synthesis with independently registered providers |
+| `@knyazevai/dsh-text-to-speech-deepseek` | yes | DeepSeek speech synthesis through the /v1/tools/tts API, authenticated by the DeepSeek account or API key |
 | `@knyazevai/dsh-timeline` | yes | Replace Todo in long-running sessions with task trees, a live progress bar, and timed reports |
+| `@knyazevai/dsh-tool-exec-host` | yes | Lets the model switch the host that tool calls run on among registered execution hosts |
 | `@knyazevai/dsh-tool-ralph` | yes | Model-facing fresh-agent Ralph loop over the workflow and subagent seams |
 | `@knyazevai/dsh-tool-session-query` | yes | Workspace-authorized model-facing session history search, trace, and event read tools |
 | `@knyazevai/dsh-tool-terminal` | yes | Six model-facing persistent PTY tools with owner isolation and generic background-job integration |
@@ -267,6 +307,8 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@knyazevai/dsh-client-ui-cordis` | no | Cordis dynamic-plugin definition card: the keyed cordis_define tool row with its run/stop switch |
 | `@knyazevai/dsh-cordis-client-runner` | no | Browser half of dynamic dual-half plugin packages: event subscription, closure evaluation, guard facade, and loader entries |
 | `@knyazevai/dsh-cordis-host-runner` | yes | Dynamic package definition registry, host-half sandbox lifecycle, and invoke handler table for model-mounted dual-half packages |
+| `@knyazevai/dsh-creation-recommendations` | no | Create persistent removable interface plugins from explicit conversation needs |
+| `@knyazevai/dsh-plugin-recommendations` | no | Official plugin suggestions with explicit user activation and persistent conversation decisions |
 | `@knyazevai/dsh-tool-cordis` | no | Read-only runtime API inspection for Harness plugin development |
 
 ## feedback
@@ -318,9 +360,10 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 
 | Package | Config | Description |
 |---|---|---|
+| `@knyazevai/dsh-device-hub` | yes | Host device identities, authenticated presence, and the device directory |
 | `@knyazevai/dsh-host-authentication-desktop` | yes | Desktop private-channel authentication provider |
 | `@knyazevai/dsh-host-authentication-token` | yes | Default token authentication provider and HTTP cookie exchange |
-| `@knyazevai/dsh-host-directory-picker-auto` | no | Adaptive chooser of the directory-picker seam: resolves the host situation at boot and mounts the native or browse backend for the DeepSeek Harness web GUI host |
+| `@knyazevai/dsh-host-directory-picker-auto` | no | Adaptive directory picker: resolves the host situation at boot, mounts the native or browse backend, and advertises that choice to its browser half, which fills ui-workspace's directory flows with the matching surface Factory |
 | `@knyazevai/dsh-host-directory-picker-browse` | yes | In-app browsing backend of the directory-picker seam (listing/creation primitives over the host filesystem) |
 | `@knyazevai/dsh-host-directory-picker-native` | no | Native-OS-chooser backend of the directory-picker seam for the DeepSeek Harness web GUI host |
 | `@knyazevai/dsh-host-frontend-static` | yes | SPA dist server for the Web shell: owns the webserver fallback seat, serving explicit index entries and static assets with traversal rejection and 404 misses |
@@ -333,6 +376,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 
 | Package | Config | Description |
 |---|---|---|
+| `@knyazevai/dsh-action-cards` | yes | Optional action cards below answers: card state, user actions and status notices |
 | `@knyazevai/dsh-commands` | no | Plugin-owned human command registry for DeepSeek Harness UIs |
 | `@knyazevai/dsh-permission-presets` | yes | User-facing permission presets (ctx.permissionPresets) for the DeepSeek Harness: one product-level Permissions select bundling the sandbox-mode and approval-policy knobs, written through to their own session events |
 | `@knyazevai/dsh-tool-ask-user` | yes | Model-facing ask_user_question tool over the ctx.userQuestions seam |
@@ -429,6 +473,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 |---|---|---|
 | `@knyazevai/dsh-message-quotes` | no | Selected-text quotation and Markdown blockquote presentation |
 | `@knyazevai/dsh-session-checkpoint-policy` | no | Semantic session durability checkpoints before model requests and tool side effects |
+| `@knyazevai/dsh-session-data-persisted` | no | Persisted SessionData service (ctx.sessionData): in-memory Session logs stored through the mounted session persistence backend |
 | `@knyazevai/dsh-session-log-deepseek` | yes | Incremental lossless session-log request extension for the official DeepSeek LLM API |
 | `@knyazevai/dsh-session-persistence-jsonl` | yes | JSONL durable session persistence backend for the DeepSeek Harness |
 | `@knyazevai/dsh-session-persistence-sqlite` | yes | SQLite Session event storage backend for the DeepSeek Harness |
@@ -439,7 +484,8 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@knyazevai/dsh-session-title` | yes | Log-backed session title service and provider registry for the DeepSeek Harness |
 | `@knyazevai/dsh-session-title-first-prompt-llm` | yes | First-message LLM provider plugin for DeepSeek Harness session titles |
 | `@knyazevai/dsh-session-turn-outline` | no | Whole-log turn outline projection (turnOutline) for the DeepSeek Harness |
-| `@knyazevai/dsh-working-directory` | yes | Session working directories with durable changes and model context |
+| `@knyazevai/dsh-tool-session-control` | no | Send model-authored messages to ordinary Web Sessions with acceptance receipts |
+| `@knyazevai/dsh-working-directory` | yes | Session working directories with durable changes and change notices |
 
 ## session-query
 
@@ -454,6 +500,13 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | Package | Config | Description |
 |---|---|---|
 | `@knyazevai/dsh-settings` | no | Abstract user-settings seam (ctx.settings) for the DeepSeek Harness |
+
+## shared-texture
+
+| Package | Config | Description |
+|---|---|---|
+| `@knyazevai/dsh-frame-forwarding` | yes | Native frame forwarding: transferable channels whose producer processes present frames through Desktop shared textures |
+| `@knyazevai/dsh-shared-texture` | no | Host and Client shared-texture Cordis services (ctx.sharedTexture) and renderer bridge types |
 
 ## shell
 
@@ -535,7 +588,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 
 | Package | Config | Description |
 |---|---|---|
-| `@knyazevai/dsh-otel` | no | Cordis service for independent ordinary-event and byte-bounded Session-log OTLP channels |
+| `@knyazevai/dsh-otel` | yes | Cordis service for independent ordinary-event and byte-bounded Session-log OTLP channels |
 
 ## terminal
 
@@ -583,4 +636,4 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 
 | Package | Config | Description |
 |---|---|---|
-| `@knyazevai/dsh-workspace` | no | Workspace entity registry (ctx.workspaceRegistry): durable workspace records with validated session attachment over the domain data form for the DeepSeek Harness |
+| `@knyazevai/dsh-workspace` | yes | Workspace entity registry (ctx.workspaceRegistry): durable workspace records with validated session attachment over the domain data form for the DeepSeek Harness |

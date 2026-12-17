@@ -11,6 +11,7 @@ permissions:
 env:
   PRIMARY_NODE_VERSION: '24'
   DSH_TELEMETRY_DISABLED: '1'
+  DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER: ${{ vars.DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER }}
 
 jobs:
   npm-auth:
@@ -44,7 +45,7 @@ jobs:
           dest: ${{ runner.temp }}/setup-pnpm
       - uses: actions/setup-node@v7.0.0
         with:
-          node-version: '24.22.0'
+          node-version: '24.22.3'
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
       - name: Check proxy routing and the native Windows settings reader
@@ -147,11 +148,11 @@ jobs:
 
       - uses: actions/setup-node@v7.0.0
         with:
-          node-version: '24.9.0'
+          node-version: '24.22.3'
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
 
-      - name: Install the public candidate and boot Web on minimum Node 24.9
+      - name: Install the public candidate and boot Web on minimum Node 24.22
         env:
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: pnpm run release:smoke-web --version "$RELEASE_VERSION" --evidence dist/npm-smoke/public-node24-minimum

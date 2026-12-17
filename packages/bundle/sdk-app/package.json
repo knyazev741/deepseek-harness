@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-sdk-app",
   "description": "The dsh SDK profile bundle: stdio JSON-RPC serving and process lifecycle over dsh-base",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -39,10 +39,15 @@
     }
   },
   "dependencies": {
+    "@knyazevai/dsh-action-cards": "workspace:*",
+    "@knyazevai/dsh-agent-preset": "workspace:*",
     "@knyazevai/dsh-cmdline": "workspace:*",
+    "@knyazevai/dsh-creation-recommendations": "workspace:*",
     "@knyazevai/dsh-office-kit": "workspace:*",
+    "@knyazevai/dsh-plugin-recommendations": "workspace:*",
+    "@knyazevai/dsh-progress-updates": "workspace:*",
     "@knyazevai/dsh-sdk-jsonrpc-server": "workspace:*",
-    "@knyazevai/dsh-tool-office": "workspace:*",
+    "@knyazevai/dsh-tool-document": "workspace:*",
     "@deepseek-ai/schemastery": "workspace:~",
     "commander": "^15.0.0",
     "@knyazevai/dsh-skill-office": "workspace:*",
@@ -55,8 +60,12 @@
     "@knyazevai/dsh-tool-schedule": "workspace:*",
     "@knyazevai/dsh-tool-ask-user": "workspace:*",
     "@knyazevai/dsh-tool-present": "workspace:*",
+    "@knyazevai/dsh-file-reference": "workspace:*",
     "@knyazevai/dsh-file-reference-local": "workspace:*",
-    "@knyazevai/dsh-deliverable-file-references": "workspace:*"
+    "@knyazevai/dsh-deliverable-file-references": "workspace:*",
+    "@knyazevai/dsh-cordis-host-runner": "workspace:*",
+    "@knyazevai/dsh-tool-cordis": "workspace:*",
+    "@knyazevai/dsh-mcp-manager": "workspace:*"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "workspace:~"

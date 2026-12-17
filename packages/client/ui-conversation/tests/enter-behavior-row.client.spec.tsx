@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { contextMenuHook } from '@knyazevai/dsh-client-test-runtime'
-import type { GlobalStandardProps } from '@knyazevai/dsh-client-ui-slots'
+import { contextMenuHook, responsiveHooks, themeHooks } from '@knyazevai/dsh-client-test-runtime'
+import type { GlobalStandardProps } from '@knyazevai/dsh-client-ui-slots/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { allowAllAccess, bindSnapshotSelector, makeTranslate } from '@knyazevai/dsh-client-test-runtime'
@@ -49,6 +49,7 @@ function mount() {
     useWorkspaces: emptyWorkspaces(),
     ...allowAllAccess,
     useContextMenu: contextMenuHook(),
+    ...responsiveHooks(), ...themeHooks(),
     useBusyEnter: bindSnapshotSelector(policy.busyEnter),
     setBusyEnter,
     t: makeTranslate(en),

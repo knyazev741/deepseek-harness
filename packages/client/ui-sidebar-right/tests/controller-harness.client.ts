@@ -2,7 +2,7 @@
 import { vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import type { SessionId } from '@knyazevai/dsh-session/types'
-import type { LayoutState, TabId } from '@knyazevai/dsh-client-ui-dockkit'
+import type { LayoutState, TabId } from '@knyazevai/dsh-client-ui-dockkit/client'
 import { createSidebarRightController } from '../src/client/service.ts'
 import { SidebarRightTabRegistry } from '../src/client/tab-registry.ts'
 import { createSidebarRightStore } from '../src/client/stores.ts'

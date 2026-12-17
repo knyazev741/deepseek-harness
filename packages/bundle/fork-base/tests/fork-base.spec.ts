@@ -341,7 +341,7 @@ describe('dsh-fork-base bundle', () => {
 
   it('keeps the upstream base patch bytes unchanged', () => {
     const basePath = resolve(root, '../base/cordis.patch.yml')
-    const upstream = execFileSync('git', ['show', '2e39e70496aa02986ca6a820c5d497e816b69d7e:packages/bundle/base/cordis.patch.yml'], { encoding: 'utf8' })
+    const upstream = execFileSync('git', ['show', 'd87fa15ef2c744cab21b4684eb7bd3d882c36a39:packages/bundle/base/cordis.patch.yml'], { encoding: 'utf8' })
     expect(readFileSync(basePath, 'utf8')).toBe(upstream.replaceAll('@deepseek-ai' + '/dsh', '@knyazevai/dsh'))
   })
 })

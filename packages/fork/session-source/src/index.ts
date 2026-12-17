@@ -8,7 +8,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type { Session } from '@knyazevai/dsh-session'
-import { appendPluginRecord, pluginRecordOf } from '@knyazevai/dsh-session'
+import { appendPluginRecord, pluginRecordOf } from '@knyazevai/dsh-session-store'
 import { forkSessionSourceProjectionDefinition } from './projection.ts'
 
 // Type-only imports make the optional projection and session event augmentations
@@ -17,7 +17,6 @@ import type {} from '@knyazevai/dsh-session-projection'
 
 export type * from './types.ts'
 import type {} from './types.ts'
-export { forkSessionSourceEventDataSchema, forkSessionSourceProjectionDefinition, forkSessionSourceSchema } from './projection.ts'
 
 /** Cordis plugin name used by loader diagnostics. */
 export const name = 'fork-session-source'

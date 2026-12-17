@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-client-ui-jobs",
   "description": "Session panel background-job list with on-demand streaming record panels",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "type": "module",
   "main": "lib/index.js",
   "types": "lib/types/index.d.ts",
@@ -48,8 +48,8 @@
     "@knyazevai/dsh-client-ui-slots": "workspace:*",
     "@knyazevai/dsh-jobs": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "files": [
     "locale/*.json",

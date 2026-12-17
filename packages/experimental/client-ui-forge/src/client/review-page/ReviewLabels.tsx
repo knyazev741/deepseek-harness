@@ -4,8 +4,8 @@
  */
 
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { Tooltip } from '@knyazevai/dsh-client-ui-primitives'
-import type { PropsLocale } from '@knyazevai/dsh-client-ui-slots'
+import { Tooltip } from '@knyazevai/dsh-client-ui-primitives/client'
+import type { PropsLocale } from '@knyazevai/dsh-client-ui-slots/client'
 import type { ChangeRequestLabel } from '@knyazevai/dsh-experimental-forge/types'
 import type { NS } from '../locales.ts'
 import css from './ReviewPage.module.css'

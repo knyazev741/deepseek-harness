@@ -1,5 +1,7 @@
 /** The external MCP process is replaced by barriers to pin disposal ordering. */
-import * as NativeToolExecutor from '@knyazevai/dsh-tool-executor-native'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
+import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
+import * as NativeToolRegistry from '@knyazevai/dsh-tool-registry-native'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import ComputerUse from '@knyazevai/dsh-computer-use'
@@ -42,9 +44,11 @@ async function context(): Promise<Context> {
   const ctx = new Context()
   contexts.push(ctx)
   await ctx.plugin(ComputerUse)
+  await ctx.plugin(PersistedSessionDataService)
+  await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeToolExecutor)
+  await ctx.plugin(NativeToolRegistry)
   return ctx
 }
 

@@ -1,7 +1,7 @@
 /** Tool UI slot declarations and their composed component props. */
 import type {
   HostObservable, InjectFace, PropsLocale, PropsRenderSlots, PropsRuntime, SessionIdOf,
-} from '@knyazevai/dsh-client-ui-slots'
+} from '@knyazevai/dsh-client-ui-slots/client'
 import type { RemoteHostFacts } from '@knyazevai/dsh-api-remotes/client'
 import type {
   OpenFileOptions, PreparingToolCall, StartedToolCall,
@@ -12,7 +12,7 @@ import type { AskUserQuestionAnswerItem, AskUserQuestionItem } from '@knyazevai/
 import type {} from '@knyazevai/dsh-client-locale/client'
 import type { ToolFileInjected } from '../tool/file-menu.ts'
 
-declare module '@knyazevai/dsh-client-ui-slots' {
+declare module '@knyazevai/dsh-client-ui-slots/client' {
   interface SlotMap {
     /**
      * Key by wire name, including custom tools; a typo never renders. Unclaimed keys use the generic row.

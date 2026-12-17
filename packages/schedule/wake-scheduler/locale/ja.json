@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Wake scheduler",
+    "description": "セッションのモデル後続作業とウェイクアップをスケジュールします。"
+  }
+}

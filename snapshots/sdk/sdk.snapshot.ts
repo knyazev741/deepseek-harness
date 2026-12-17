@@ -1,6 +1,6 @@
 /**
  * Keyless snapshot coverage for the TypeScript SDK path: each scenario spawns
- * the real `dsh --profile sdk` or `sdk-minimal` runtime through
+ * the real `dsh --profile sdk`, `sdk-preset` or `sdk-minimal` runtime through
  * `@knyazevai/dsh-sdk-client`, drives recorded turns and standalone commands over stdio JSON-RPC,
  * and pins the SDK `RunResult`, the complete notification stream, and the
  * persisted session logs. Replay serves recorded model
@@ -66,6 +66,7 @@ import {
 } from '@knyazevai/dsh-sdk-client'
 import { SESSION_FORMAT_VERSION } from '@knyazevai/dsh-session'
 import { deriveReplayScript, parseSessionLog } from '@knyazevai/dsh-llm-replay'
+import { startHttpMcpFixture } from '../../packages/mcp/mcp-client/tests/http-fixture.ts'
 
 const corpusRoot = fileURLToPath(new URL('../', import.meta.url))
 
@@ -80,6 +81,8 @@ const MINIMAL_BASH_DESCRIPTION = `Run commands in a bash shell
 * Please run long lived commands in the background, e.g. 'sleep 10 &' or start a server in the background.`
 
 const mode = process.env.DSH_SNAPSHOT ?? 'replay'
+/** Every input reports one fixed zone, so recorded prompts and their time context do not follow the host zone. */
+const SNAPSHOT_TIME_ZONE = 'UTC'
 const recording = mode === 'record'
 const refreshing = mode === 'refresh'
 const sessionWriteMode = recording ? 'record' : refreshing ? 'refresh' : 'replay'
@@ -137,9 +140,37 @@ interface SdkAssertions {
   expectedToolDescriptions?: Readonly<Record<string, string>>
   /** Expected runtime-context state in the real assembled request. */
   runtimeContext?: false | { includes: readonly string[]; excludes: readonly string[] }
+  /**
+   * Close the runtime after each completed turn and resume the Session in a fresh process before the next turn.
+   * Replay serves each process the recorded responses of its own turn only.
+   */
+  resume?: {
+    /** Model the resuming process initializes with; defaults to the recorded route's model. */
+    model?: string
+    /** Permission preset persisted before resumed execution; omission keeps the saved permissions. */
+    permissionMode?: string
+    /** Profile patch only the replayed composition needs. */
+    replayPatch?: string
+  }
+  /** An HTTP MCP fixture at `DSH_MCP_DEMO_URL`; the first prompt follows `initialize` without waiting for it. */
+  mcpDemo?: {
+    /** OAuth credential keys whose grants for the fixture URL are saved before the runtime starts. */
+    oauthCredentialKeys: readonly string[]
+    /** Tool calls the fixture serves during the run. */
+    calls: readonly string[]
+  }
 }
 
 const SDK_ASSERTIONS: Readonly<Record<string, SdkAssertions>> = {
+  'session-resume': {
+    resume: {
+      model: 'deepseek-v4-pro',
+      permissionMode: 'read-only',
+      // Switching models on resume requires known capacity for the destination route.
+      replayPatch: fileURLToPath(new URL('./session-resume/replay.cordis.yml', import.meta.url)),
+    },
+  },
+  'preset-session-resume': { resume: {} },
   'team-default-enabled': {
     expectedFinalResponse: 'TEAM_CONFIG_OK',
     patches: [
@@ -162,6 +193,10 @@ const SDK_ASSERTIONS: Readonly<Record<string, SdkAssertions>> = {
     },
   },
   'desktop-ptc-context': { expectedFinalResponse: 'SDK snapshot OK' },
+  'desktop-ptc-context-scoped': {
+    expectedFinalResponse: 'SDK snapshot OK',
+    patches: [fileURLToPath(new URL('./desktop-ptc-context-scoped/runtime.cordis.yml', import.meta.url))],
+  },
   'cua-run-code': {
     expectedFinalResponse: 'The retained application and window report Count: 2. The counter persisted across calls, and the program exposes only tools.cua. The screenshot was attached after the first call.',
     environment: { DSH_PERMISSION_MODE: 'danger-full-access' },
@@ -216,6 +251,10 @@ const SDK_ASSERTIONS: Readonly<Record<string, SdkAssertions>> = {
   'dynamic-tool-updates': {
     expectedFinalResponse: 'DONE',
   },
+  'mcp-manager': {
+    expectedFinalResponse: 'MCP_MANAGER_OK',
+    mcpDemo: { oauthCredentialKeys: ['mcp-client/linear'], calls: ['ping', 'ping'] },
+  },
   'tool-scheduler-recovery': {
     patches: [fileURLToPath(new URL('./tool-scheduler-recovery/runtime.cordis.yml', import.meta.url))],
   },
@@ -223,11 +262,23 @@ const SDK_ASSERTIONS: Readonly<Record<string, SdkAssertions>> = {
     patches: [fileURLToPath(new URL('./tool-error-details/runtime.cordis.yml', import.meta.url))],
     expectedFinalResponse: 'ERROR_DETAILS_OK',
   },
+  'tool-error-details-scoped': {
+    patches: [fileURLToPath(new URL('./tool-error-details-scoped/runtime.cordis.yml', import.meta.url))],
+    expectedFinalResponse: 'ERROR_DETAILS_OK',
+  },
   'ptc-cancel': {
     patches: [fileURLToPath(new URL('./ptc-cancel/runtime.cordis.yml', import.meta.url))],
   },
   'ptc-turn': {
     patches: [fileURLToPath(new URL('./ptc-turn/runtime.cordis.yml', import.meta.url))],
+    expectedFinalResponse: 'CODE_ONE+CODE_TWO',
+    expectedTools: { run_code: ['code', 'description'] },
+  },
+  'ptc-cancel-scoped': {
+    patches: [fileURLToPath(new URL('./ptc-cancel-scoped/runtime.cordis.yml', import.meta.url))],
+  },
+  'ptc-turn-scoped': {
+    patches: [fileURLToPath(new URL('./ptc-turn-scoped/runtime.cordis.yml', import.meta.url))],
     expectedFinalResponse: 'CODE_ONE+CODE_TWO',
     expectedTools: { run_code: ['code', 'description'] },
   },
@@ -318,10 +369,13 @@ async function collectCorpus(): Promise<CorpusScenario[]> {
   return scenarios
 }
 
+/** The shipped profiles that serve the SDK protocol. */
+const SDK_PROFILES: ReadonlySet<string> = new Set(['sdk', 'sdk-preset', 'sdk-minimal'])
+
 const corpus = await collectCorpus()
 const scenarioByKey = new Map(corpus.map(scenario => [scenario.key, scenario]))
 const sdkScenarios = corpus
-  .filter(scenario => scenario.manifest.profile === 'sdk' || scenario.manifest.profile === 'sdk-minimal')
+  .filter(scenario => SDK_PROFILES.has(scenario.manifest.profile))
   .sort((left, right) => left.name.localeCompare(right.name))
 const compositionOwners = new Map<string, CorpusScenario>()
 const headerPins = new Map<string, CorpusScenario>()
@@ -421,9 +475,9 @@ function assembledSystem(log: PersistedLog): string {
   const event = log.content.trimEnd().split('\n')
     .map(line => JSON.parse(line) as LoggedSystemMessage)
     .find(candidate => candidate.type === 'system/message')
-  const system = event?.data?.message?.content?.[0]?.text
-  if (typeof system !== 'string') throw new Error('session log has no system/message text')
-  return system
+  const content = event?.data?.message?.content
+  if (content === undefined) throw new Error('session log has no system/message text')
+  return content.map(block => block.text).join('')
 }
 
 function assembledRuntimeContexts(log: PersistedLog): string[] {
@@ -675,6 +729,22 @@ async function waitForRootEvent(
   }
 }
 
+/**
+ * Save an OAuth grant for each credential key in the managed credential document of one DSH home.
+ * @param dshHome - the runtime's DSH home.
+ * @param url - the MCP server URL each grant is bound to.
+ * @param keys - the OAuth credential keys to grant.
+ */
+async function seedMcpGrants(dshHome: string, url: string, keys: readonly string[]): Promise<void> {
+  await mkdir(dshHome, { recursive: true })
+  const records = Object.fromEntries(keys.map((key, index) => [key, { kind: 'grant', payload: {
+    version: 1, type: 'mcp-oauth-grant', id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+    serverUrl: url, issuer: new URL(url).origin, clientKey: `${key}-client`, clientId: 'snapshot-client',
+    tokens: { access_token: 'snapshot-mcp-access-token', token_type: 'Bearer' },
+  } }]))
+  await writeFile(join(dshHome, '.credentials.yaml'), JSON.stringify({ version: 1, records }) + '\n', { mode: 0o600 })
+}
+
 /** Command lifecycle notifications precede the RPC result on the same ordered transport. */
 function collectCommandNotifications(
   subscription: NotificationSubscription,
@@ -752,6 +822,7 @@ function authoredPatches(scenario: CorpusScenario, replaying: boolean): string[]
     join(base.dir, 'cordis.yml'),
     ...owner === base && !replaying ? [] : [join(owner.dir, replaying ? 'cordis.snapshot.yml' : 'cordis.yml')],
     join(base.dir, 'model.cordis.yml'),
+    join(import.meta.dirname, 'headless-prompt.patch.yml'),
   ]
 }
 
@@ -791,7 +862,7 @@ async function runScenario(scenario: CorpusScenario): Promise<{
     ...legacySdkCompositions.has(scenario.manifest.composition) ? [legacySdkContextPatch] : [],
     ...authoredPatches(scenario, !recording),
     ...assertions.patches ?? [],
-    ...scenario.name === 'session-resume' && !recording ? [join(scenario.dir, 'replay.cordis.yml')] : [],
+    ...assertions.resume?.replayPatch !== undefined && !recording ? [assertions.resume.replayPatch] : [],
   ]
     .map((patch, index) => materializeProfilePatch(patch, cwd, scenario.manifest.profile, patchRoot, index))
   let childSessionsRoot: string | undefined
@@ -821,7 +892,7 @@ async function runScenario(scenario: CorpusScenario): Promise<{
   const actions = scenario.name === 'serial-created'
     ? recordedActions.filter(action => action.kind === 'turn' && action.content !== undefined)
     : recordedActions
-  const resumeReplayFile = scenario.name === 'session-resume' && !recording
+  const resumeReplayFile = assertions.resume !== undefined && !recording
     ? join(patchRoot, 'resume-replay.json') : undefined
   const prepareTurnReplay = async (turn: number): Promise<void> => {
     if (resumeReplayFile === undefined || parentFixture === undefined) return
@@ -831,9 +902,13 @@ async function runScenario(scenario: CorpusScenario): Promise<{
   }
   const firstTurn = actions.find(action => action.kind === 'turn')
   if (firstTurn !== undefined) await prepareTurnReplay(firstTurn.turn)
+  const mcpDemo = assertions.mcpDemo === undefined ? undefined : await startHttpMcpFixture()
+  if (mcpDemo !== undefined) await seedMcpGrants(dshHome, mcpDemo.url, assertions.mcpDemo!.oauthCredentialKeys)
   const env: Record<string, string> = {
     ...Object.fromEntries(Object.entries(process.env).filter(([, value]) => value !== undefined)) as Record<string, string>,
     ...recording ? {} : REPLAY_CREDENTIAL_ENV,
+    // A runtime that receives a prompt without a zone, such as an SDK subagent child, samples this process zone.
+    TZ: SNAPSHOT_TIME_ZONE,
     DSH_SNAPSHOT: mode,
     DSH_SNAPSHOT_PROVIDER: route.provider,
     DSH_SNAPSHOT_MODEL: route.model,
@@ -850,6 +925,7 @@ async function runScenario(scenario: CorpusScenario): Promise<{
     ...scenario.manifest.environment,
     ...assertions.environment,
     ...childEnvironment,
+    ...mcpDemo === undefined ? {} : { DSH_MCP_DEMO_URL: mcpDemo.url },
     ...resumeReplayFile === undefined ? {} : { DSH_SNAPSHOT_OVERRIDE: resumeReplayFile },
   }
 
@@ -925,7 +1001,7 @@ async function runScenario(scenario: CorpusScenario): Promise<{
               type: 'image' as const, data: image.data, mimeType: image.mediaType,
             })) ?? [],
             { type: 'text', text: action.line },
-          ] : action.line)
+          ] : action.line, { timeZone: SNAPSHOT_TIME_ZONE })
           expect(execution.sessionId).toBe(sessionId)
           if (scenario.name === 'plan-review' && action === actions.find(item => item.kind === 'command')) {
             expect(execution).toMatchObject({ finalResponse: 'SDK_PLAN_APPROVED', finishReason: 'completed' })
@@ -956,15 +1032,16 @@ async function runScenario(scenario: CorpusScenario): Promise<{
           )
           continue
         }
-        if (scenario.name === 'session-resume' && results.length > 0) {
+        if (assertions.resume !== undefined && results.length > 0) {
+          const { model, permissionMode } = assertions.resume
           subscription.close()
           await harness.close()
           await prepareTurnReplay(action.turn)
-          harness = createHarness('deepseek-v4-pro')
+          harness = createHarness(model)
           await harness.start()
           subscription = harness.client.subscribeSessionTree(sessionId)
           await expect(harness.resumeSession('missing-session')).rejects.toThrow()
-          session = await harness.resumeSession(sessionId, { permissionMode: 'read-only' })
+          session = await harness.resumeSession(sessionId, permissionMode === undefined ? {} : { permissionMode })
           expect(session.id).toBe(sessionId)
         }
         let result: RunResult | undefined
@@ -974,6 +1051,7 @@ async function runScenario(scenario: CorpusScenario): Promise<{
             throw new Error(`${scenario.name} run fixture requires one text block per prompt`)
           }
           const outcome = await session.run(content.text, {
+            timeZone: SNAPSHOT_TIME_ZONE,
             onNotification(message) {
               notifications.push(message)
               observe(message)
@@ -982,6 +1060,7 @@ async function runScenario(scenario: CorpusScenario): Promise<{
           result = outcome
         } else {
           const outcome = await session.run(materializeInput(action.content, scenario, cwd, liveSessions), {
+            timeZone: SNAPSHOT_TIME_ZONE,
             onNotification: (notification) => {
               notifications.push(notification)
               observe(notification)
@@ -1061,10 +1140,17 @@ async function runScenario(scenario: CorpusScenario): Promise<{
     const modelRequests = assertions.modelRequestsFile !== undefined
       ? records(await readFile(join(dshHome, assertions.modelRequestsFile), 'utf8'))
       : []
+    if (scenario.name === 'cua-run-code') {
+      const expected = new URL('../../packages/computer-use/app-cast/tests/expected/cua-run-code-window.json', import.meta.url)
+      expect(JSON.parse(await readFile(join(dshHome, 'window-target.json'), 'utf8')))
+        .toEqual(JSON.parse(await readFile(expected, 'utf8')))
+    }
     if (planReviews !== undefined) expect(planReviews).toEqual([])
+    if (mcpDemo !== undefined) expect(mcpDemo.calls).toEqual(assertions.mcpDemo!.calls)
     return { results, notifications, observedMethods, logs, initialWorkspace, finalWorkspace, cwd, modelRequests }
   } finally {
     await harness.close()
+    await mcpDemo?.close()
     await rm(cwd, { recursive: true, force: true })
   }
 }
@@ -1261,6 +1347,19 @@ describe('TypeScript SDK snapshots over the jsonrpc runtime', () => {
           expect(JSON.stringify(request.messages)).toContain('Agent Teams is available in this session.')
         }
       }
+      if (scenario.name === 'preset-session-resume') {
+        const parent = ordered[0]
+        if (parent === undefined) throw new Error('preset session resume has no persisted Session')
+        // The created Session records the registry default, and the resuming process composes the same preset.
+        expect(parent.header.agentPreset).toBe('standard')
+        const events = parseSessionLog(parent.content)
+        expect(events.filter(event => event.type === 'request/header').map(event => event.data.reason)).toEqual(['initial', 'resume'])
+        const [created, resumed] = normalizedToolSchemas(parent.content, actualContext)
+        expect(resumed, 'tools of the resumed process').toEqual(created)
+        // The `sdk` profile's Host rows do not offer this tool; the standard preset's subagent row does.
+        expect(JSON.stringify(created)).toContain('"list_subagent_models"')
+        expect(events.filter(event => event.type === 'tool/result').map(event => event.data.message.isError)).toEqual([false])
+      }
       if (scenario.name === 'command-attachments') {
         const parent = ordered[0]
         if (parent === undefined) throw new Error('command attachments have no persisted Session')
@@ -1333,6 +1432,12 @@ describe('TypeScript SDK snapshots over the jsonrpc runtime', () => {
         const events = parseSessionLog(parent.content)
         expect(events.filter(event => event.type === 'plan/mode').map(event => event.data.active))
           .toEqual([true, false, true, false])
+        expect(events.filter(event => event.type === 'user/message').filter(event => event.data.source.kind === 'plan-mode')
+          .map(event => event.data.content)).toEqual([
+          [{ type: 'text', text: 'The user switched this session to plan mode.' }],
+          [{ type: 'text', text: 'The user switched this session to plan mode.' }],
+          [{ type: 'text', text: 'The user switched this session back to the default mode.' }],
+        ])
         expect(events.filter(event => event.type === 'command/run').map(event => ({ name: event.data.name, args: event.data.args })))
           .toEqual([{ name: 'plan', args: ' Prepare a plan through exit_plan_mode; revise after feedback and acknowledge approval.' },
             { name: 'plan', args: '' }, { name: 'plan', args: ' off' }])
@@ -1344,8 +1449,9 @@ describe('TypeScript SDK snapshots over the jsonrpc runtime', () => {
         expect(modelRequests).toHaveLength(6)
         const active = modelRequests.map((request) => {
           const messages = request.messages as JsonObject[]
-          const system = messages.filter(message => message.role === 'system').at(-1)
-          return JSON.stringify(system).includes('You are in plan mode.')
+          const system = JSON.stringify(messages.filter(message => message.role === 'system'))
+          return system.lastIndexOf('Plan mode is active. Follow the plan-mode instructions.')
+            > system.lastIndexOf('Plan mode is inactive. The plan-mode instructions no longer apply.')
         })
         expect(active).toEqual([false, true, true, false, true, false])
         expect(modelRequests.map(request => (request.tools as JsonObject[]).some(tool => tool.name === 'exit_plan_mode')))
@@ -1462,10 +1568,15 @@ describe('TypeScript SDK snapshots over the jsonrpc runtime', () => {
         expect(continuationRequest.tools).toEqual(initialRequest.tools)
         expect(continuationRequest.provider).toBe(initialRequest.provider)
         expect(continuationRequest.model).toBe(initialRequest.model)
-        expect(continuationMessages[0]).toEqual(initialMessages[0])
+        expect(continuationMessages[0]).toEqual({
+          ...initialMessages[0],
+          id: expect.any(String),
+          source: { ...(initialMessages[0]?.source as JsonObject), reset: true },
+        })
+        expect(continuationMessages[0]?.id).not.toBe(initialMessages[0]?.id)
         expect(summaryMessages.slice(0, -1)).toEqual(initialMessages)
         expect(summaryMessages.at(-1)).toMatchObject({ role: 'user', content: [{
-          type: 'text', text: expect.stringContaining('You are now acting as a compaction engine'),
+          type: 'text', text: expect.stringContaining('CONTEXT CHECKPOINT COMPACTION'),
         }] })
         const continuationBlocks = continuationMessages.flatMap(message => message.content as JsonObject[])
         expect(continuationBlocks).toEqual(expect.arrayContaining(summary.data.summary))
@@ -1474,13 +1585,15 @@ describe('TypeScript SDK snapshots over the jsonrpc runtime', () => {
         expect(texts).not.toContain(done?.data.text)
         expect(texts).toContain('SDK_COMPACT_READY')
       }
-      if (scenario.name === 'ptc-cancel') {
+      if (scenario.name === 'ptc-cancel' || scenario.name === 'ptc-cancel-scoped') {
         const events = results.flatMap(result => result.events)
         expect(events.find(event => event.type === 'tool/result')).toMatchObject({ data: {
           message: {
             toolCallId: 'ptc-cancel',
             isError: true,
-            content: [{ type: 'text', text: 'Error: tool call aborted' }],
+            content: [{ type: 'text', text: scenario.name === 'ptc-cancel'
+              ? 'Error: tool call aborted'
+              : 'Error: tool call aborted: execution canceled; retained variables were preserved' }],
           },
           error: { name: 'AbortError', code: 'ABORTED' },
         } })
@@ -1580,6 +1693,12 @@ describe('TypeScript SDK snapshots over the jsonrpc runtime', () => {
           toolCallId: 'call_dynamic_ping', isError: false, content: [{ type: 'text', text: 'pong' }],
         } } })
       }
+      if (scenario.name === 'mcp-manager') {
+        // The configured server and the Linear connector's registered server both reach the first request.
+        const header = records(ordered[0]!.content).find(event => event.type === 'request/header')
+        const names = ((header?.data as { header: { tools: LoggedTool[] } } | undefined)?.header.tools ?? []).map(tool => tool.name)
+        expect(names).toEqual(expect.arrayContaining(['mcp__configured__ping', 'mcp__linear__ping']))
+      }
       if (scenario.name === 'tool-scheduler-recovery') {
         expect(results).toHaveLength(2)
         const events = results.flatMap(result => result.events)
@@ -1607,7 +1726,7 @@ describe('TypeScript SDK snapshots over the jsonrpc runtime', () => {
           message: { content: [{ type: 'text', text: expect.stringContaining('subagent limit reached (active child limit: 1)') }], isError: true },
         } })
       }
-      if (scenario.name === 'tool-error-details') {
+      if (scenario.name === 'tool-error-details' || scenario.name === 'tool-error-details-scoped') {
         const events = results.flatMap(result => result.events)
         const headers = events.filter(event => event.type === 'request/header')
           .map(event => (event.data.header as { tools: { name: string }[] }).tools.map(tool => tool.name))
@@ -1728,7 +1847,7 @@ describe('TypeScript SDK snapshots over the jsonrpc runtime', () => {
         expect(systems.map(event => event.surfaceOp)).toEqual(['append', 'append'])
         const prompts = systems.map(event => (event.data as {
           message: { content: Array<{ text: string }> }
-        }).message.content[0]!.text)
+        }).message.content.map(block => block.text).join(''))
         expect(prompts[0]).not.toContain('Snapshot guidance added after the first read')
         expect(prompts[1]).toContain('Snapshot guidance added after the first read')
         expect(prompts[1]).not.toBe(prompts[0])

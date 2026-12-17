@@ -53,6 +53,7 @@ function policy(fields: Partial<PackageDependencyPolicy> = {}): PackageDependenc
     clientFaceExclude: [],
     hostPackages: [],
     configurationOnlyDevDependencies: {},
+    bundledHostImports: {},
     safeHostDependencyExports: {},
     peerRequiredHostExports: {},
     ...fields,
@@ -89,7 +90,9 @@ function facts(manifest: PackageDependencyManifest): PackageDependencyFacts {
     }],
     peerRequiredHostDependencies: new Set(),
     configurationOnlyDevDependencies: new Set(),
+    bundledHostImports: new Set(),
     clientInject: new Set(),
+    bundlePlugins: new Set(),
   }
 }
 
@@ -178,7 +181,9 @@ function hostRuntimeFixture(): {
     }],
     peerRequiredHostDependencies: new Set(),
     configurationOnlyDevDependencies: new Set(),
+    bundledHostImports: new Set(),
     clientInject: new Set(),
+    bundlePlugins: new Set(),
   }
   return { provider, workspaceNames, consumerFacts }
 }
@@ -213,9 +218,12 @@ describe('package dependency scope', () => {
     expect(PACKAGE_DEPENDENCY_POLICY.hostPackages).toEqual([
       '@knyazevai/dsh-llm',
       '@knyazevai/dsh-session',
+      '@knyazevai/dsh-session-store',
     ])
     expect(PACKAGE_DEPENDENCY_POLICY.requiredServicePeers).toEqual({
       '@knyazevai/dsh-api-terminal-controller': ['@knyazevai/dsh-subprocess'],
+      '@knyazevai/dsh-session': ['@knyazevai/dsh-llm'],
+      '@knyazevai/dsh-session-store': ['@knyazevai/dsh-session-data'],
     })
     expect(PACKAGE_DEPENDENCY_POLICY.configurationOnlyDevDependencies).toEqual({
       '@knyazevai/dsh-client-locale': ['@knyazevai/dsh-api-remotes'],
@@ -243,7 +251,7 @@ describe('package dependency scope', () => {
     expect(PACKAGE_DEPENDENCY_POLICY.safeHostDependencyExports['@knyazevai/dsh-session/types']).toBeUndefined()
     expect(PACKAGE_DEPENDENCY_POLICY.safeHostDependencyExports['@knyazevai/dsh-typert-protocol']).toBeUndefined()
     expect(PACKAGE_DEPENDENCY_POLICY.peerRequiredHostExports['@knyazevai/dsh-scope']).toEqual([
-      'carrierKeyOf', 'createScope', 'scopeOf', 'scopeParentOf', 'scopeTarget',
+      'carrierKeyOf', 'createScope', 'scopeChainOf', 'scopeOf', 'scopeTarget',
     ])
     expect(PACKAGE_DEPENDENCY_POLICY.peerRequiredHostExports['@knyazevai/dsh-typert-protocol']).toBeUndefined()
     expect(PACKAGE_DEPENDENCY_POLICY.peerRequiredHostExports['@knyazevai/dsh-experimental-translator'])
@@ -253,8 +261,15 @@ describe('package dependency scope', () => {
     expect(PACKAGE_DEPENDENCY_POLICY.peerRequiredHostExports['@knyazevai/dsh-experimental-worktree'])
       .toEqual(['generatedWorktreeName', 'CREATED_RECORD', 'createdWorktreeSchema'])
     expect(PACKAGE_DEPENDENCY_POLICY.peerRequiredHostExports['@knyazevai/dsh-fs']).toEqual(['FsError'])
-    expect(PACKAGE_DEPENDENCY_POLICY.peerRequiredHostExports['@knyazevai/dsh-session'])
-      .toEqual(['SESSION_FORMAT_VERSION', 'Session', 'appendPluginRecord', 'pluginRecordOf'])
+    expect(PACKAGE_DEPENDENCY_POLICY.peerRequiredHostExports['@knyazevai/dsh-agent']).toEqual(['emitAgentEvent'])
+    expect(PACKAGE_DEPENDENCY_POLICY.peerRequiredHostExports['@knyazevai/dsh-session']).toEqual([
+      'SESSION_FORMAT_VERSION', 'SessionLogOffset',
+      'MESSAGE_PROJECTION_EVENT_TYPES', 'SessionSeq', 'assertSourceEventReferences', 'checkSessionLog',
+      'deriveEventMessage', 'needsInheritedSeedMarker', 'validateSessionEventData', 'validateSurfaceMetadata',
+    ])
+    expect(PACKAGE_DEPENDENCY_POLICY.peerRequiredHostExports['@knyazevai/dsh-session-store'])
+      .toEqual(['appendPluginRecord', 'pluginRecordOf', 'validateSessionLog'])
+    expect(PACKAGE_DEPENDENCY_POLICY.peerRequiredHostExports['@knyazevai/dsh-session-query']).toEqual(['SessionQueryError'])
     expect(PACKAGE_DEPENDENCY_POLICY.peerRequiredHostExports['@knyazevai/dsh-session-title']).toEqual(['normalizeSessionTitle'])
     expect(PACKAGE_DEPENDENCY_POLICY.peerRequiredHostExports['@knyazevai/dsh-timeout']).toEqual(['deadline', 'timeoutOf'])
   })
@@ -747,13 +762,22 @@ describe('face-aware source classification', () => {
     })).rejects.toThrow('Host export ./assets/index has no source entry')
   })
 
+  it('follows a hand-written src/index.js Host entry', async () => {
+    const facts = await sourceFacts({
+      'src/index.js': "import 'host-only'\nexport function apply() {}",
+      'src/client/index.ts': "import 'library-only'\n",
+    }, { exports: { '.': { types: './lib/types/client/index.d.ts', default: './lib/index.js' } } })
+
+    expect([...facts.hostRuntimeSourceUses.keys()]).toEqual(['host-only'])
+  })
+
   it('fails when a managed Host package has no Host entry', async () => {
     const root = mkdtempSync(join(tmpdir(), 'dsh-package-missing-host-'))
     roots.push(root)
     const subject = pkg('@f/host', 'packages/g/host/package.json')
 
     await expect(readPackageDependencyFacts(root, subject, 'configured-host', new Set([subject.name])))
-      .rejects.toThrow('packages/g/host/package.json: Host runtime entry packages/g/host/src/index.ts does not exist')
+      .rejects.toThrow('packages/g/host/package.json: Host runtime entry ./src/index.js has no source module')
   })
 
   it('classifies Host values, required services, and Client build inputs separately', async () => {
@@ -820,6 +844,67 @@ describe('face-aware source classification', () => {
     expect([...found.allSourceUses.keys()].sort()).toEqual([
       '@f/browser', '@f/hidden', '@f/nested', '@f/runtime', '@f/types',
     ])
+  })
+
+  it('requires the packages a Bundle patch mounts in dependencies or optionalDependencies, even when the source imports only their types', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'dsh-package-bundle-'))
+    roots.push(root)
+    const subject = pkg('@f/bundle', 'packages/g/bundle/package.json', {
+      dsh: { client: {}, bundle: { patch: ['./first.yml', './second.yml'] } },
+      optionalDependencies: { '@f/optional': 'workspace:~' },
+    })
+    const files = {
+      'packages/g/bundle/src/index.ts': "import type { Registry } from '@f/registry'\nimport type { Local } from '@f/local'",
+      'packages/g/bundle/first.yml': [
+        '- insert:',
+        "    - name: '@f/registry'",
+        "    - name: '@f/bundle'",
+        '    - name: cordis:builtin',
+        '    - group: true',
+        '      config:',
+        "        - name: '@f/grouped/sub'",
+        "    - name: '@knyazevai/dsh-agent-preset'",
+        '      config:',
+        '        id: preset',
+        '        plugins:',
+        "          - name: '@f/preset-child'",
+        "    - name: '@deepseek-ai/cordis-plugin-include'",
+        '      config:',
+        '        patches:',
+        "          - name: '@f/included'",
+        '            insert:',
+        "              - name: '@f/included-row'",
+        "    - name: '@f/optional'",
+      ].join('\n'),
+      'packages/g/bundle/second.yml': "- id: registry\n  name: '@f/targeted'\n",
+    }
+    for (const [path, source] of Object.entries(files)) {
+      mkdirSync(dirname(join(root, path)), { recursive: true })
+      writeFileSync(join(root, path), source)
+    }
+    const workspace = new Set([
+      CORDIS, '@f/registry', '@f/local', '@f/grouped', '@f/preset-child', '@f/targeted', '@f/included', '@f/included-row', '@f/optional',
+      '@deepseek-ai/cordis-plugin-include',
+    ])
+    const found = await readPackageDependencyFacts(root, subject, 'client-only', workspace, policy())
+
+    expect([...found.bundlePlugins].sort()).toEqual([
+      '@deepseek-ai/cordis-plugin-include',
+      '@f/grouped', '@f/included', '@f/included-row', '@f/optional', '@f/preset-child', '@f/registry', '@f/targeted',
+      '@knyazevai/dsh-agent-preset',
+    ])
+    const expected = expectedPackageDependencies(found)
+    expect(expected.get('@f/registry')).toEqual({ section: 'dependencies', origins: ['dsh.bundle.patch', 'packages/g/bundle/src/index.ts'] })
+    expect(expected.get('@f/included-row')?.section).toBe('dependencies')
+    expect(expected.get('@f/optional')?.section).toBe('optionalDependencies')
+    const violations = collectPackageDependencyViolations({ facts: [found], packages: [], policyViolations: [], workspaceNames: workspace })
+    expect(violations).toContain('packages/g/bundle/package.json: @f/registry (dsh.bundle.patch, packages/g/bundle/src/index.ts) must be dependencies-only at workspace:~; found no dependency section')
+    expect(violations.join('\n')).not.toContain('@f/optional')
+    expect(expected.get('@f/local')?.section).toBe('devDependencies')
+    // A row naming a package outside the workspace leaves its section to the other rules.
+    expect(expected.has('@knyazevai/dsh-agent-preset')).toBe(false)
+    const unbundled = await readPackageDependencyFacts(root, pkg('@f/plain', 'packages/g/bundle/package.json'), 'client-only', workspace, policy())
+    expect(unbundled.bundlePlugins.size).toBe(0)
   })
 
   it('identifies exact runtime exports without treating type imports as values', () => {
@@ -1005,27 +1090,36 @@ describe('dependency sections', () => {
     })).toEqual([])
   })
 
-  it('requires non-workspace Host runtime imports in dependencies', () => {
+  /** A probe whose Host entry imports `external`, declared in devDependencies; `bundled` records it as bundled. */
+  function externalHostImportFixture(bundled: boolean) {
     const manifest: PackageDependencyManifest = {
       name: '@knyazevai/dsh-probe',
       dependencies: { '@knyazevai/dsh-runtime': 'workspace:*' },
       devDependencies: { [CORDIS]: 'workspace:~', '@knyazevai/dsh-types': 'workspace:*', external: '^1.0.0' },
       peerDependencies: { [CORDIS]: 'workspace:~' },
     }
+    const base = facts(manifest)
     const subject: PackageDependencyFacts = {
-      ...facts(manifest),
+      ...base,
       hostRuntimeSourceUses: new Map([
         ['@knyazevai/dsh-runtime', ['packages/core/probe/src/index.ts']],
         ['external', ['packages/core/probe/src/index.ts']],
       ]),
       allSourceUses: new Map([
-        ...facts(manifest).allSourceUses,
+        ...base.allSourceUses,
         ['external', ['packages/core/probe/src/client/index.ts']],
       ]),
+      bundledHostImports: new Set(bundled ? ['external'] : []),
     }
-    const state = {
-      facts: [subject], packages: [], policyViolations: [], workspaceNames: subject.workspaceNames,
+    return {
+      manifest,
+      subject,
+      state: { facts: [subject], packages: [], policyViolations: [], workspaceNames: subject.workspaceNames },
     }
+  }
+
+  it('requires non-workspace Host runtime imports in dependencies', () => {
+    const { manifest, subject, state } = externalHostImportFixture(false)
 
     expect(collectPackageDependencyViolations(state)).toContain(
       'packages/core/probe/package.json: external (packages/core/probe/src/client/index.ts, packages/core/probe/src/index.ts) '
@@ -1042,6 +1136,19 @@ describe('dependency sections', () => {
     expect(collectPackageDependencyViolations(state)).toContain(
       'packages/core/probe/package.json: external (packages/core/probe/src/client/index.ts, packages/core/probe/src/index.ts) '
       + 'must be dependencies-only; found no dependency section',
+    )
+  })
+
+  it('accepts a Host runtime import the package build bundles', () => {
+    const { subject, state } = externalHostImportFixture(true)
+
+    expect(collectPackageDependencyViolations(state)).toEqual([])
+
+    subject.manifest.dependencies = { ...subject.manifest.dependencies, external: '^1.0.0' }
+    delete subject.manifest.devDependencies?.external
+    expect(collectPackageDependencyViolations(state)).toContain(
+      'packages/core/probe/package.json: external (packages/core/probe/src/client/index.ts, packages/core/probe/src/index.ts) '
+      + 'must be devDependencies-only; found dependencies',
     )
   })
 

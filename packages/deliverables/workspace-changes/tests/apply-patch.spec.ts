@@ -1,20 +1,23 @@
 /** Real file tools preserve Review baselines without depending on git or model observations. */
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
+import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import { readFile, realpath, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import { provideWorkingDirectoryFixture } from '@knyazevai/dsh-agent-loop-testkit'
+import { createLiveSession, provideWorkingDirectoryFixture } from '@knyazevai/dsh-agent-loop-testkit'
 import { FsError } from '@knyazevai/dsh-fs'
 import { LocalFileSystem } from '@knyazevai/dsh-fs-local'
 import * as FsPolicy from '@knyazevai/dsh-fs-observation-policy'
 import { brandString } from '@knyazevai/dsh-brand'
 import { type ToolCallId, createAssistantMessage, createToolResultMessage } from '@knyazevai/dsh-llm'
-import SessionStore, { type SessionId } from '@knyazevai/dsh-session'
+import { type SessionId } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
 import LocalSubprocessRuntime from '@knyazevai/dsh-subprocess-local'
 import SystemPrompt from '@knyazevai/dsh-system-prompt'
 import * as ToolFs from '@knyazevai/dsh-tool-fs'
 import { executeToolFixture } from '@knyazevai/dsh-tool-testkit'
-import * as NativeToolExecutor from '@knyazevai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@knyazevai/dsh-tool-registry-native'
 import ToolRuntime from '@knyazevai/dsh-tools'
 import * as captures from '../src/capture.ts'
 import * as WorkspaceChanges from '../src/index.ts'
@@ -48,14 +51,16 @@ async function boot(environment: string) {
     })
   }
   provideWorkingDirectoryFixture(ctx, cwd)
+  await ctx.plugin(PersistedSessionDataService)
+  await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeToolExecutor)
+  await ctx.plugin(NativeToolRegistry)
   await ctx.plugin(LocalFileSystem, { cwd })
   await ctx.plugin(FsPolicy)
   await ctx.plugin(ToolFs, { applyPatch: true })
   await ctx.plugin(WorkspaceChanges)
-  const session = ctx.sessions.create(brandString<SessionId>('patch-review'), { meta: { cwd } })
+  const session = await createLiveSession(ctx, { id: brandString<SessionId>('patch-review'), meta: { cwd } })
   const signal = new AbortController().signal
   let callNumber = 0
   let observations = 0

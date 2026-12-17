@@ -14,7 +14,7 @@ import type {} from '@knyazevai/dsh-client-ui-renderer/client'
 import type {} from '@knyazevai/dsh-client-ui-session/client'
 import type {} from '@knyazevai/dsh-client-ui-sidebar-right/client'
 import { createSnapshotStore, type BoundActions } from '@knyazevai/dsh-client-store'
-import type { TabId } from '@knyazevai/dsh-client-ui-dockkit'
+import type { TabId } from '@knyazevai/dsh-client-ui-dockkit/client'
 import type { SessionId } from '@knyazevai/dsh-session/types'
 import { FILES_ID, FILES_KIND, filesDefinition } from './definition.tsx'
 import { canOpenOf, createList, createWatch, filesFace, type FilesInjected } from './face.ts'
@@ -40,7 +40,7 @@ export type { TreeEntry, TreeEntryMeta, TreeEntryKind, TreeDirectoryState, FileT
 export type { FileNavigatorInput } from './FileNavigator.tsx'
 export type { NavigatorToggleInput } from './NavigatorToggle.tsx'
 
-declare module '@knyazevai/dsh-client-ui-slots' {
+declare module '@knyazevai/dsh-client-ui-slots/client' {
   interface SlotMap {
     /** Workspace directory actions after the `files` page's reload control. */
     'sidebar.right.tab.files.actions': {
@@ -50,6 +50,20 @@ declare module '@knyazevai/dsh-client-ui-slots' {
         /** Absolute directory path displayed by the file tree. */
         readonly absolutePath: string
       }
+    }
+  }
+}
+
+declare module '@knyazevai/dsh-client-ui-sidebar-right/client' {
+  interface SidebarRightTabParamsMap {
+    /**
+     * Where the `files` page opens: the directory its tree expands to, marks,
+     * and scrolls into view, so a link to a folder lands on that folder.
+     * Omitted, the page shows its tree as the pane left it.
+     */
+    files: {
+      /** Absolute path of the directory to reveal, or one resolved against the Session's working directory. */
+      readonly path?: string
     }
   }
 }

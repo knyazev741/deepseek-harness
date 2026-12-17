@@ -6,7 +6,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { pluginRecordOf, SessionId, SessionStore } from '@knyazevai/dsh-session'
+import { SessionId } from '@knyazevai/dsh-session'
+import { pluginRecordOf, SessionStore } from '@knyazevai/dsh-session-store'
+import { createLiveSession, MemorySessionDataService } from '@knyazevai/dsh-agent-loop-testkit'
 import { SessionProjectionRegistry } from '@knyazevai/dsh-session-projection'
 import * as ForkSessionSource from '../src/index.ts'
 import { forkSessionSourceProjectionDefinition } from '../src/projection.ts'
@@ -25,6 +27,7 @@ afterEach(async () => {
 async function createHarness(config: ForkSessionSource.Config = { enabledWhenEnv: 'GITHUB_ACTIONS' }) {
   const ctx = new Context()
   activeContexts.push(ctx)
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SessionStore)
   await ctx.plugin(SessionProjectionRegistry)
   const fiber = await ctx.plugin(ForkSessionSource, config)
@@ -74,7 +77,7 @@ describe('fork session source plugin', () => {
   it('appends one ignorable marker when the configured environment is true', async () => {
     vi.stubEnv('GITHUB_ACTIONS', 'true')
     const { ctx } = await createHarness()
-    const session = ctx.sessions.create(SessionId('source-enabled'))
+    const session = await createLiveSession(ctx, { id: SessionId('source-enabled') })
 
     const markers = session.snapshotEvents().filter(event => pluginRecordOf(event)?.type === 'plugin:fork/session-source')
     expect(markers).toHaveLength(1)
@@ -89,7 +92,7 @@ describe('fork session source plugin', () => {
   it('does not append when the configured environment is not true', async () => {
     vi.stubEnv('GITHUB_ACTIONS', 'false')
     const { ctx } = await createHarness()
-    const session = ctx.sessions.create(SessionId('source-disabled'))
+    const session = await createLiveSession(ctx, { id: SessionId('source-disabled') })
 
     expect(session.snapshotEvents().some(event => pluginRecordOf(event)?.type === 'plugin:fork/session-source')).toBe(false)
     expect(ctx.sessionProjections.snapshot(session).values.forkSessionSource).toBeNull()
@@ -98,8 +101,9 @@ describe('fork session source plugin', () => {
   it('uses a configured environment key and does not duplicate a persisted marker', async () => {
     vi.stubEnv('CUSTOM_SOURCE_KEY', 'true')
     const { ctx } = await createHarness({ enabledWhenEnv: 'CUSTOM_SOURCE_KEY' })
-    const original = ctx.sessions.create(SessionId('source-original'))
-    const replay = ctx.sessions.create(SessionId('source-replay'), {
+    const original = await createLiveSession(ctx, { id: SessionId('source-original') })
+    const replay = await createLiveSession(ctx, {
+      id: SessionId('source-replay'),
       seed: original.snapshotEvents(),
     })
 
@@ -110,7 +114,7 @@ describe('fork session source plugin', () => {
     vi.stubEnv('GITHUB_ACTIONS', 'true')
     const { ctx, fiber } = await createHarness()
     await fiber.dispose()
-    const session = ctx.sessions.create(SessionId('source-disposed'))
+    const session = await createLiveSession(ctx, { id: SessionId('source-disposed') })
 
     expect(session.snapshotEvents().some(event => pluginRecordOf(event)?.type === 'plugin:fork/session-source')).toBe(false)
     expect(ctx.sessionProjections.snapshot(session).values.forkSessionSource).toBeUndefined()
@@ -124,7 +128,7 @@ describe('fork session source loader composition', () => {
     loaderRoot = root
     const configPath = join(root, 'cordis.yml')
     await writeFile(configPath, [
-      "- name: '@knyazevai/dsh-session'",
+      "- name: '@knyazevai/dsh-session-store'",
       "- name: '@knyazevai/dsh-session-projection'",
       "- name: '@knyazevai/dsh-fork-session-source'",
       '',
@@ -132,13 +136,14 @@ describe('fork session source loader composition', () => {
     const ctx = new Context()
     activeContexts.push(ctx)
     ctx.baseUrl = pathToFileURL(root).href + '/'
+    await ctx.plugin(MemorySessionDataService)
     await ctx.plugin(Loader)
     ctx.loader.builtins.include = Include
     ctx.loader.internal = {
       version: 'v2',
       async import(specifier: string) {
         const modules = new Map<string, unknown>([
-          ['@knyazevai/dsh-session', SessionStore],
+          ['@knyazevai/dsh-session-store', SessionStore],
           ['@knyazevai/dsh-session-projection', SessionProjectionRegistry],
           ['@knyazevai/dsh-fork-session-source', ForkSessionSource],
         ])
@@ -152,7 +157,7 @@ describe('fork session source loader composition', () => {
       config: { path: pathToFileURL(configPath).href },
     })
     await ctx.loader.await()
-    const session = ctx.sessions.create(SessionId('loader-composition'))
+    const session = await createLiveSession(ctx, { id: SessionId('loader-composition') })
 
     expect(session.snapshotEvents().some(event => pluginRecordOf(event)?.type === 'plugin:fork/session-source')).toBe(true)
     expect(ctx.sessionProjections.snapshot(session).values.forkSessionSource).toBe('github-actions')

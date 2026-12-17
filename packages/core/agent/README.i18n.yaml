@@ -18,8 +18,8 @@
   en: 7d1ae2375bd4fbfc
   zh: b6b4b2e943174cb2
 /knyazevai-dsh-agent/use-this-package/create-or-resume-an-agent:
-  en: f9f4ed8e28b7cb9a
-  zh: 366fa446684b40a0
+  en: 3b9354b6408bb7b7
+  zh: ef87d61d053d74df
 /knyazevai-dsh-agent/use-this-package/select-a-model:
   en: 85b0ff72a187110f
   zh: 3f61c1568d27b8bc
@@ -42,17 +42,17 @@
   en: c5ebf07dbc1a883f
   zh: 847735016e1727a3
 /knyazevai-dsh-agent/understand-the-implementation/durable-inbox:
-  en: 8f3fe9303468d735
-  zh: 52162010ae1ed29e
+  en: 5dc84a4bd26704f7
+  zh: ca6d2fd672368725
 /knyazevai-dsh-agent/understand-the-implementation/durable-model-selection:
-  en: 692ec951bbb16b33
-  zh: 5a650805ae8943c3
+  en: ffc766ffa3250437
+  zh: de9d489b9b98c13c
 /knyazevai-dsh-agent/understand-the-implementation/source-map:
-  en: bdeb146a53d8eee6
-  zh: 38024efe70a2776f
+  en: 984c0bb8ca3620fa
+  zh: 53b4fe9ea87c3d94
 /knyazevai-dsh-agent/understand-the-implementation/registry-and-lifecycle:
-  en: 07033c82e9c3eda2
-  zh: 88aa73fa0e0f9763
+  en: e02014db4251d4c3
+  zh: 7c7143c6f68d858b
 /knyazevai-dsh-agent/understand-the-implementation/initiator-scope:
   en: 3ca29c07144b36db
   zh: 93580213b3de2004

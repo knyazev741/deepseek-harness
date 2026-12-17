@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-agent-loop",
   "description": "The concrete agent loop plugin for the DeepSeek Harness",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -36,7 +36,8 @@
     "@knyazevai/dsh-llm": "workspace:*",
     "@knyazevai/dsh-scope": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
-    "@knyazevai/dsh-session-persistence": "workspace:*",
+    "@knyazevai/dsh-session-data": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
     "@knyazevai/dsh-system-prompt": "workspace:*",
     "@knyazevai/dsh-tools": "workspace:*"
@@ -48,21 +49,27 @@
     "zod": "4.6.6"
   },
   "devDependencies": {
+    "@knyazevai/dsh-ptc-runtime": "workspace:*",
     "@knyazevai/dsh-llm-deepseek-api-key": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~",
     "@knyazevai/dsh-llm-pi-ai": "workspace:*",
     "@knyazevai/dsh-agent": "workspace:*",
+    "@knyazevai/dsh-agent-loop-testkit": "workspace:*",
     "@knyazevai/dsh-llm": "workspace:*",
     "@knyazevai/dsh-scope": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-data": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-session-persistence": "workspace:*",
     "@knyazevai/dsh-session-persistence-jsonl": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
     "@knyazevai/dsh-system-prompt": "workspace:*",
-    "@knyazevai/dsh-tool-executor-native": "workspace:*",
-    "@knyazevai/dsh-tool-executor-ptc": "workspace:*",
+    "@knyazevai/dsh-tool-registry-native": "workspace:*",
+    "@knyazevai/dsh-tool-registry-ptc": "workspace:*",
     "@knyazevai/dsh-tool-testkit": "workspace:*",
     "@knyazevai/dsh-tools": "workspace:*",
-    "@knyazevai/dsh-deepseek-auth": "workspace:*"
+    "@knyazevai/dsh-compaction": "workspace:*",
+    "@knyazevai/dsh-deepseek-auth": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*"
   }
 }

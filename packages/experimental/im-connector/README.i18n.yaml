@@ -1,0 +1,49 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/experimental/im-connector/README.md
+/:
+  en: 7d93a3d92ee06b47
+  zh: 7a50b8fab1133713
+/knyazevai-dsh-im-connector:
+  en: a5e0c08b79331cf9
+  zh: 60bef797fb17150e
+/knyazevai-dsh-im-connector/summary:
+  en: ecdfce0a27899c74
+  zh: cf025cb38169485e
+/knyazevai-dsh-im-connector/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 4ebceb2533647b32
+/knyazevai-dsh-im-connector/use-this-package:
+  en: 48a243bcdfac183c
+  zh: d81b1a618054e5d5
+/knyazevai-dsh-im-connector/use-this-package/register-a-platform:
+  en: 7892a4a476629bac
+  zh: b14bfb5dc6e4adc6
+/knyazevai-dsh-im-connector/use-this-package/manage-bots:
+  en: 9b6aeae54fce3309
+  zh: 12791da13e4953b0
+/knyazevai-dsh-im-connector/use-this-package/relationship-to-connector-plugins:
+  en: cba292257d1d88cd
+  zh: a4446e3b77edf643
+/knyazevai-dsh-im-connector/understand-the-implementation:
+  en: a2ee7a2ba2afd36d
+  zh: 198ffa739743a87c
+/knyazevai-dsh-im-connector/understand-the-implementation/source-map:
+  en: 2a08e1bf46a56cd2
+  zh: c83928aeff15bea9
+/knyazevai-dsh-im-connector/further-exploration:
+  en: 466b40730d6b3538
+  zh: fc192bc4d99f9778
+/knyazevai-dsh-im-connector/model-experience:
+  en: afe4a08d9fb852c0
+  zh: 6e62c26e9541a3a6
+/knyazevai-dsh-im-connector/model-experience/kv-cache-effect:
+  en: 976fbc5fd3b67e6b
+  zh: 33f501032c3ba505
+/knyazevai-dsh-im-connector/known-limitations-and-deferred-work:
+  en: 18589bacf3d10a0e
+  zh: ac5c082cab3d844e
+/knyazevai-dsh-im-connector/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 4f9f026b33f03db6

@@ -1,9 +1,9 @@
 /** Atomic composer quote node and whole-node removal command. */
 
 import type { JSX } from 'react'
-import { QuotePreview } from '@knyazevai/dsh-client-ui-primitives'
-import { formatQuoteText } from '@knyazevai/dsh-client-ui-primitives'
-import type { QuoteSummary } from '@knyazevai/dsh-client-ui-primitives'
+import { QuotePreview } from '@knyazevai/dsh-client-ui-primitives/client'
+import { formatQuoteText } from '@knyazevai/dsh-client-ui-primitives/client'
+import type { QuoteSummary } from '@knyazevai/dsh-client-ui-primitives/client'
 import type {
   EditorConfig, LexicalEditor, LexicalNode, NodeKey, SerializedLexicalNode, Spread,
 } from 'lexical'

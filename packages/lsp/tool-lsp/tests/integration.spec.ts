@@ -1,5 +1,7 @@
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
+import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import { executeToolFixture } from '@knyazevai/dsh-tool-testkit'
-import * as NativeToolExecutor from '@knyazevai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@knyazevai/dsh-tool-registry-native'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { provideWorkingDirectoryFixture } from '@knyazevai/dsh-agent-loop-testkit'
 import { mkdtemp, mkdir, rm, writeFile, realpath } from 'node:fs/promises'
@@ -52,9 +54,11 @@ function serverScript(hang: boolean): string {
 async function mount(hang: boolean, timeoutMs?: number): Promise<Context> {
   const ctx = new Context()
   provideWorkingDirectoryFixture(ctx)
+  await ctx.plugin(PersistedSessionDataService)
+  await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeToolExecutor)
+  await ctx.plugin(NativeToolRegistry)
   await ctx.plugin(Lsp)
   await ctx.plugin(LocalFileSystem, { cwd: process.cwd() })
   await ctx.plugin(LocalSubprocessRuntime)

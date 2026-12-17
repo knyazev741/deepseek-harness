@@ -1,3 +1,4 @@
-- name: '@knyazevai/dsh-session'
+- name: '@knyazevai/dsh-session-store'
+- name: '@knyazevai/dsh-session-data-persisted'
 - name: '@knyazevai/dsh-session-projection'
 - name: './legacy-plugin.ts'

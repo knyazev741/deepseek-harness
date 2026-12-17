@@ -9,18 +9,19 @@
  */
 import { executeToolFixture, executeModelToolFixture } from '@knyazevai/dsh-tool-testkit'
 
-import * as NativeToolExecutor from '@knyazevai/dsh-tool-executor-native'
-import * as PtcToolExecutor from '@knyazevai/dsh-tool-executor-ptc'
+import * as NativeToolRegistry from '@knyazevai/dsh-tool-registry-native'
+import * as PtcToolRegistry from '@knyazevai/dsh-tool-registry-ptc'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
-import { provideWorkingDirectoryFixture } from '@knyazevai/dsh-agent-loop-testkit'
+import { createLiveSession, provideWorkingDirectoryFixture } from '@knyazevai/dsh-agent-loop-testkit'
 import { brandString } from '@knyazevai/dsh-brand'
 import { createUserMessage, type ToolCallId } from '@knyazevai/dsh-llm'
 import { estimateContent } from '@knyazevai/dsh-token-meter/estimate'
 import type { ContentBlock } from '@knyazevai/dsh-llm'
 import type { ContextFormed } from '@knyazevai/dsh-llm'
-import SessionStore, { type SessionId } from '@knyazevai/dsh-session'
+import { type SessionId } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
 import SystemPrompt from '@knyazevai/dsh-system-prompt'
 import ToolRuntime from '@knyazevai/dsh-tools'
 import { defineContentToolFixture } from '@knyazevai/dsh-tool-testkit'
@@ -34,6 +35,7 @@ import FileSystem from '@knyazevai/dsh-fs-local'
 import Subprocess from '@knyazevai/dsh-subprocess-local'
 import Sandbox from '@knyazevai/dsh-sandbox-local'
 import SandboxPolicy from '@knyazevai/dsh-sandbox-policy'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjections from '@knyazevai/dsh-session-projection'
 
 declare module '@knyazevai/dsh-llm' {
@@ -42,7 +44,14 @@ declare module '@knyazevai/dsh-llm' {
   }
 }
 
-async function mountRuntime(ctx: Context, config: NodeRuntimeConfig = {}): Promise<void> {
+/** Node runtime program formats each `run_code` case runs under; `complete` renders a statement producing the program value. */
+const PTC_MODES = [
+  { mode: 'per-call', config: { executionMode: 'per-call' }, complete: (expression: string) => `return ${expression}` },
+  { mode: 'scoped REPL', config: { executionMode: 'persistent-in-memory', replScoped: true }, complete: (expression: string) => expression },
+] as const satisfies readonly { mode: string; config: NodeRuntimeConfig; complete: (expression: string) => string }[]
+type PtcMode = typeof PTC_MODES[number]
+
+async function mountRuntime(ctx: Context, mode: PtcMode, config: NodeRuntimeConfig = {}): Promise<void> {
   onTestFinished(async () => { await ctx.fiber.dispose() })
   if (!ctx.get('sessions')) await ctx.plugin(SessionStore)
   provideWorkingDirectoryFixture(ctx)
@@ -51,11 +60,11 @@ async function mountRuntime(ctx: Context, config: NodeRuntimeConfig = {}): Promi
   if (!ctx.get('sandbox')) await ctx.plugin(Sandbox, {})
   if (!ctx.get('sessionProjections')) await ctx.plugin(SessionProjections)
   if (!ctx.get('sandboxPolicy')) await ctx.plugin(SandboxPolicy, { mode: 'danger-full-access' })
-  await ctx.plugin(NodeRuntime, config)
+  await ctx.plugin(NodeRuntime, { ...mode.config, ...config })
 }
 
-function observedAgent(ctx: Context, id: string, observe: (type: string, data: unknown) => void) {
-  const session = ctx.sessions.create(brandString<SessionId>(id), { meta: { cwd: process.cwd() } })
+async function observedAgent(ctx: Context, id: string, observe: (type: string, data: unknown) => void) {
+  const session = await createLiveSession(ctx, { id: brandString<SessionId>(id), meta: { cwd: process.cwd() } })
   ctx.on('session/event', (owner, event) => { if (owner === session) observe(event.type, event.data) })
   return { ctx, session }
 }
@@ -108,9 +117,11 @@ async function setup(
   beforePolicy?: (ctx: Context) => void,
 ): Promise<{ ctx: Context; spill?: StubStore; fiber: Awaited<ReturnType<Context['plugin']>> }> {
   const ctx = new Context()
+  await ctx.plugin(PersistedSessionDataService)
+  await ctx.plugin(SessionProjections)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeToolExecutor)
+  await ctx.plugin(NativeToolRegistry)
   let spill: StubStore | undefined
   if (withSpill) {
     await ctx.plugin(StubStore)
@@ -224,17 +235,19 @@ describe('oversized plain-text replacement', () => {
   })
 })
 
-describe('outer PTC mode failure capture', () => {
+describe.each(PTC_MODES)('outer PTC mode failure capture ($mode)', (mode) => {
   it('spills a failure after output truncation through the ordinary outer-result policy', async () => {
     const ctx = new Context()
+    await ctx.plugin(PersistedSessionDataService)
+    await ctx.plugin(SessionProjections)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
-    await ctx.plugin(PtcToolExecutor)
+    await ctx.plugin(PtcToolRegistry)
     await ctx.plugin(StubStore)
     await ctx.plugin(SpillPolicy, { maxInlineTokens: 64 })
-    await mountRuntime(ctx, { maxOutputBytes: 500 })
+    await mountRuntime(ctx, mode, { maxOutputBytes: 500 })
     const events: unknown[] = []
-    const agent = observedAgent(ctx, 'code-spill', (_type: string, data: unknown) => { events.push(data) })
+    const agent = await observedAgent(ctx, 'code-spill', (_type: string, data: unknown) => { events.push(data) })
 
     const result = await executeModelToolFixture(ctx, {
       signal: testToolSignal,
@@ -269,18 +282,20 @@ describe('read skip', () => {
   })
 })
 
-describe('the durable dispatch-log arm', () => {
+describe.each(PTC_MODES)('the durable dispatch-log arm ($mode)', (mode) => {
   /** Boot code mode + the policy + the Node runtime; run one program via the real bridge. */
   async function runCodeWith(program: string, maxInlineTokens: number, extraTools: ToolDefinition[] = []) {
     const ctx = new Context()
+    await ctx.plugin(PersistedSessionDataService)
+    await ctx.plugin(SessionProjections)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
-    await ctx.plugin(PtcToolExecutor)
+    await ctx.plugin(PtcToolRegistry)
     await ctx.plugin(StubStore)
     await ctx.plugin(SpillPolicy, { maxInlineTokens })
-    await mountRuntime(ctx, {})
+    await mountRuntime(ctx, mode)
     const events: { type: string; data: unknown }[] = []
-    const agent = observedAgent(ctx, 'dispatch-spill', (type: string, data: unknown) => { events.push({ type, data }) })
+    const agent = await observedAgent(ctx, 'dispatch-spill', (type: string, data: unknown) => { events.push({ type, data }) })
     ctx.tools.register(textTool('huge_read', 'H'.repeat(2_000)))
     ctx.tools.register(textTool('small_read', 'tiny'))
     for (const tool of extraTools) ctx.tools.register(tool)
@@ -318,8 +333,8 @@ describe('the durable dispatch-log arm', () => {
   })
 
   it('leaves a non-text sub-result log unchanged (flatten declines)', async () => {
-    const { events, spill } = await runCodeWith(
-      'return await tools.mixed_read({})', 5, [defineContentToolFixture({
+    const { result, events, spill } = await runCodeWith(
+      mode.complete('await tools.mixed_read({})'), 5, [defineContentToolFixture({
         name: 'mixed_read',
         description: 'mixed_read',
         parameters: {},
@@ -327,14 +342,16 @@ describe('the durable dispatch-log arm', () => {
           return [{ type: 'text', text: 'x'.repeat(100) }, { type: 'reasoning', text: 'why' }]
         },
       })])
+    expect(result.isError).toBe(false)
     const settle = events.find(event => event.type === 'tool/ptc-dispatch')
     expect((settle!.data as { content: unknown[] }).content).toHaveLength(2)
     expect(spill.saves.filter(entry => entry.source.label === 'dispatch')).toHaveLength(0)
   })
 
   it('leaves a within-cap sub-result log untouched and saves nothing for it', async () => {
-    const { events, spill } = await runCodeWith(
-      'return await tools.small_read({})', 200)
+    const { result, events, spill } = await runCodeWith(
+      mode.complete('await tools.small_read({})'), 200)
+    expect(result.isError).toBe(false)
     const settle = events.find(event => event.type === 'tool/ptc-dispatch')
     expect((settle!.data as { content: { type: string; text: string }[] }).content)
       .toEqual([{ type: 'text', text: 'tiny' }])
@@ -343,12 +360,14 @@ describe('the durable dispatch-log arm', () => {
 
   it('a slow spill backend never delays the program value or a later dispatch slot', async () => {
     const ctx = new Context()
+    await ctx.plugin(PersistedSessionDataService)
+    await ctx.plugin(SessionProjections)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
-    await ctx.plugin(PtcToolExecutor)
+    await ctx.plugin(PtcToolRegistry)
     await ctx.plugin(StubStore)
     await ctx.plugin(SpillPolicy, { maxInlineTokens: 40 })
-    await mountRuntime(ctx, {})
+    await mountRuntime(ctx, mode)
     const saveStarted = Promise.withResolvers<undefined>()
     const saveGate = Promise.withResolvers<undefined>()
     const smallStarted = Promise.withResolvers<undefined>()
@@ -360,7 +379,7 @@ describe('the durable dispatch-log arm', () => {
       return realSave(input)
     }
     const events: { type: string; data: unknown }[] = []
-    const agent = observedAgent(ctx, 'dispatch-slow-spill', (type: string, data: unknown) => {
+    const agent = await observedAgent(ctx, 'dispatch-slow-spill', (type: string, data: unknown) => {
       events.push({ type, data })
       if (type === 'tool/ptc-dispatch-start' && (data as { name: string }).name === 'small_read') smallStarted.resolve(undefined)
     })
@@ -397,12 +416,14 @@ describe('the durable dispatch-log arm', () => {
 
   it('a sustained slow backend backpressures the run instead of accumulating unbounded log tasks', async () => {
     const ctx = new Context()
+    await ctx.plugin(PersistedSessionDataService)
+    await ctx.plugin(SessionProjections)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
-    await ctx.plugin(PtcToolExecutor, { maxParallelSubCalls: 1 })
+    await ctx.plugin(PtcToolRegistry, { maxParallelSubCalls: 1 })
     await ctx.plugin(StubStore)
     await ctx.plugin(SpillPolicy, { maxInlineTokens: 40 })
-    await mountRuntime(ctx, {})
+    await mountRuntime(ctx, mode)
     const secondSaveStarted = Promise.withResolvers<undefined>()
     const thirdStarted = Promise.withResolvers<undefined>()
     const store = ctx.spillStore as StubStore
@@ -422,7 +443,7 @@ describe('the durable dispatch-log arm', () => {
       for (const release of releases.splice(0)) release()
     }
     const events: { type: string; data: unknown }[] = []
-    const agent = observedAgent(ctx, 'dispatch-spill-bound', (type: string, data: unknown) => {
+    const agent = await observedAgent(ctx, 'dispatch-spill-bound', (type: string, data: unknown) => {
       events.push({ type, data })
       if (type === 'tool/ptc-dispatch-start' && (data as { subCallId: string }).subCallId.endsWith(':ptc:3')) thirdStarted.resolve(undefined)
     })
@@ -435,7 +456,7 @@ describe('the durable dispatch-log arm', () => {
       name: 'run_code',
       arguments: {
         // Queue all requests before waiting so the third is available to the bounded lane.
-        code: 'await Promise.all([tools.huge_read({}), tools.huge_read({}), tools.huge_read({})]); return "done"',
+        code: 'await Promise.all([tools.huge_read({}), tools.huge_read({}), tools.huge_read({})]);\n' + mode.complete('"done"'),
         description: 'Three oversized reads against a hung backend',
       },
       agent: agent as never,
@@ -465,22 +486,24 @@ describe('the durable dispatch-log arm', () => {
 
   it('a saveText failure keeps the complete content in the durable log (best-effort)', async () => {
     const ctx = new Context()
+    await ctx.plugin(PersistedSessionDataService)
+    await ctx.plugin(SessionProjections)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
-    await ctx.plugin(PtcToolExecutor)
+    await ctx.plugin(PtcToolRegistry)
     await ctx.plugin(StubStore)
     await ctx.plugin(SpillPolicy, { maxInlineTokens: 40 })
-    await mountRuntime(ctx, {})
+    await mountRuntime(ctx, mode)
     ;(ctx.spillStore as StubStore).fail = true
     const warn = vi.spyOn(ctx.logger, 'warn').mockImplementation(() => {})
     const events: { type: string; data: unknown }[] = []
-    const agent = observedAgent(ctx, 'dispatch-spill-fail', (type: string, data: unknown) => { events.push({ type, data }) })
+    const agent = await observedAgent(ctx, 'dispatch-spill-fail', (type: string, data: unknown) => { events.push({ type, data }) })
     ctx.tools.register(textTool('huge_read', 'H'.repeat(2_000)))
     const result = await executeModelToolFixture(ctx, {
       signal: testToolSignal,
       callId: brandString<ToolCallId>('parent-2'),
       name: 'run_code',
-      arguments: { code: 'return (await tools.huge_read({}))[0].text.length', description: 'Fail the spill backend' },
+      arguments: { code: mode.complete('(await tools.huge_read({}))[0].text.length'), description: 'Fail the spill backend' },
       agent: agent as never,
     })
     expect(result.isError).toBe(false)
@@ -497,7 +520,7 @@ describe('nested-call skip', () => {
     ctx.tools.register(textTool('nested', body))
     const nested = {
       ...exec('nested'),
-      parent: Symbol('outer') as ToolExecutionToken,
+      parent: { token: Symbol('outer') as ToolExecutionToken, host: undefined },
     }
     const result = await executeToolFixture(ctx, nested)
     expect(textOf(result.content)).toBe(body)

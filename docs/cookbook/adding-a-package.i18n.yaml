@@ -6,14 +6,14 @@
   en: 5e76713e16602ef5
   zh: 1cacd4abc0a4dd36
 /cookbook-adding-a-workspace-package/1-create-the-package:
-  en: 8dced23a19db2c69
-  zh: ad9021f9fe5e9bb2
+  en: bc526228daa8d854
+  zh: 53d5aaeca2717ed9
 /cookbook-adding-a-workspace-package/2-register-it-in-the-root-configs:
-  en: f5acdd912cc85276
-  zh: 48780b2a475b8e80
+  en: e6acb02157ee6966
+  zh: 110aada2d34c6ff4
 /cookbook-adding-a-workspace-package/3-decide-the-package-topology:
-  en: 455fd18c17d2e813
-  zh: 610f17d2ca673492
+  en: 31e02ad4677cb64c
+  zh: 9da58f20edfb3af6
 /cookbook-adding-a-workspace-package/3-decide-the-package-topology/name-the-role-that-exists:
   en: 995813ee34abfbd6
   zh: 328d78e65599e0cc

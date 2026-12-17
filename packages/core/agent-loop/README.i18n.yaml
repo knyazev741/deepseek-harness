@@ -9,47 +9,44 @@
   en: 20b6a143ef94894c
   zh: 90eea917d11185f7
 /knyazevai-dsh-agent-loop/summary:
-  en: b2971780b74fd785
-  zh: 05a3043f49fb646d
+  en: 5836906789b485cc
+  zh: 95bd7340176d19d1
 /knyazevai-dsh-agent-loop/table-of-contents:
   en: d152484eb41ac6b4
   zh: 09388d293f9be9cb
 /knyazevai-dsh-agent-loop/use-this-package:
-  en: 35a960c0100a6aa4
-  zh: 438e133fb4c24a9e
-/knyazevai-dsh-agent-loop/use-this-package/configure-declarative-agents:
-  en: f8d63f738f31912e
-  zh: 9a11abec60b2eb8d
-/knyazevai-dsh-agent-loop/use-this-package/create-or-resume-agents-programmatically:
-  en: 82ec792637e8e57f
-  zh: e32f8ec5ee17afcf
+  en: ad1b6a2369bada92
+  zh: dd09e58962f5251d
+/knyazevai-dsh-agent-loop/use-this-package/create-or-resume-agents:
+  en: 1c60807faa31d531
+  zh: c6111cc486de9e36
 /knyazevai-dsh-agent-loop/use-this-package/what-a-step-does:
-  en: b789acbbfd6a3094
-  zh: 85b4d093ae23ce7d
+  en: 4e474a90c26b30a1
+  zh: 8b3204189d95737e
 /knyazevai-dsh-agent-loop/understand-the-implementation:
   en: ce7e776e9d516bdb
   zh: 59d2751743db7795
 /knyazevai-dsh-agent-loop/understand-the-implementation/design-concept:
-  en: 030202c112f89366
-  zh: 621d53ed755cafa3
+  en: 6e6fc214c114232c
+  zh: be1f5b17785481eb
 /knyazevai-dsh-agent-loop/understand-the-implementation/request-headers-and-adapter-defaults:
   en: 21547fd3591f1ff7
   zh: 80b622e5a0827505
 /knyazevai-dsh-agent-loop/understand-the-implementation/source-map:
-  en: ec2bf804bd1a5439
-  zh: 316e767507e859ef
+  en: 0be721916f34dc20
+  zh: 923d0f71bcbe77e5
 /knyazevai-dsh-agent-loop/understand-the-implementation/creation-and-teardown:
-  en: d2896538e6ed265a
-  zh: b4b535c778b107b7
+  en: 9dbd604809cda7d7
+  zh: 7066d252b541d55a
 /knyazevai-dsh-agent-loop/understand-the-implementation/persistence-integration:
-  en: e796c442d8ce8fcf
-  zh: 051b43f5d3a94ad7
+  en: 42f6c928045e48d0
+  zh: 54f7aeb6eb89f8fb
 /knyazevai-dsh-agent-loop/understand-the-implementation/turn-and-step-flow:
-  en: 4bd3c8b4a9ee8cf8
-  zh: 2f4965a3197bed0e
+  en: 19076901aef1df5a
+  zh: 1adfa1ae24767abe
 /knyazevai-dsh-agent-loop/understand-the-implementation/failure-and-cancellation:
-  en: eea56903c4ff82f5
-  zh: c0d5abb5767780ed
+  en: 4f0c03f8e8919e6f
+  zh: a12b74184d3e443a
 /knyazevai-dsh-agent-loop/further-exploration:
   en: 7ac519f8e635acbc
   zh: 975e514915dc6c9f
@@ -60,14 +57,14 @@
   en: 5507d83eb979c737
   zh: 0ffde85d627b3933
 /knyazevai-dsh-agent-loop/model-experience/complete-conversation-request/what-the-model-sees:
-  en: 5535c140d026135c
-  zh: 9364a413606fe3e4
+  en: f70be3d16e1c71ac
+  zh: 6cf1a57ce4a6424b
 /knyazevai-dsh-agent-loop/model-experience/complete-conversation-request/token-effect:
-  en: ad93d8d61968a25d
-  zh: 268ff858b0fa96e8
+  en: 217896e30a56d4e6
+  zh: ec66befa356795dc
 /knyazevai-dsh-agent-loop/model-experience/complete-conversation-request/kv-cache-effect:
-  en: 12a2fc9e3654ddbf
-  zh: 133b7ca59925c82a
+  en: 7f88a2f6e389745b
+  zh: a939c4a05a68a303
 /knyazevai-dsh-agent-loop/model-experience/runtime-context-reminders:
   en: 26e77ac20c98b259
   zh: fdb8ff9283361077
@@ -117,8 +114,8 @@
   en: 83531f2a13cc1f0e
   zh: 81a780d637dd8c5d
 /knyazevai-dsh-agent-loop/known-limitations-and-deferred-work:
-  en: a57822fab5e6fdfd
-  zh: 39f97b0c5040f7c8
+  en: 92a09f2615fbaf8f
+  zh: 86e25a88444ac6b1
 /knyazevai-dsh-agent-loop/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: 3bb0c20c93f16f98

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Runtime invariants",
+    "description": "各パッケージが所有するランタイム不変条件チェックを登録します。"
+  }
+}

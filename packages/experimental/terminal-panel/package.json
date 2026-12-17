@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-terminal-panel",
   "description": "Persistent Agent terminals shown in the Web sidebar, plus read-only access to the user's terminals",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -52,14 +52,16 @@
     "@knyazevai/dsh-sandbox": "workspace:*",
     "@knyazevai/dsh-sandbox-policy": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
     "@knyazevai/dsh-subprocess": "workspace:*",
     "@knyazevai/dsh-subprocess-local": "workspace:*",
     "@knyazevai/dsh-system-prompt": "workspace:*",
     "@knyazevai/dsh-terminal": "workspace:*",
-    "@knyazevai/dsh-tool-executor-native": "workspace:*",
+    "@knyazevai/dsh-tool-registry-native": "workspace:*",
     "@knyazevai/dsh-tool-testkit": "workspace:*",
     "@knyazevai/dsh-tools": "workspace:*",
-    "@knyazevai/dsh-working-directory": "workspace:*"
+    "@knyazevai/dsh-working-directory": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*"
   }
 }

@@ -42,12 +42,13 @@ export interface AssistantChatData {
   readonly blocks: readonly AssistantBlock[]
   readonly time: number
   readonly usage?: unknown
-  readonly finalNode?: AssistantMessageNode
+  /** Settled reply or interrupted prefix. Trajectory owns per-step timing. */
+  readonly finalNode?: Omit<AssistantMessageNode, 'timing'>
 }
 
 /** Settled or interrupted Assistant payload with its durable presentation node. */
 export type FinalAssistantChatData = AssistantChatData & {
-  readonly finalNode: AssistantMessageNode
+  readonly finalNode: NonNullable<AssistantChatData['finalNode']>
 }
 
 /** Root Tool row payload; the root lifecycle owns all recursive subcalls. */
@@ -65,6 +66,10 @@ export interface ManualCompactionChatData {
 export interface RetryChatData {
   readonly attempts: readonly ModelRetryNode[]
   readonly current: ModelRetryNode
+  /** The latest retry has started and its Step is still open, so its request is in flight. */
+  readonly inFlight: boolean
+  /** The last retry started in the last Step of a Turn that ended with an error. */
+  readonly failed: boolean
 }
 
 /** One provider/model route that contributed a billed request attempt. */

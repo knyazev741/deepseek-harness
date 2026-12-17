@@ -22,7 +22,7 @@ export type { AgentLoopCardProps } from './AgentLoopCard.tsx'
 export type { AgentLoopCardFace, AgentLoopCardState, AgentLoopSettings } from './agent-loop-card-controller.ts'
 export type { AgentLoopSettingsLocaleKey } from './locales.ts'
 
-declare module '@knyazevai/dsh-client-ui-slots' {
+declare module '@knyazevai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** Agent loop settings page copy. */
     'settings.agentLoop': AgentLoopSettingsLocaleKey

@@ -14,8 +14,8 @@
  * command with no Session on screen, or with one whose store the runtime has not
  * minted, has nothing to act on and fails loudly rather than writing into a
  * surface nobody is drawing. The seats never publish which Session they draw:
- * they report only what they render with, the room their docking kit measured
- * and the automatic fullscreen rule of their frame width.
+ * they report only the room their docking kit measured, and the column they
+ * render in reports the automatic fullscreen rule of its frame width.
  *
  * A tab's own actions (`tabActions`) aim at the session the tab is in, not at
  * the on-screen one: they run through that session's adopted store, so a callback
@@ -30,19 +30,21 @@
  * hand the store one settled intent and record the navigation in the Tab
  * domain. Placement is the caller's option, never a type's property.
  *
- * The registration adopts Session stores, names the on-screen Session, and
- * forwards the seats' reports; callers use the service's navigation methods.
+ * The registration adopts Session stores, names the on-screen Session, reports
+ * that Session's recorded presentation to the frame, and forwards the seats'
+ * reports; callers use the service's navigation methods.
  */
 import { sidebarTargetFromElement, type SidebarRightTarget } from './focus.ts'
 import { randomUUID } from '@knyazevai/dsh-util-crypto'
 import { createSnapshotStore, type ObservableSnapshot, type SnapshotStore } from '@knyazevai/dsh-client-store'
-import type { FloatRect, LayoutState, PaneId, TabId, TabRecord } from '@knyazevai/dsh-client-ui-dockkit'
-import { activeDockPaneId, canSplit, findContentTab, findPaneContentTab, dockPaneIds, findTabPane, getPane } from '@knyazevai/dsh-client-ui-dockkit'
-import type { BoundActions } from '@knyazevai/dsh-client-ui-slots'
+import type { FloatRect, LayoutState, PaneId, TabId, TabRecord } from '@knyazevai/dsh-client-ui-dockkit/client'
+import { activeDockPaneId, canSplit, findContentTab, findPaneContentTab, dockPaneIds, findTabPane, getPane } from '@knyazevai/dsh-client-ui-dockkit/client'
+import type { BoundActions } from '@knyazevai/dsh-client-ui-slots/client'
 import type { SessionId } from '@knyazevai/dsh-session/types'
-import type { SidebarRightNavigationParams, SidebarRightResourceParams, SidebarRightTabParamsFor } from './contract/params.ts'
-import { pageAddress } from './contract/seed.ts'
+import type { SidebarRightNavigationParams, SidebarRightResourceParams, SidebarRightTabParamsFor, SidebarRightTabParamsMap } from './contract/params.ts'
+import { contentPrefix, pageAddress } from './contract/seed.ts'
 import type { SidebarRightDestination } from './contract/slots.ts'
+import { readSidebarLayout } from './persistence.ts'
 import type { SidebarRightTabClaim, SidebarRightTabRegistry } from './tab-registry.ts'
 import { canCloseTab, findHostContentTab, type SidebarRightState, type SurfaceState } from './stores.ts'
 import type { createSidebarRightStore } from './stores.ts'
@@ -88,14 +90,17 @@ interface SidebarRightSessions {
  * @param tabs - registered tab types.
  * @param pin - resource retention for an occurrence's lifetime.
  * @param host - the viewport rule and focus continuity the commands use.
- * @returns the controller; store adoption and scope removal; naming the on-screen Session; and recording a seat's room rule.
+ * @returns the controller; store adoption and scope removal; naming the on-screen Session, which answers whether the
+ *   name changed; recording a seat's room rule; and reading the layout a Session's seat renders, from its adopted
+ *   store's surface or, while that store has none, from the saved layout.
  */
 export function createSidebarRightController(tabs: SidebarRightTabRegistry, pin: PinResource, host: SidebarRightHost): {
   controller: SidebarRightController
   adopt: (sessionId: SessionId, store: SidebarRightSurfaceStore) => () => void
   forget: (sessionId: SessionId) => void
-  show: (sessionId: SessionId | undefined) => void
+  show: (sessionId: SessionId | undefined) => boolean
   measure: (sessionId: SessionId, canSplitPane: RoomRule) => void
+  recorded: (sessionId: SessionId) => LayoutState | undefined
 } {
   const adopted = new Map<SessionId, Adoption>()
   const rooms = new Map<SessionId, RoomRule>()
@@ -110,8 +115,14 @@ export function createSidebarRightController(tabs: SidebarRightTabRegistry, pin:
       rooms.delete(sessionId)
       flashes.delete(sessionId)
     },
-    show: (sessionId) => { if (onScreen.getSnapshot() !== sessionId) onScreen.set(sessionId) },
+    show: (sessionId) => {
+      if (onScreen.getSnapshot() === sessionId) return false
+      onScreen.set(sessionId)
+      return true
+    },
     measure: (sessionId, canSplitPane) => { rooms.set(sessionId, canSplitPane) },
+    recorded: sessionId =>
+      (adopted.get(sessionId)?.store.getSnapshot().bySession[sessionId] ?? readSidebarLayout(sessionId))?.layout,
     adopt(sessionId, store) {
       adopted.get(sessionId)?.unsubscribe()
       const sync = (): void => {
@@ -134,7 +145,7 @@ export function createSidebarRightController(tabs: SidebarRightTabRegistry, pin:
 export interface SidebarRightHost {
   /**
    * Whether the viewport is narrow enough that an expanded panel is presented fullscreen.
-   * @returns the rule's verdict for the frame width the seats last rendered at.
+   * @returns the rule's verdict for the frame width the right column last rendered at.
    */
   readonly autoFullscreen: () => boolean
   /**
@@ -194,6 +205,14 @@ export interface SidebarRightOpenResourceOptions extends SidebarRightPlacement {
   readonly destination?: SidebarRightDestination
 }
 
+/** Placement and optional reuse of transient tab content. */
+export interface SidebarRightOpenContentOptions {
+  /** Reuse this content within its Session and tab kind. Omit to open a new instance. */
+  readonly key?: string
+  /** Host for this open. Defaults to the docked sidebar. */
+  readonly destination?: SidebarRightDestination
+}
+
 /** How a caller wants a page type opened. */
 export interface SidebarRightOpenTabOptions<K extends string = string> extends SidebarRightPlacement {
   /** That kind's navigation parameters, typed by kind; delivered as `navigation.params`. */
@@ -242,6 +261,15 @@ export interface ISidebarRight {
    */
   openResource(address: string, options?: SidebarRightOpenResourceOptions): void
   /**
+   * Open transient content with its registered tab kind. The visited body stays mounted across Session switches. Reload closes its tab.
+   * @param kind - tab kind declaring the content in SidebarRightTabParamsMap.
+   * @param content - input delivered to the tab body as navigation parameters.
+   * @param options - reuse key and destination host.
+   */
+  openContent<K extends Extract<keyof SidebarRightTabParamsMap, string>>(
+    kind: K, content: SidebarRightTabParamsMap[K], options?: SidebarRightOpenContentOptions,
+  ): void
+  /**
    * Open a page type by kind: the type in force for it, at the address this
    * package records pages under. A kind nothing registered throws.
    * @param kind - the page type's kind.
@@ -270,6 +298,15 @@ export interface ISidebarRight {
   isExpanded(): boolean
   /** Collapse the column, or expand it and focus its active dock pane. Recorded in the sequence. */
   toggleExpanded(): void
+  /**
+   * Whether the column is currently expanded in fullscreen mode (explicitly or on a narrow viewport).
+   * @returns `true` while showing fullscreen; `false` while collapsed, docked, or without an on-screen surface.
+   */
+  isFullscreen(): boolean
+  /** Expand (if collapsed) and show fullscreen presentation for the on-screen Session. Recorded when changed. */
+  enterFullscreen(): void
+  /** Leave fullscreen presentation for the on-screen Session; collapsed and docked panels are unchanged. Recorded when changed. */
+  exitFullscreen(): void
   /**
    * Focus a tab and the pane holding it, raising a floating one. Recorded.
    * @param tabId - the tab; one that does not exist is left alone.
@@ -380,6 +417,14 @@ export class SidebarRightController implements ISidebarRight {
   openResource(address: string, options: SidebarRightOpenResourceOptions = {}): void {
     const { sessionId, actions } = this.require()
     this.placeResource(sessionId, actions, address, options)
+  }
+
+  openContent<K extends Extract<keyof SidebarRightTabParamsMap, string>>(
+    kind: K, content: SidebarRightTabParamsMap[K], options: SidebarRightOpenContentOptions = {},
+  ): void {
+    const { sessionId, actions } = this.require()
+    const address = `${contentPrefix(kind)}${encodeURIComponent(options.key ?? randomUUID())}`
+    this.placeIn(sessionId, actions, this.tabs.claim(address, kind), address, options.destination ?? 'sidebar', content)
   }
 
   /**
@@ -614,6 +659,28 @@ export class SidebarRightController implements ISidebarRight {
   }
 
   /**
+   * Whether the column is currently expanded in fullscreen mode (explicitly or on a narrow viewport).
+   * @returns `true` while showing fullscreen; `false` while collapsed, docked, or without an on-screen surface.
+   */
+  isFullscreen(): boolean {
+    const surface = this.mountedSurface()
+    if (surface === undefined || !surface.layout.expanded) return false
+    return this.host.autoFullscreen() || surface.layout.mode === 'fullscreen'
+  }
+
+  /** Expand (if collapsed) and show fullscreen presentation for the on-screen Session. Recorded when changed. */
+  enterFullscreen(): void {
+    const { sessionId, actions } = this.require()
+    actions.setFullscreen(sessionId, true, this.host.autoFullscreen())
+  }
+
+  /** Leave fullscreen presentation for the on-screen Session; collapsed and docked panels are unchanged. Recorded when changed. */
+  exitFullscreen(): void {
+    const { sessionId, actions } = this.require()
+    actions.setFullscreen(sessionId, false, this.host.autoFullscreen())
+  }
+
+  /**
    * Focus a tab and the pane holding it; a missing tab is left alone.
    * @param tabId - the tab to focus.
    */
@@ -748,11 +815,8 @@ export class SidebarRightController implements ISidebarRight {
    */
   toggleFullscreen(target: SidebarRightTarget): void {
     if (!this.isTargetCurrent(target) || target.host === 'float' || !this.isExpanded()) return
-    const { sessionId, actions } = this.require()
-    const autoFullscreen = this.host.autoFullscreen()
-    const fullscreen = autoFullscreen || this.mountedSurface()?.layout.mode === 'fullscreen'
-    if (fullscreen && autoFullscreen) actions.setExpanded(sessionId, false)
-    actions.setMode(sessionId, fullscreen ? 'push' : 'fullscreen')
+    if (this.isFullscreen()) this.exitFullscreen()
+    else this.enterFullscreen()
   }
 
   /**

@@ -8,9 +8,9 @@
 import { selectSessionDirectory } from '@knyazevai/dsh-api-session-controller/client/directories'
 import { useCallback } from 'react'
 import type { ReactNode } from 'react'
-import type { FactoryComponentPropsOf } from '@knyazevai/dsh-client-ui-slots'
+import type { FactoryComponentPropsOf } from '@knyazevai/dsh-client-ui-slots/client'
 import type { UseSidebarRightTabInfo } from '@knyazevai/dsh-client-ui-sidebar-right/client'
-import { IconFolderCloseRegular, IconFolderOpenRegular, Tooltip } from '@knyazevai/dsh-client-ui-primitives'
+import { IconFolderCloseRegular, IconFolderOpenRegular, Tooltip } from '@knyazevai/dsh-client-ui-primitives/client'
 import type { FilesInjected } from './face.ts'
 import type { createFilesStore } from './store.ts'
 import type {} from './locales.ts'
@@ -21,7 +21,7 @@ export interface NavigatorToggleInput {
   readonly useTabInfo: UseSidebarRightTabInfo
 }
 
-declare module '@knyazevai/dsh-client-ui-slots' {
+declare module '@knyazevai/dsh-client-ui-slots/client' {
   interface SlotFactoryMap {
     /** Show or hide the pane's workspace tree; absent without a working directory. */
     'sidebar.files.navigator.toggle': {

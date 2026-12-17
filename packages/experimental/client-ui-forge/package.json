@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-experimental-client-ui-forge",
   "description": "Session panel entries for a Session's change requests, with a worktree option for new Sessions and its Host Remote",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -46,6 +46,7 @@
         "@knyazevai/dsh-client-ui-conversation",
         "@knyazevai/dsh-client-ui-layout",
         "@knyazevai/dsh-client-ui-plugin-manager",
+        "@knyazevai/dsh-client-ui-responsive",
         "@knyazevai/dsh-client-ui-session-panel",
         "@knyazevai/dsh-client-ui-settings",
         "@knyazevai/dsh-client-ui-sidebar-right",
@@ -62,7 +63,7 @@
   "peerDependencies": {
     "@deepseek-ai/cordis": "workspace:~",
     "@knyazevai/dsh-experimental-worktree": "workspace:*",
-    "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-timeout": "workspace:*",
     "@knyazevai/dsh-experimental-forge": "workspace:*",
     "@knyazevai/dsh-fs": "workspace:*"
@@ -94,6 +95,7 @@
     "@knyazevai/dsh-client-ui-plugin-manager": "workspace:*",
     "@knyazevai/dsh-client-ui-primitives": "workspace:*",
     "@knyazevai/dsh-client-ui-renderer": "workspace:*",
+    "@knyazevai/dsh-client-ui-responsive": "workspace:*",
     "@knyazevai/dsh-client-ui-session": "workspace:*",
     "@knyazevai/dsh-client-ui-session-panel": "workspace:*",
     "@knyazevai/dsh-client-ui-settings": "workspace:*",
@@ -112,8 +114,8 @@
     "@knyazevai/dsh-sandbox-local": "workspace:*",
     "@knyazevai/dsh-sandbox-policy": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
-    "@knyazevai/dsh-session-projection-cache": "workspace:*",
     "@knyazevai/dsh-session-query": "workspace:*",
     "@knyazevai/dsh-subprocess": "workspace:*",
     "@knyazevai/dsh-subprocess-local": "workspace:*",
@@ -125,8 +127,9 @@
     "@testing-library/react": "^16.3.3",
     "@types/picomatch": "^4.0.3",
     "clsx": "^2.1.1",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*"
   },
   "files": [
     "locale/*.json",

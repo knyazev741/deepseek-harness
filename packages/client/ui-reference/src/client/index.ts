@@ -27,7 +27,7 @@ import type {} from '@knyazevai/dsh-client-ui-renderer/client'
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { ISessions } from '@knyazevai/dsh-api-session-controller/client'
 import { sessionDirectory } from '@knyazevai/dsh-api-session-controller/client/directories'
-import { relativeTime } from '@knyazevai/dsh-client-ui-primitives'
+import { relativeTime } from '@knyazevai/dsh-client-ui-primitives/client'
 import type { UserTextNodeProps } from '@knyazevai/dsh-client-ui-conversation/client'
 import {
   FileReference, FolderReference, type FileReferenceInjected, type PathPresenceInjected,
@@ -44,6 +44,7 @@ import type { SessionReferenceMentionCandidate } from '@knyazevai/dsh-session-re
 import { abbreviateHomePath, fileAddressFor, resolveWorkspacePath } from '@knyazevai/dsh-util-workspace-path'
 import { en, ja, es, fr, de, ru, pt, NS, zh, type ReferenceKey } from './locales.ts'
 import { registerReferenceMenu } from './context-menu.ts'
+import { registerSessionDrop } from './session-drop.ts'
 
 declare module '@knyazevai/dsh-api-session-controller/client' {
   interface SessionReferenceSourceMap {
@@ -66,6 +67,7 @@ export function apply(ctx: ClientContext): void {
   ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'ui-reference: dictionaries')
   const t = ctx.locale.bind(NS)
   ctx.inject(['contextMenus', 'conversation'], (menuCtx) => { registerReferenceMenu(menuCtx, t) })
+  ctx.inject(['conversation'], (dropCtx) => { registerSessionDrop(dropCtx, t) })
   const sessions = ctx.get('sessions') as ISessions
   const presence = createPathPresence((sessionId, path, signal) => ctx.remote.workspaceFiles.stat(sessionId, path, signal))
   ctx.effect(() => () => { presence.dispose() }, 'ui-reference: mention path stats')
@@ -157,15 +159,16 @@ export function apply(ctx: ClientContext): void {
         if (value.fileKind === 'directory' && action === 'drill') {
           return { text: value.mention, continue: true }
         }
+        const mention = absoluteMention(value.mention, sessionDirectory(sessions, session.sessionId))
         // The Host has just listed this path, so its sent echo renders as a chip without a stat.
-        presence.confirm(session.sessionId, mentionPath(value.mention))
+        presence.confirm(session.sessionId, mentionPath(mention))
         return {
           insert: {
             source: 'reference',
-            ref: value.mention,
+            ref: mention,
             label: value.fileKind === 'directory' ? `${value.label}/` : value.label,
             appearance: value.fileKind === 'directory' ? 'folder' : 'file',
-            clipboardText: value.mention,
+            clipboardText: mention,
           },
         }
       }
@@ -198,6 +201,20 @@ export function apply(ctx: ClientContext): void {
 }
 
 type Translate = (key: ReferenceKey, params?: Record<string, unknown>) => string
+
+/**
+ * Spell a listed mention by its absolute path, so the sent text names the same file after the Session's directory moves.
+ * @param mention - the listed `@path` spelling, relative to the Session's directory.
+ * @param directory - the Session's directory, when known.
+ * @returns the absolute spelling; the listed one when the path is already absolute, no directory is known, or the
+ *   absolute path cannot be written as a mention.
+ */
+function absoluteMention(mention: string, directory: string | undefined): string {
+  const listed = mentionPath(mention)
+  const path = resolveWorkspacePath(directory, listed)
+  if (path === listed) return mention
+  return formatFileMention({ path, kind: 'file' }, mention.startsWith('@"')) ?? mention
+}
 
 type ReferenceCandidateValue =
   | { kind: 'file'; fileKind: FileReferenceCandidate['kind']; label: string; mention: string }

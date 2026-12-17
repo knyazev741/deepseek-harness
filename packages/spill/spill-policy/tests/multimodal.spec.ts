@@ -1,13 +1,14 @@
 /** MCP admission, token retention, recovery files, and PTC forwarding together. */
+import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import { executeToolFixture, executeModelToolFixture } from '@knyazevai/dsh-tool-testkit'
-import * as NativeToolExecutor from '@knyazevai/dsh-tool-executor-native'
-import * as PtcToolExecutor from '@knyazevai/dsh-tool-executor-ptc'
+import * as NativeToolRegistry from '@knyazevai/dsh-tool-registry-native'
+import * as PtcToolRegistry from '@knyazevai/dsh-tool-registry-ptc'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import { provideWorkingDirectoryFixture } from '@knyazevai/dsh-agent-loop-testkit'
+import { createUnpublishedSession, MemorySessionDataService, provideWorkingDirectoryFixture } from '@knyazevai/dsh-agent-loop-testkit'
 import type { Agent } from '@knyazevai/dsh-agent'
 import AttachmentStore from '@knyazevai/dsh-attachment'
 import type { AttachmentId } from '@knyazevai/dsh-attachment/types'
@@ -19,7 +20,8 @@ import type { GenerateOptions, StreamChunk, ImageBlock, LlmImageRequestPricing, 
 import { deepSeekImageTokens } from '@knyazevai/dsh-llm-deepseek'
 import { estimateContent } from '@knyazevai/dsh-token-meter/estimate'
 import { createMcpToolDefinition } from '@knyazevai/dsh-mcp-client'
-import { Session, type SessionId } from '@knyazevai/dsh-session'
+import { type SessionId } from '@knyazevai/dsh-session'
+import type { Session as SessionInterface } from '@knyazevai/dsh-session'
 import SystemPrompt from '@knyazevai/dsh-system-prompt'
 import ToolRuntime from '@knyazevai/dsh-tools'
 import { defineContentToolFixture } from '@knyazevai/dsh-tool-testkit'
@@ -75,9 +77,11 @@ async function setup(content: JsonValue[], maxInlineTokens: number, mode: 'nativ
   onTestFinished(async () => {
     try { await ctx.fiber.dispose() } finally { await rm(root, { recursive: true, force: true }) }
   })
+  await ctx.plugin(MemorySessionDataService)
+  await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
-  await ctx.plugin(mode === 'ptc' ? PtcToolExecutor : NativeToolExecutor)
+  await ctx.plugin(mode === 'ptc' ? PtcToolRegistry : NativeToolRegistry)
   const fsFiber = await ctx.plugin(FileSystem, { cwd: root })
   await ctx.plugin(TestAttachments, root)
   await ctx.plugin(LocalSpillStore, { root: join(root, 'spill'), cleanupPeriodDays: 0 })
@@ -88,7 +92,7 @@ async function setup(content: JsonValue[], maxInlineTokens: number, mode: 'nativ
     name: 'inspect', rawName: 'inspect', description: 'Return text and screenshots',
     inputSchema: { type: 'object' }, call: async () => ({ content }),
   }))
-  const session = Session.create(brandString<SessionId>('mixed-spill'))
+  const session: SessionInterface = await createUnpublishedSession(ctx, { id: brandString<SessionId>('mixed-spill') })
   const agent = { ctx, session, options: { provider: 'vision', model: 'vision' } } as Agent
   const execute = (name = 'inspect') => executeModelToolFixture(ctx, {
     signal: new AbortController().signal, callId: brandString<ToolCallId>('mixed-call'), name,

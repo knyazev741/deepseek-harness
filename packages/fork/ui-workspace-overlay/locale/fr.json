@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Workspace UI overlay",
+    "description": "Ajoute des badges de source, des marques non lues, des épingles et des actions d’ID de session aux lignes de l’espace de travail."
+  }
+}

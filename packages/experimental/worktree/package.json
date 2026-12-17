@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-experimental-worktree",
   "description": "Creates a named Git worktree and changes the calling Session working directory",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -38,6 +38,7 @@
   },
   "dependencies": {
     "@deepseek-ai/schemastery": "workspace:~",
+    "@knyazevai/dsh-sandbox-policy-git": "workspace:*",
     "@knyazevai/dsh-timeout": "workspace:*",
     "zod": "4.6.6"
   },
@@ -48,8 +49,8 @@
     "@knyazevai/dsh-sandbox": "workspace:*",
     "@knyazevai/dsh-sandbox-policy": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
-    "@knyazevai/dsh-session-projection-cache": "workspace:*",
     "@knyazevai/dsh-session-query": "workspace:*",
     "@knyazevai/dsh-settings": "workspace:*",
     "@knyazevai/dsh-subprocess": "workspace:*",
@@ -58,20 +59,23 @@
     "@knyazevai/dsh-error": "workspace:*"
   },
   "devDependencies": {
-    "@knyazevai/dsh-brand": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~",
     "@knyazevai/dsh-agent": "workspace:*",
     "@knyazevai/dsh-agent-loop-testkit": "workspace:*",
+    "@knyazevai/dsh-brand": "workspace:*",
+    "@knyazevai/dsh-error": "workspace:*",
     "@knyazevai/dsh-fs": "workspace:*",
     "@knyazevai/dsh-fs-local": "workspace:*",
     "@knyazevai/dsh-sandbox": "workspace:*",
     "@knyazevai/dsh-sandbox-local": "workspace:*",
     "@knyazevai/dsh-sandbox-policy": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*",
     "@knyazevai/dsh-session-persistence-jsonl": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
     "@knyazevai/dsh-session-projection-cache": "workspace:*",
     "@knyazevai/dsh-session-query": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-settings": "workspace:*",
     "@knyazevai/dsh-storage": "workspace:*",
     "@knyazevai/dsh-storage-domain": "workspace:*",
@@ -79,7 +83,6 @@
     "@knyazevai/dsh-subprocess-local": "workspace:*",
     "@knyazevai/dsh-system-prompt": "workspace:*",
     "@knyazevai/dsh-working-directory": "workspace:*",
-    "@knyazevai/dsh-workspace": "workspace:*",
-    "@knyazevai/dsh-error": "workspace:*"
+    "@knyazevai/dsh-workspace": "workspace:*"
   }
 }

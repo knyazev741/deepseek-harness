@@ -1,6 +1,6 @@
 /** Loader composition with a real stdio child and a scripted external model. */
 import { executeToolFixture } from '@knyazevai/dsh-tool-testkit'
-import * as NativeToolExecutor from '@knyazevai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@knyazevai/dsh-tool-registry-native'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -16,7 +16,9 @@ import SystemPrompt from '@knyazevai/dsh-system-prompt'
 import ToolRuntime from '@knyazevai/dsh-tools'
 import LlmRuntime, { LlmAdapter, type ToolCallId, createUserMessage } from '@knyazevai/dsh-llm'
 import type { GenerateOptions, LlmResolvedModelInfo, StreamChunk } from '@knyazevai/dsh-llm'
-import SessionStore, { type SessionId } from '@knyazevai/dsh-session'
+import { type SessionId } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import AgentRegistry from '@knyazevai/dsh-agent'
 import AgentLoop from '@knyazevai/dsh-agent-loop'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
@@ -66,9 +68,10 @@ async function load(mode?: string): Promise<{ ctx: Context; root: string; model:
     ['@knyazevai/dsh-computer-use', ComputerUse],
     ['@knyazevai/dsh-system-prompt', SystemPrompt],
     ['@knyazevai/dsh-tools', ToolRuntime],
-    ['@knyazevai/dsh-tool-executor-native', NativeToolExecutor],
+    ['@knyazevai/dsh-tool-registry-native', NativeToolRegistry],
     ['@knyazevai/dsh-llm', LlmRuntime],
-    ['@knyazevai/dsh-session', SessionStore],
+    ['@knyazevai/dsh-session-store', SessionStore],
+    ['@knyazevai/dsh-session-data-persisted', PersistedSessionDataService],
     ['@knyazevai/dsh-agent', AgentRegistry],
     ['@knyazevai/dsh-agent-loop', AgentLoop],
     ['@knyazevai/dsh-session-projection', SessionProjectionRegistry],
@@ -77,19 +80,22 @@ async function load(mode?: string): Promise<{ ctx: Context; root: string; model:
     ['@fixture/model', { inject: ['llm'], apply(ctx: Context) { ctx.effect(() => ctx.llm.registerAdapter(['fixture'], model)) } }],
     ['@knyazevai/dsh-experimental-computer-use-cua-driver-mcp', Provider],
   ])
-  const configPath = join(root, 'cordis.yml')
-  await writeFile(configPath, JSON.stringify([...modules.keys()].map(name => ({
-    id: name === '@knyazevai/dsh-experimental-computer-use-cua-driver-mcp' ? 'computer-use-driver' : undefined,
-    name,
-    config: name === '@knyazevai/dsh-experimental-computer-use-cua-driver-mcp'
-      ? {
+  const configFor = (name: string): Record<string, unknown> => {
+    if (name === '@knyazevai/dsh-experimental-computer-use-cua-driver-mcp') {
+      return {
         command: process.execPath,
         args: [fixture, root, ...(mode === undefined ? [] : [mode])],
         reconnect: { initialDelayMs: 20, maxDelayMs: 40, maxAttempts: 2 },
       }
-      : name === '@knyazevai/dsh-attachment-local'
-        ? { dshHome: root }
-        : name === '@knyazevai/dsh-agent-loop' ? { agents: [] } : {},
+    }
+    if (name === '@knyazevai/dsh-attachment-local') return { dshHome: root }
+    return {}
+  }
+  const configPath = join(root, 'cordis.yml')
+  await writeFile(configPath, JSON.stringify([...modules.keys()].map(name => ({
+    id: name === '@knyazevai/dsh-experimental-computer-use-cua-driver-mcp' ? 'computer-use-driver' : undefined,
+    name,
+    config: configFor(name),
   }))))
   const ctx = new Context()
   contexts.push(ctx)

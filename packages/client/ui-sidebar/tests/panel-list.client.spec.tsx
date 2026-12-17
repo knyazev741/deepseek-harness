@@ -8,13 +8,13 @@ import { SlotTestRuntime } from '@knyazevai/dsh-client-test-runtime'
 import { LocaleRuntime } from '@knyazevai/dsh-client-locale/client'
 import { en as commonEn } from '@knyazevai/dsh-client-locale/src/locales/en.ts'
 import { zh as commonZh } from '@knyazevai/dsh-client-locale/src/locales/zh.ts'
-import { IconGlobeOutlineRegular } from '@knyazevai/dsh-client-ui-primitives'
+import { IconGlobeOutlineRegular } from '@knyazevai/dsh-client-ui-primitives/client'
 import type { ILayout, MainPanelId } from '@knyazevai/dsh-client-ui-layout/client'
-import type { PropsRenderSlots, PropsRuntime, SlotLabel } from '@knyazevai/dsh-client-ui-slots'
+import type { PropsRenderSlots, PropsRuntime, SlotLabel } from '@knyazevai/dsh-client-ui-slots/client'
 import type { TrackProductEvent } from '@knyazevai/dsh-client-product-analytics/client'
 import { apply, inject } from '../src/client/index.ts'
 
-declare module '@knyazevai/dsh-client-ui-slots' {
+declare module '@knyazevai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     'sidebar-panel-test': 'alpha'
   }
@@ -71,7 +71,7 @@ async function bench(collapsed = false, track?: TrackProductEvent) {
     const activePanelId = usePanelInfo(info => info.activePanelId)
     return (
       <>
-        <aside>{renderSlot('sidebar', { collapsed, width: collapsed ? 56 : 300, drawer: false })}</aside>
+        <aside>{renderSlot('sidebar', { collapsed, width: collapsed ? 56 : 300, drawer: false, animating: false })}</aside>
         <main>{renderSlot('main', {}, { entryKey: activePanelId ?? 'conversation' })}</main>
       </>
     )

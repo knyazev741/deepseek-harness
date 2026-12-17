@@ -3,10 +3,12 @@ import { Context } from '@deepseek-ai/cordis'
 import { createScope } from '@knyazevai/dsh-scope'
 import type { Scope } from '@knyazevai/dsh-scope'
 import type { Agent } from '@knyazevai/dsh-agent'
-import SessionStore, { type SessionId } from '@knyazevai/dsh-session'
+import { type SessionId } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
 import { brandString } from '@knyazevai/dsh-brand'
 import CommandRuntime, { type CommandDefinitionId, parseCommand, type CommandDefinition } from '@knyazevai/dsh-commands'
 import { AttachmentStore } from '@knyazevai/dsh-attachment'
+import { createLiveSession, MemorySessionDataService } from '@knyazevai/dsh-agent-loop-testkit'
 
 function command(name: string, text = `ran:${name}`): CommandDefinition {
   return {
@@ -19,13 +21,14 @@ function command(name: string, text = `ran:${name}`): CommandDefinition {
 async function mount(): Promise<Context> {
   const ctx = new Context()
   await ctx.plugin(SessionStore)
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(CommandRuntime)
   return ctx
 }
 
 /** Mint a scope whose key is a live agent (real session: the executor logs lifecycle events on it). */
 async function mintAgentScope(ctx: Context, name: string): Promise<{ scope: Scope; agent: Agent }> {
-  const session = ctx.sessions.create(brandString<SessionId>(name))
+  const session = await createLiveSession(ctx, { id: brandString<SessionId>(name) })
   const agent = { id: session.id, session } as Agent
   let scope!: Scope
   await ctx.plugin(Object.assign((inner: Context) => { scope = createScope(inner, agent) }, { inject: ['commands'] }))

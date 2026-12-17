@@ -1,0 +1,32 @@
+- insert:
+    - id: ui-cua
+      name: '@knyazevai/dsh-cua'
+      disabled: !!js "process.platform !== 'darwin' && process.platform !== 'win32'"
+    - id: cua-runtime
+      name: '@knyazevai/dsh-cua/runtime-group'
+      group: true
+      config:
+        - id: cua-provider-registry
+          name: '@knyazevai/dsh-computer-use'
+          inject: [cuaEnabled]
+        - id: cua-macos
+          name: '@knyazevai/dsh-cua-macos'
+          inject: [cuaEnabled]
+          disabled: !!js process.platform !== 'darwin'
+          config:
+            agentPreset: ptc
+        - id: cua-windows
+          name: '@knyazevai/dsh-cua-windows'
+          inject: [cuaEnabled]
+          disabled: !!js process.platform !== 'win32'
+          config:
+            agentPreset: ptc
+        - id: frame-forwarding
+          name: '@knyazevai/dsh-frame-forwarding'
+          inject: [cuaEnabled]
+        - id: app-cast
+          name: '@knyazevai/dsh-app-cast'
+          inject: [cuaEnabled]
+        - id: cua-animations
+          name: '@knyazevai/dsh-cua-animations'
+          inject: [cuaEnabled]

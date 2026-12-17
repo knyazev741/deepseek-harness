@@ -14,7 +14,7 @@
  */
 import type { RemoteFailure } from '@knyazevai/dsh-api-remotes/client'
 import { defineStore, type EngineStoreHandle } from '@knyazevai/dsh-client-store'
-import type { TabId } from '@knyazevai/dsh-client-ui-dockkit'
+import type { TabId } from '@knyazevai/dsh-client-ui-dockkit/client'
 import type { WorkspaceFileText } from '@knyazevai/dsh-api-workspace-files/types'
 import type { DocumentFileBytes } from './rpc.ts'
 import type { DocumentLoadMode } from './document/registry.ts'

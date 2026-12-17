@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-schedule",
   "description": "Host-wide durable reminders with shared management and delivery to existing or new Sessions",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -56,6 +56,7 @@
     "@knyazevai/dsh-session": "workspace:*",
     "@knyazevai/dsh-session-persistence": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
+    "@knyazevai/dsh-error": "workspace:*",
     "@knyazevai/dsh-storage-domain": "workspace:*",
     "@knyazevai/dsh-subagent": "workspace:*",
     "@knyazevai/dsh-tools": "workspace:*",
@@ -71,6 +72,22 @@
     "zod": "4.6.6"
   },
   "devDependencies": {
+    "@knyazevai/dsh-agent-default-model": "workspace:*",
+    "@knyazevai/dsh-api-gateway": "workspace:*",
+    "@knyazevai/dsh-api-remote-access": "workspace:*",
+    "@knyazevai/dsh-attachment-local": "workspace:*",
+    "@knyazevai/dsh-client-connection": "workspace:*",
+    "@knyazevai/dsh-client-file-upload": "workspace:*",
+    "@knyazevai/dsh-commands": "workspace:*",
+    "@knyazevai/dsh-credentials-local": "workspace:*",
+    "@knyazevai/dsh-fs-local": "workspace:*",
+    "@knyazevai/dsh-session-query-sqlite": "workspace:*",
+    "@knyazevai/dsh-typert-registry": "workspace:*",
+    "@knyazevai/dsh-app-boot": "workspace:*",
+    "@knyazevai/dsh-loader-smoke": "workspace:*",
+    "@knyazevai/dsh-llm-replay": "workspace:*",
+    "@knyazevai/dsh-session-snapshot": "workspace:*",
+    "@deepseek-ai/cordis-plugin-include": "workspace:~",
     "@deepseek-ai/cordis-plugin-loader": "workspace:~",
     "@knyazevai/dsh-agent": "workspace:*",
     "@knyazevai/dsh-agent-loop": "workspace:*",
@@ -78,22 +95,25 @@
     "@knyazevai/dsh-api-session-controller": "workspace:*",
     "@knyazevai/dsh-llm": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-session-persistence": "workspace:*",
     "@knyazevai/dsh-session-persistence-jsonl": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
+    "@knyazevai/dsh-error": "workspace:*",
     "@knyazevai/dsh-session-title": "workspace:*",
     "@knyazevai/dsh-storage": "workspace:*",
     "@knyazevai/dsh-storage-domain": "workspace:*",
     "@knyazevai/dsh-storage-json": "workspace:*",
     "@knyazevai/dsh-subagent": "workspace:*",
     "@knyazevai/dsh-system-prompt": "workspace:*",
-    "@knyazevai/dsh-tool-executor-native": "workspace:*",
+    "@knyazevai/dsh-tool-registry-native": "workspace:*",
     "@knyazevai/dsh-tools": "workspace:*",
     "@knyazevai/dsh-typert-protocol": "workspace:*",
     "@knyazevai/dsh-util-time": "workspace:*",
     "@knyazevai/dsh-workspace": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~",
     "@knyazevai/dsh-goal": "workspace:*",
-    "@knyazevai/dsh-goal-round-driver": "workspace:*"
+    "@knyazevai/dsh-goal-round-driver": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*"
   }
 }

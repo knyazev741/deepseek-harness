@@ -11,7 +11,7 @@
  */
 import type { UserTextNodeProps } from '@knyazevai/dsh-client-ui-conversation/client'
 import type { WorkspaceFileStat } from '@knyazevai/dsh-api-remotes/client'
-import type { HostObservable } from '@knyazevai/dsh-client-ui-slots'
+import type { HostObservable } from '@knyazevai/dsh-client-ui-slots/client'
 import type { RemoteResult } from '@knyazevai/dsh-typert-protocol'
 
 /** Session whose filesystem resolves a mention. */

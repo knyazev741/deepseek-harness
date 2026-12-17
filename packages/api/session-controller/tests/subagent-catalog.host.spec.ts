@@ -1,16 +1,19 @@
+import { prepareStoredSession, createLiveSession, provideWorkingDirectoryFixture, registerTestAgent } from '@knyazevai/dsh-agent-loop-testkit'
 import { Context } from '@deepseek-ai/cordis'
-import { provideWorkingDirectoryFixture } from '@knyazevai/dsh-agent-loop-testkit'
 import AgentRegistry from '@knyazevai/dsh-agent'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import type { Agent } from '@knyazevai/dsh-agent'
-import SessionStore, { SESSION_FORMAT_VERSION, SessionSeq, type SessionId } from '@knyazevai/dsh-session'
+import { buildSessionHeader, SESSION_FORMAT_VERSION, SessionSeq, type SessionId } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
 import type { SessionEvent, SessionHeader } from '@knyazevai/dsh-session'
 import SubagentRuntime from '@knyazevai/dsh-subagent'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   createSessionTestController,
   installSessionReadTestServices,
-  testSessionPersistence,
+  mountTestPersistence,
+  storeSession,
 } from './test-remote.ts'
 import { brandString } from '@knyazevai/dsh-brand'
 
@@ -47,18 +50,19 @@ afterEach(async () => {
   await Promise.all(contexts.splice(0).map(ctx => ctx.fiber.dispose()))
 })
 
-async function bench() {
+/**
+ * The bench's services over the JSONL backend. With `stored`, the parent log is stored cold before the
+ * controller mounts; without it, a test creates the parent live on the mounted provider.
+ */
+async function bench(options: { readonly stored?: boolean } = {}) {
   const ctx = new Context()
   contexts.push(ctx)
   await ctx.plugin(SessionStore)
+  await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
-  ctx.provide('sessionPersistence', testSessionPersistence(ctx, {
-    list: () => Promise.resolve([header]),
-    inspect: (sessionId: SessionId) => Promise.resolve(
-      sessionId === PARENT ? { meta: header, events } : undefined,
-    ),
-  }) as never)
+  await mountTestPersistence(ctx)
+  if (options.stored !== false) await storeSession(ctx, header, events)
   await installSessionReadTestServices(ctx)
   provideWorkingDirectoryFixture(ctx)
   await ctx.plugin(SubagentRuntime)
@@ -68,12 +72,12 @@ async function bench() {
 
 describe('SessionController subagent catalog', () => {
   it('pushes complete catalog values through the shared control stream', async () => {
-    const { ctx, controller } = await bench()
+    const { ctx, controller } = await bench({ stored: false })
     const signal = new AbortController()
     const stream = controller.control(signal.signal)[Symbol.asyncIterator]()
     try {
       await stream.next()
-      const parent = ctx.sessions.create(PARENT, { meta: { createdAt: 7, cwd: '/workspace' } })
+      const parent = await createLiveSession(ctx, { id: PARENT, meta: { createdAt: 7, cwd: '/workspace' } })
       parent.append('subagent/catalog', {
         version: 0, childId: CHILD, childCreatedAt: 8, mode: 'continuable', label: 'worker',
       })
@@ -138,8 +142,8 @@ describe('SessionController subagent catalog', () => {
   })
 
   it('serves a live parent from its maintained registry state without folding its log', async () => {
-    const { ctx, controller } = await bench()
-    const parent = ctx.sessions.create(PARENT, { meta: { createdAt: 7, cwd: '/workspace' } })
+    const { ctx, controller } = await bench({ stored: false })
+    const parent = await createLiveSession(ctx, { id: PARENT, meta: { createdAt: 7, cwd: '/workspace' } })
     parent.append('turn/start', { turn: 1 })
     parent.append('subagent/catalog', {
       version: 0,
@@ -148,8 +152,8 @@ describe('SessionController subagent catalog', () => {
       mode: 'one-shot',
       label: 'live worker',
     })
-    const snapshot = vi.spyOn(ctx.sessionProjections, 'snapshot')
-    const hydrate = vi.spyOn(ctx.sessionProjections, 'hydrate')
+    const snapshot = vi.spyOn(ctx.sessionProjections, 'getProjections')
+    const cached = vi.spyOn(ctx.sessionProjections, 'getProjectionsFromCache')
 
     const result = await controller.projections({ sessionId: PARENT }, new AbortController().signal)
     expect(result).toMatchObject({ kind: 'sequenced', values: { subagentCatalog: [{
@@ -158,18 +162,18 @@ describe('SessionController subagent catalog', () => {
       label: 'live worker',
     }] } })
     expect(snapshot).toHaveBeenCalledWith(parent)
-    expect(hydrate).not.toHaveBeenCalled()
+    expect(cached).not.toHaveBeenCalled()
   })
 
   it('reports Agent availability through Session summaries independently of projections', async () => {
-    const { ctx, controller } = await bench()
-    const parent = ctx.sessions.create(PARENT, { meta: { createdAt: 1, cwd: '/workspace' } })
+    const { ctx, controller } = await bench({ stored: false })
+    const parent = await createLiveSession(ctx, { id: PARENT, meta: { createdAt: 1, cwd: '/workspace' } })
     parent.append('subagent/catalog', {
       version: 0, childId: CHILD, childCreatedAt: 8, mode: 'one-shot',
     })
     const summaries: boolean[] = []
     ctx.on('api-session/added', (summary) => { summaries.push(summary.agentAvailable) })
-    const dispose = ctx.agents.register({ id: PARENT, session: parent, status: 'idle', ctx } as Agent)
+    const dispose = registerTestAgent(ctx, { id: PARENT, session: parent, status: 'idle', ctx } as Agent)
     await dispose
     expect(summaries).toEqual([true])
     const available = await controller.list({}, new AbortController().signal)
@@ -184,30 +188,42 @@ describe('SessionController subagent catalog', () => {
 
   it('does not republish a Session when its Agent outlives the Session registration', async () => {
     const { ctx } = await bench()
-    const session = ctx.sessions.prepare(brandString<SessionId>('detached'), { meta: { cwd: '/workspace' } })
+    // Entering without announce() is the lifecycle precondition under test: only a published Session can notify the catalog.
+    const id = brandString<SessionId>('detached')
+    const data = await ctx.sessionData.create(buildSessionHeader(id, { cwd: '/workspace' }))
+    const session = prepareStoredSession(ctx, data, { mode: 'create' })
+    await data.flush()
     const detach = ctx.sessions.enter(session)
-    const disposeAgent = ctx.agents.register({ id: session.id, session, status: 'idle', ctx } as Agent)
-    await disposeAgent
-    const added = vi.fn()
-    ctx.on('api-session/added', added)
-    detach()
-    await disposeAgent()
-    expect(added).not.toHaveBeenCalled()
+    let entered = true
+    try {
+      const disposeAgent = registerTestAgent(ctx, { id: session.id, session, status: 'idle', ctx } as Agent)
+      await disposeAgent
+      const added = vi.fn()
+      ctx.on('api-session/added', added)
+      detach()
+      entered = false
+      await disposeAgent()
+      expect(added).not.toHaveBeenCalled()
+    } finally {
+      if (entered) detach()
+      await data.close()
+    }
   })
 
   it('reads registered projections without a subagent provider or catalog key', async () => {
     const ctx = new Context()
     contexts.push(ctx)
     await ctx.plugin(SessionStore)
+    await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(AgentRegistry)
     await installSessionReadTestServices(ctx)
     const controller = await createSessionTestController(ctx, defaults)
-    const session = ctx.sessions.create(PARENT, { meta: { cwd: '/workspace' } })
-    const expected = ctx.sessionProjections.snapshot(session)
-    expect(expected.values.subagentCatalog).toBeUndefined()
+    const session = await createLiveSession(ctx, { id: PARENT, meta: { cwd: '/workspace' } })
+    const { asOfSeq, values } = ctx.sessionProjections.getProjections(session)
+    expect(values.subagentCatalog).toBeUndefined()
     await expect(controller.projections({ sessionId: PARENT }, new AbortController().signal))
-      .resolves.toEqual({ kind: 'sequenced', ...expected })
+      .resolves.toEqual({ kind: 'sequenced', asOfSeq, values })
     expect(ctx.agents.get(PARENT)).toBeUndefined()
   })
 
@@ -226,10 +242,10 @@ describe('SessionController subagent catalog', () => {
   })
 
   it('reports a live snapshot failure without falling back to stored metadata', async () => {
-    const { ctx, controller } = await bench()
-    const parent = ctx.sessions.create(PARENT, { meta: { cwd: '/workspace' } })
+    const { ctx, controller } = await bench({ stored: false })
+    const parent = await createLiveSession(ctx, { id: PARENT, meta: { cwd: '/workspace' } })
     const failure = new Error('projection snapshot failed')
-    const snapshot = vi.spyOn(ctx.sessionProjections, 'snapshot').mockImplementationOnce(() => {
+    const snapshot = vi.spyOn(ctx.sessionProjections, 'getProjections').mockImplementationOnce(() => {
       throw failure
     })
     const stat = vi.spyOn(ctx.sessionPersistence, 'stat')

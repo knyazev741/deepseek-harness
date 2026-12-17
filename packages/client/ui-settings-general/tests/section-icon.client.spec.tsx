@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { Context } from '@deepseek-ai/cordis'
-import type { PropsRuntime } from '@knyazevai/dsh-client-ui-slots'
+import type { PropsRuntime } from '@knyazevai/dsh-client-ui-slots/client'
 import { createClientTest, webApp } from '@knyazevai/dsh-client-test-runtime/src/assembly/index.ts'
 import { usePinnedBrowserLanguages } from '@knyazevai/dsh-client-test-runtime'
 import { act, fireEvent, screen } from '@testing-library/react'

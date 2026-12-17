@@ -1,0 +1,25 @@
+- name: '@knyazevai/dsh-llm'
+- name: '@knyazevai/dsh-session-store'
+- name: '@knyazevai/dsh-session-data-persisted'
+- name: '@knyazevai/dsh-session-projection'
+- name: '@knyazevai/dsh-agent'
+- name: '@knyazevai/dsh-system-prompt'
+- name: '@knyazevai/dsh-tools'
+- name: '@knyazevai/dsh-tool-registry-native'
+- name: '@knyazevai/dsh-session-persistence-jsonl'
+  config:
+    root: ./sessions
+    compression: none
+- name: '@knyazevai/dsh-agent-loop'
+- name: '@knyazevai/dsh-storage'
+- name: '@knyazevai/dsh-storage-json'
+  config:
+    root: ./storage
+- name: '@knyazevai/dsh-storage-domain'
+  config:
+    backend: json
+- id: schedule
+  name: ./schedule-provider.ts
+- name: ./world.ts
+- id: source-owner
+  name: ./source-owner.ts

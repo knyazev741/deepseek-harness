@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-session-title-first-prompt-llm",
   "description": "First-message LLM provider plugin for DeepSeek Harness session titles",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -50,11 +50,14 @@
     "@knyazevai/dsh-llm-deepseek-api-key": "workspace:*",
     "@knyazevai/dsh-llm-pi-ai": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-session-title": "workspace:*",
     "@knyazevai/dsh-session-title-llm": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~",
     "@knyazevai/dsh-session-projection": "workspace:*",
     "@knyazevai/dsh-agent-loop": "workspace:*",
-    "@knyazevai/dsh-deepseek-auth": "workspace:*"
+    "@knyazevai/dsh-agent-loop-testkit": "workspace:*",
+    "@knyazevai/dsh-deepseek-auth": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*"
   }
 }

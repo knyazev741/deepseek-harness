@@ -10,6 +10,7 @@ import { scheduleDomain, scheduleTaskSchema, type ScheduleTask } from '../src/st
 import { StorageError } from '@knyazevai/dsh-storage'
 import { MemoryMediaPool } from '../../../storage/storage-domain/tests/helpers/memory-backend.ts'
 import { agentFor, gatedScheduleBackend, harness } from './harness.ts'
+import { registerTestAgent } from '@knyazevai/dsh-agent-loop-testkit'
 
 const tests: Awaited<ReturnType<typeof harness>>[] = []
 beforeEach(() => {
@@ -70,8 +71,8 @@ it('removes ended tasks across Sessions with their saved deliveries and keeps ac
     target: { kind: 'session', sessionId: armedSession }, record: armed, status: 'active',
   })])
   const { ctx, service, resolve } = test
-  const agents = [agentFor(ctx, firstSession), agentFor(ctx, secondSession)]
-  for (const agent of agents) await ctx.agents.register(agent)
+  const agents = [await agentFor(ctx, firstSession), await agentFor(ctx, secondSession)]
+  for (const agent of agents) await registerTestAgent(ctx, agent)
   const changed = vi.fn()
   ctx.on('schedule/changed', changed)
 

@@ -1,0 +1,52 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/experimental/exec-host/README.md
+/:
+  en: 9e8d97f65c444b79
+  zh: a716aba5f927c7a3
+/knyazevai-dsh-exec-host:
+  en: cd8d41f2e6a76242
+  zh: a73eb263b1386f09
+/knyazevai-dsh-exec-host/summary:
+  en: 3f34d95ed13f9a4d
+  zh: cfcfb951c657f6d5
+/knyazevai-dsh-exec-host/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 5b6bd00fce5371c3
+/knyazevai-dsh-exec-host/use-this-package:
+  en: bf77fece95ca56a2
+  zh: 72b18e055d8c3006
+/knyazevai-dsh-exec-host/use-this-package/configuration:
+  en: 206a411886b2a456
+  zh: 0fcaf0cdc6ec32dc
+/knyazevai-dsh-exec-host/use-this-package/registry-and-execution:
+  en: 7664333a5cd391f6
+  zh: dd888922e3cebb2c
+/knyazevai-dsh-exec-host/use-this-package/cancellation-and-failures:
+  en: 01179cdf1a4ccb98
+  zh: 94877a2d704be434
+/knyazevai-dsh-exec-host/use-this-package/copy-one-file:
+  en: 7f480e7e5881065e
+  zh: 691b42565bf7d21f
+/knyazevai-dsh-exec-host/use-this-package/execution-daemon:
+  en: 9871e4e3ffc73374
+  zh: f04cd468481f49aa
+/knyazevai-dsh-exec-host/understand-the-implementation:
+  en: bdc73194c0dc54ee
+  zh: fe80493926fd27f5
+/knyazevai-dsh-exec-host/further-exploration:
+  en: b4143ae1c503f881
+  zh: 1e172b4fb6f540e0
+/knyazevai-dsh-exec-host/model-experience:
+  en: b12cc620ea5b8d5b
+  zh: fa43a21045455a2d
+/knyazevai-dsh-exec-host/model-experience/kv-cache-effect:
+  en: 4f912e6f343086de
+  zh: e47433bfe6f08594
+/knyazevai-dsh-exec-host/known-limitations-and-deferred-work:
+  en: e9069ffc237db6af
+  zh: d6c0bada5e8b967f
+/knyazevai-dsh-exec-host/known-limitations-and-deferred-work/dev-note:
+  en: 5e19906a3406b890
+  zh: 8fefcc69bb469071

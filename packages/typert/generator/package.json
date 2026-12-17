@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-typert-generator",
   "description": "TypeScript project analyzer and model-driven Typert artifact generator",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -43,7 +43,7 @@
   },
   "devDependencies": {
     "@knyazevai/dsh-tools": "workspace:*",
-    "@knyazevai/dsh-tool-cordis": "workspace:*",
+    "@knyazevai/dsh-cordis-host-runner": "workspace:*",
     "@knyazevai/dsh-typert-registry": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~",
     "zod": "4.6.6"

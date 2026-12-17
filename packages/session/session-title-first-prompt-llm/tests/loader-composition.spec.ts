@@ -10,8 +10,11 @@ import LlmRuntime, { createUserMessage, LlmAdapter, type ReasoningEffortId } fro
 import { brandString } from '@knyazevai/dsh-brand'
 import type { GenerateOptions, LlmCallConfig, StreamChunk } from '@knyazevai/dsh-llm'
 import * as LlmPiAi from '@knyazevai/dsh-llm-pi-ai'
-import SessionStore, { type SessionId } from '@knyazevai/dsh-session'
+import { type SessionId } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
+import { createLiveSession } from '@knyazevai/dsh-agent-loop-testkit'
 import type { Session, SessionSeq } from '@knyazevai/dsh-session'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import AgentRegistry from '@knyazevai/dsh-agent'
 import SessionTitleService from '@knyazevai/dsh-session-title'
@@ -56,7 +59,8 @@ async function loadComposition(
   const configPath = join(root, 'cordis.yml')
   await writeFile(configPath, [
     "- name: '@knyazevai/dsh-llm'",
-    "- name: '@knyazevai/dsh-session'",
+    "- name: '@knyazevai/dsh-session-store'",
+    "- name: '@knyazevai/dsh-session-data-persisted'",
     "- name: '@knyazevai/dsh-session-projection'",
     "- name: '@knyazevai/dsh-agent'",
     "- name: '@knyazevai/dsh-session-title'",
@@ -79,7 +83,8 @@ async function loadComposition(
   context.loader.builtins.include = Include
   const modules = new Map<string, unknown>([
     ['@knyazevai/dsh-llm', LlmRuntime],
-    ['@knyazevai/dsh-session', SessionStore],
+    ['@knyazevai/dsh-session-store', SessionStore],
+    ['@knyazevai/dsh-session-data-persisted', PersistedSessionDataService],
     ['@knyazevai/dsh-session-projection', SessionProjectionRegistry],
     ['@knyazevai/dsh-agent', AgentRegistry],
     ['@knyazevai/dsh-session-title', SessionTitleService],
@@ -113,7 +118,7 @@ async function promptThenRequest(
   id: string,
   config: LlmCallConfig,
 ): Promise<{ session: Session; messageSeq: SessionSeq }> {
-  const session = ctx.sessions.create(brandString<SessionId>(id))
+  const session = await createLiveSession(ctx, { id: brandString<SessionId>(id) })
   session.append('turn/start', {
     turn: 1,
   })

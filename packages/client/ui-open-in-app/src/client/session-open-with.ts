@@ -1,6 +1,6 @@
 /** Application submenus for captured Sessions, shared by header and row menus. */
 import type { Context } from '@deepseek-ai/cordis'
-import type { PropsLocale } from '@knyazevai/dsh-client-ui-slots'
+import type { PropsLocale } from '@knyazevai/dsh-client-ui-slots/client'
 import type { ContextMenuTargetMap, MenuAction } from '@knyazevai/dsh-client-ui-context-menu/client'
 import { selectSessionDirectory } from '@knyazevai/dsh-api-session-controller/client/directories'
 import { OPEN_IN_APP_ICON_PREFIX_ROUTE } from '@knyazevai/dsh-host-open-in-app/shared'

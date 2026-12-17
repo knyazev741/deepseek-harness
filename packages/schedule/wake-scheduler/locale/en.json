@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Wake scheduler",
+    "description": "Schedules model follow-ups and wakeups for a session."
+  }
+}

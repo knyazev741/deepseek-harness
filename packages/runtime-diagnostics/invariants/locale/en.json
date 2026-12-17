@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Runtime invariants",
+    "description": "Registers package-owned runtime invariant checks."
+  }
+}

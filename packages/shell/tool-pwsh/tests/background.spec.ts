@@ -1,10 +1,12 @@
 import { executeToolFixture } from '@knyazevai/dsh-tool-testkit'
-import * as NativeToolExecutor from '@knyazevai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@knyazevai/dsh-tool-registry-native'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import { describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import type { ToolCallId } from '@knyazevai/dsh-llm'
-import { Session, type SessionId } from '@knyazevai/dsh-session'
+import { type SessionId } from '@knyazevai/dsh-session'
+import { createUnpublishedSession, MemorySessionDataService, registerTestAgent } from '@knyazevai/dsh-agent-loop-testkit'
 import { SESSION_FORMAT_VERSION } from '@knyazevai/dsh-session/types'
 import SystemPrompt from '@knyazevai/dsh-system-prompt'
 import ToolRuntime, { TOOL_ABORTED } from '@knyazevai/dsh-tools'
@@ -89,10 +91,11 @@ class FakePwsh extends ShellExecutor {
 async function setup() {
   const ctx = new Context()
   provideWorkingDirectoryFixture(ctx)
+  await ctx.plugin(MemorySessionDataService)
+  await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
-  await ctx.plugin(SessionProjectionRegistry)
-  await ctx.plugin(NativeToolExecutor)
+  await ctx.plugin(NativeToolRegistry)
   await ctx.plugin(AgentRegistry)
   await ctx.plugin(LocalJobRegistry, { pumpPollMs: 5 })
   await ctx.plugin(ToolTasks)
@@ -213,8 +216,8 @@ describe('owned background output (pwsh)', () => {
     const owner: Agent = {
       id: ownerId,
       options: {},
-      session: Session.create(ownerId, undefined, {
-        version: SESSION_FORMAT_VERSION, id: ownerId, createdAt: 0, cwd: process.cwd(), isSeeded: false,
+      session: await createUnpublishedSession(ctx, {
+        id: ownerId, header: { version: SESSION_FORMAT_VERSION, id: ownerId, createdAt: 0, cwd: process.cwd(), isSeeded: false },
       }),
       model: unsupportedModel(),
       inbox: unsupportedInbox(),
@@ -228,7 +231,7 @@ describe('owned background output (pwsh)', () => {
       runMaintenance: task => task(new AbortController().signal),
       whenIdle: () => Promise.resolve(),
     }
-    ctx.agents.register(owner)
+    registerTestAgent(ctx, owner)
     const scripted = observableProcess()
     pwsh.backgroundHandler = () => scripted.proc
     await executeToolFixture(ctx, {
@@ -464,8 +467,8 @@ describe('foreground commands as jobs (pwsh)', () => {
     const owner: Agent = {
       id: ownerId,
       options: {},
-      session: Session.create(ownerId, undefined, {
-        version: SESSION_FORMAT_VERSION, id: ownerId, createdAt: 0, cwd: process.cwd(), isSeeded: false,
+      session: await createUnpublishedSession(ctx, {
+        id: ownerId, header: { version: SESSION_FORMAT_VERSION, id: ownerId, createdAt: 0, cwd: process.cwd(), isSeeded: false },
       }),
       model: unsupportedModel(),
       inbox: unsupportedInbox(),
@@ -479,7 +482,7 @@ describe('foreground commands as jobs (pwsh)', () => {
       runMaintenance: task => task(new AbortController().signal),
       whenIdle: () => Promise.resolve(),
     }
-    ctx.agents.register(owner)
+    registerTestAgent(ctx, owner)
     const scripted = runningExecution('')
     pwsh.backgroundHandler = () => scripted.proc
 
@@ -511,10 +514,11 @@ describe('foreground commands as jobs (pwsh)', () => {
     // and the call runs under the executor's deadline instead.
     const ctx = new Context()
     provideWorkingDirectoryFixture(ctx)
+    await ctx.plugin(PersistedSessionDataService)
+    await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
-    await ctx.plugin(SessionProjectionRegistry)
-    await ctx.plugin(NativeToolExecutor)
+    await ctx.plugin(NativeToolRegistry)
     await ctx.plugin(AgentRegistry)
     await ctx.plugin(LocalJobRegistry)
     await ctx.plugin(BashEnvPlugin)
@@ -551,10 +555,11 @@ describe('foreground commands as jobs (pwsh)', () => {
   it('keeps the kill deadline and the plain timeout parameter when keeping timed-out commands is off', async () => {
     const ctx = new Context()
     provideWorkingDirectoryFixture(ctx)
+    await ctx.plugin(PersistedSessionDataService)
+    await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
-    await ctx.plugin(SessionProjectionRegistry)
-    await ctx.plugin(NativeToolExecutor)
+    await ctx.plugin(NativeToolRegistry)
     await ctx.plugin(AgentRegistry)
     await ctx.plugin(LocalJobRegistry)
     await ctx.plugin(ToolTasks)

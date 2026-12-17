@@ -17,7 +17,7 @@ import type { WorkspaceId } from '@knyazevai/dsh-api-workspace-controller/client
 import type { SessionId } from '@knyazevai/dsh-session/types'
 import { createSnapshotStore } from '@knyazevai/dsh-client-store'
 import { LocaleRuntime } from '@knyazevai/dsh-client-locale/client'
-import type { PropsRenderSlots } from '@knyazevai/dsh-client-ui-slots'
+import type { PropsRenderSlots } from '@knyazevai/dsh-client-ui-slots/client'
 import { allowAllAccessPlugin, SlotTestRuntime, usePinnedBrowserLanguages } from '@knyazevai/dsh-client-test-runtime'
 import { apply as applyMenus, inject as injectMenus } from '@knyazevai/dsh-client-ui-context-menu/client'
 import { apply, inject } from '@knyazevai/dsh-client-ui-workspace/client'

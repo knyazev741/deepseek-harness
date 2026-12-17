@@ -11,7 +11,7 @@ import type { ComponentType } from 'react'
 import type {
   CommandClaim, PickOutcome, ReferenceInsert, TokenSpan,
 } from '@knyazevai/dsh-client-ui-conversation/client'
-import type { IconProps } from '@knyazevai/dsh-client-ui-primitives'
+import type { IconProps } from '@knyazevai/dsh-client-ui-primitives/client'
 import type { SessionId } from '@knyazevai/dsh-session/types'
 
 export type {

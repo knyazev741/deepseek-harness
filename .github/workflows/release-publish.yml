@@ -13,10 +13,23 @@ on:
         type: string
         required: false
         default: ''
+      cua_windows_run_id:
+        description: 'Windows CUA helper 原始签名 run ID，留空复用同一提交和 SDK 的签名 ZIP，无匹配则构建'
+        type: string
+        required: false
+        default: ''
       skip-tag-check:
         description: Skip release tag validation for the selected ref; other publication checks still apply.
         type: boolean
         required: false
+        default: false
+      publish-python:
+        description: Publish the Python SDK and runtime to public PyPI from the selected dsh-v* tag.
+        type: boolean
+        default: false
+      deploy-docs:
+        description: Deploy the documentation site from the selected dsh-v* tag.
+        type: boolean
         default: false
 
 permissions:
@@ -28,10 +41,54 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  PRIMARY_NODE_VERSION: '24'
+  PRIMARY_NODE_VERSION: '^24.22.3'
   DSH_TELEMETRY_DISABLED: '1'
+  # Experimental TypeScript compiler switch (docs/development.md#typescript-project-layout).
+  DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER: ${{ vars.DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER }}
 
 jobs:
+  dispatch-python:
+    name: Start Python release
+    if: inputs.publish-python && startsWith(github.ref, 'refs/tags/dsh-v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch Release (Python)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_url=$(gh api --method POST -H 'X-GitHub-Api-Version: 2026-03-10' \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/python-release.yml/dispatches" \
+            -f ref="$GITHUB_REF_NAME" -F 'inputs[publish]=true' --jq '.html_url // empty')
+          test -n "$run_url" || {
+            echo "::error::GitHub returned no Python release run URL. Check Release (Python) before dispatching again."
+            exit 1
+          }
+          printf 'Started [Release (Python)](%s) for `%s`.\n' "$run_url" "$GITHUB_REF_NAME" >> "$GITHUB_STEP_SUMMARY"
+
+  dispatch-docs:
+    name: Start documentation deployment
+    if: inputs.deploy-docs && startsWith(github.ref, 'refs/tags/dsh-v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch Deploy documentation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_url=$(gh api --method POST -H 'X-GitHub-Api-Version: 2026-03-10' \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/docs-pages.yml/dispatches" \
+            -f ref="$GITHUB_REF_NAME" --jq '.html_url // empty')
+          test -n "$run_url" || {
+            echo "::error::GitHub returned no documentation deployment run URL. Check Deploy documentation before dispatching again."
+            exit 1
+          }
+          printf 'Started [Deploy documentation](%s) for `%s`.\n' "$run_url" "$GITHUB_REF_NAME" >> "$GITHUB_STEP_SUMMARY"
+
   cua-helper-macos:
     if: startsWith(github.ref, 'refs/tags/dsh-v') || inputs.skip-tag-check
     uses: ./.github/workflows/cua-helper-package-macos.yml
@@ -40,9 +97,16 @@ jobs:
       preset: production
       cua_macos_run_id: ${{ inputs.cua_macos_run_id }}
 
+  cua-helper-windows:
+    if: startsWith(github.ref, 'refs/tags/dsh-v') || inputs.skip-tag-check
+    uses: ./.github/workflows/cua-helper-package-windows.yml
+    with:
+      sign: true
+      cua_windows_run_id: ${{ inputs.cua_windows_run_id }}
+
   pack:
     name: Pack npm tarballs
-    needs: cua-helper-macos
+    needs: [cua-helper-macos, cua-helper-windows]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -85,7 +149,7 @@ jobs:
           RELEASE_PUBLISH: 'true'
         run: |
           pnpm run release:assert-main
-          pnpm run release:verify --family dsh
+          pnpm run release:verify --family dsh ${{ inputs.skip-tag-check && '--skip-tag-check' || '' }}
 
 
       - name: Download selected macOS CUA helper
@@ -95,6 +159,14 @@ jobs:
           run-id: ${{ needs.cua-helper-macos.outputs.run-id }}
           github-token: ${{ github.token }}
           path: dist/cua-helper
+
+      - name: Download Windows CUA helper
+        uses: actions/download-artifact@v8.0.1
+        with:
+          artifact-ids: ${{ needs.cua-helper-windows.outputs.artifact-id }}
+          run-id: ${{ needs.cua-helper-windows.outputs.run-id }}
+          github-token: ${{ github.token }}
+          path: dist/cua-helper-windows
 
       - name: Build
         run: pnpm run build:official --serial
@@ -107,15 +179,29 @@ jobs:
           tar -xzf dist/cua-helper/cua-helper.tgz -C dist/cua-helper/extracted
           pnpm exec tsx scripts/cua-helper/stage.ts --from dist/cua-helper/extracted
 
-      - name: Record macOS CUA source and publication retry instructions
+      - name: Stage Windows CUA helper
+        env:
+          CUA_BUILD_KEY: ${{ needs.cua-helper-windows.outputs.build-key }}
+        run: |
+          dest=packages/computer-use/cua-windows/native/bin/win-x64
+          test ! -e "$dest"
+          mkdir -p "$dest"
+          unzip -q dist/cua-helper-windows/cua-helper-win-x64.zip -d "$dest"
+          test -f "$dest/dsh-cua-windows.exe"
+          jq -e '.signing == "authenticode" and .commit == env.GITHUB_SHA and .buildKey == env.CUA_BUILD_KEY' "$dest/cua-helper.json" > /dev/null
+
+      - name: Record CUA helper builds and publication retry instructions
         env:
           CUA_MACOS_RUN_ID: ${{ needs.cua-helper-macos.outputs.run-id }}
-          CUA_ARTIFACT_ID: ${{ needs.cua-helper-macos.outputs.artifact-id }}
+          CUA_MACOS_ARTIFACT_ID: ${{ needs.cua-helper-macos.outputs.artifact-id }}
+          CUA_WINDOWS_RUN_ID: ${{ needs.cua-helper-windows.outputs.run-id }}
+          CUA_WINDOWS_ARTIFACT_ID: ${{ needs.cua-helper-windows.outputs.artifact-id }}
         run: |
           {
-            printf '采用 macOS CUA helper 构建 run ID `%s`，artifact ID `%s`。\n\n' "$CUA_MACOS_RUN_ID" "$CUA_ARTIFACT_ID"
+            printf '采用 macOS CUA helper 构建 run ID `%s`，artifact ID `%s`。\n\n' "$CUA_MACOS_RUN_ID" "$CUA_MACOS_ARTIFACT_ID"
+            printf '采用 Windows CUA helper 构建 run ID `%s`，artifact ID `%s`。\n\n' "$CUA_WINDOWS_RUN_ID" "$CUA_WINDOWS_ARTIFACT_ID"
             printf '%s\n\n' 'npm 部分发布失败时，只重跑 Publish to npm job，复用原 dsh-npm-tarballs；不要重跑全部 job。'
-            printf '需要重新打包时，可留空自动查找，或填写 `cua_macos_run_id=%s` 指定该 helper；源码和构建配置必须匹配。\n' "$CUA_MACOS_RUN_ID"
+            printf '必须重新打包时，指定原始构建 `cua_macos_run_id=%s` 和 `cua_windows_run_id=%s`。Windows 重新签名会改变文件哈希，原产物不可用时请停止重试。\n' "$CUA_MACOS_RUN_ID" "$CUA_WINDOWS_RUN_ID"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Pack the framework for CLI bundling and verification

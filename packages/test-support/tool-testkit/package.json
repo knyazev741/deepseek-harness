@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-tool-testkit",
   "description": "Tool definition and execution fixtures for tests and benchmarks",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -39,6 +39,8 @@
     "@deepseek-ai/cordis": "workspace:~",
     "@knyazevai/dsh-llm": "workspace:*",
     "@knyazevai/dsh-system-prompt": "workspace:*",
-    "@knyazevai/dsh-tools": "workspace:*"
+    "@knyazevai/dsh-tools": "workspace:*",
+    "@knyazevai/dsh-session-projection": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*"
   }
 }

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { contextMenuHook } from '@knyazevai/dsh-client-test-runtime'
+import { contextMenuHook, responsiveHooks, themeHooks } from '@knyazevai/dsh-client-test-runtime'
 /** FontSizeRow behavior: value display, arrow clicks drive setFontSize,
  * bound-value arrows disable, display follows the store mirror. */
-import type { GlobalStandardProps } from '@knyazevai/dsh-client-ui-slots'
+import type { GlobalStandardProps } from '@knyazevai/dsh-client-ui-slots/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { SessionListState } from '@knyazevai/dsh-api-session-controller/client'
@@ -58,6 +58,7 @@ function mount(fontSize = 14, role: FontRole = 'text') {
     useWorkspaces: emptyWorkspaces(),
     ...allowAllAccess,
     useContextMenu: contextMenuHook(),
+    ...responsiveHooks(), ...themeHooks(),
     useStore: bindSnapshotSelector(store),
     actions: store.actions,
     t: (key: string) => COPY[key] ?? key,

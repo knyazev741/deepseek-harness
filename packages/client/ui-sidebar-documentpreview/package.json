@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-client-ui-sidebar-documentpreview",
   "description": "Extensible Sidebar previews for Office documents, spreadsheets, Markdown, code, images, PDF, HTML, and plain text",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -38,7 +38,8 @@
         "@knyazevai/dsh-client-locale",
         "@knyazevai/dsh-client-ui-settings",
         "@knyazevai/dsh-client-ui-file-drag",
-        "@knyazevai/dsh-client-ui-context-menu"
+        "@knyazevai/dsh-client-ui-context-menu",
+        "@knyazevai/dsh-client-shortcuts"
       ],
       "platform": "web"
     }
@@ -52,14 +53,21 @@
     "@deepseek-ai/cordis": "workspace:~"
   },
   "devDependencies": {
-    "@knyazevai/dsh-brand": "workspace:*",
+    "@codemirror/commands": "^6.11.1",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/language-data": "^6.5.2",
+    "@codemirror/search": "^6.7.2",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.43.15",
     "@deepseek-ai/cordis": "workspace:~",
     "@knyazevai/dsh-api-gateway": "workspace:*",
     "@knyazevai/dsh-api-remotes": "workspace:*",
     "@knyazevai/dsh-api-workspace-files": "workspace:*",
+    "@knyazevai/dsh-brand": "workspace:*",
     "@knyazevai/dsh-client-connection": "workspace:*",
     "@knyazevai/dsh-client-locale": "workspace:*",
     "@knyazevai/dsh-client-resources": "workspace:*",
+    "@knyazevai/dsh-client-shortcuts": "workspace:*",
     "@knyazevai/dsh-client-store": "workspace:*",
     "@knyazevai/dsh-client-test-runtime": "workspace:*",
     "@knyazevai/dsh-client-ui-dockkit": "workspace:*",
@@ -70,12 +78,14 @@
     "@knyazevai/dsh-client-ui-sidebar-files": "workspace:*",
     "@knyazevai/dsh-client-ui-sidebar-right": "workspace:*",
     "@knyazevai/dsh-client-ui-slots": "workspace:*",
-    "@knyazevai/dsh-office-kit": "workspace:*",
     "@knyazevai/dsh-host-webserver": "workspace:*",
+    "@knyazevai/dsh-office-kit": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-util-code-language": "workspace:*",
     "@knyazevai/dsh-util-workspace-path": "workspace:*",
     "@fortune-sheet/core": "1.0.4",
     "@fortune-sheet/react": "1.0.4",
+    "@lezer/highlight": "^1.2.5",
     "@testing-library/react": "^16.3.3",
     "@types/papaparse": "^5.3.16",
     "clsx": "^2.0.0",
@@ -85,13 +95,14 @@
     "fflate": "^0.8.3",
     "papaparse": "5.7.0",
     "pdfjs-dist": "6.3.289",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "yaml": "^2.9.0",
     "@knyazevai/dsh-client-ui-file-drag": "workspace:*",
     "@knyazevai/dsh-client-ui-context-menu": "workspace:*",
-    "@knyazevai/dsh-client-config": "workspace:*"
+    "@knyazevai/dsh-client-config": "workspace:*",
+    "@knyazevai/dsh-api-session-controller": "workspace:*"
   },
   "files": [
     "locale/*.json",

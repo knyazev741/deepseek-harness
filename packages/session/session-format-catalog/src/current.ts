@@ -1,13 +1,11 @@
 /** Current installed Session validation used after vocabulary-aware format restoration. */
 
-import { brandString } from '@knyazevai/dsh-brand'
 import {
   SESSION_FORMAT_VERSION,
-  Session,
-  type SessionId,
   SessionLogOffset,
 } from '@knyazevai/dsh-session'
 import type { SessionEvent, SessionHeader } from '@knyazevai/dsh-session'
+import { validateSessionLog } from '@knyazevai/dsh-session-store'
 import type { SessionFormatArtifact, SessionFormatHeader } from '@knyazevai/dsh-session-format'
 import { currentSessionMessageProjections } from './message-projections.ts'
 
@@ -22,10 +20,9 @@ export function validateInstalledCurrentSessionHeader(header: SessionFormatHeade
       `installed Session format is v${SESSION_FORMAT_VERSION}, got v${header.version}`,
     )
   }
-  Session.fromRestore(
-    brandString<SessionId>(header.id),
-    [],
+  validateSessionLog(
     header as unknown as SessionHeader,
+    [],
     SessionLogOffset(0),
     'detached',
   )
@@ -42,10 +39,9 @@ export function validateInstalledCurrentSessionArtifact(artifact: SessionFormatA
       `installed Session format is v${SESSION_FORMAT_VERSION}, got v${artifact.header.version}`,
     )
   }
-  Session.fromRestore(
-    brandString<SessionId>(artifact.header.id),
-    artifact.events as SessionEvent[],
+  validateSessionLog(
     artifact.header as unknown as SessionHeader,
+    artifact.events as SessionEvent[],
     SessionLogOffset(artifact.inheritedEventCount),
     'detached',
     currentSessionMessageProjections,

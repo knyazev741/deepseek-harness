@@ -8,6 +8,7 @@ import type { ForgePanelState } from '../src/index.ts'
 import { bench, follow, git, pullUrl, repository, scratch, shellTurn } from './harness.ts'
 import type { Bench, Follower } from './harness.ts'
 import { brandString } from '@knyazevai/dsh-brand'
+import { createLiveSession } from '@knyazevai/dsh-agent-loop-testkit'
 
 const cleanups: (() => Promise<void>)[] = []
 
@@ -75,13 +76,13 @@ describe('forgePanel change request reviews', () => {
     await follower.until(state => polledAt(state, pullUrl(7)))
 
     await expect(panel.ctx.forgePanel.changeRequestReview(panel.session, pullUrl(7), HEAD, false, signal)).resolves.toEqual(review(HEAD))
-    const other = panel.ctx.sessions.create(brandString<SessionId>('forge-review-other'), { meta: { cwd: repo } })
+    const other = await createLiveSession(panel.ctx, { id: brandString<SessionId>('forge-review-other'), meta: { cwd: repo } })
     panel.ctx.forgeSession.track(other, pullUrl(7))
     await expect(panel.ctx.forgePanel.changeRequestReview(other, pullUrl(7), HEAD, false, signal)).resolves.toEqual(review(HEAD))
     expect(readReview).toHaveBeenCalledTimes(1)
 
     panel.provider.overrides.set(7, { updatedAt: '2026-11-07T05:00:00Z' })
-    await panel.ctx.forgePanel.refresh(panel.session, signal)
+    await panel.ctx.forgePanel.refresh(panel.session.id, signal)
     await follower.until(state => polledAt(state, pullUrl(7), HEAD, '2026-11-07T05:00:00Z'))
     readReview.mockResolvedValueOnce(review(HEAD, 'src/b.ts'))
     await expect(panel.ctx.forgePanel.changeRequestReview(panel.session, pullUrl(7), HEAD, false, signal))

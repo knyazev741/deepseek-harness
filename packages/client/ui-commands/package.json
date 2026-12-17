@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-client-ui-commands",
   "description": "Client command surface: global directory cache, '/' source, three command UI kinds, popupSelect registry",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -57,7 +57,7 @@
     "@knyazevai/dsh-client-ui-slots": "workspace:*",
     "@knyazevai/dsh-commands": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~",
-    "react": "^18.2.0",
+    "react": "^19.3.1",
     "@knyazevai/dsh-api-session-controller": "workspace:*",
     "@knyazevai/dsh-client-store": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",

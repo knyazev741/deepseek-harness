@@ -12,10 +12,10 @@ import { createUserMessage } from '@knyazevai/dsh-llm'
 import { abbreviateHomePath } from '@knyazevai/dsh-util-workspace-path'
 import {
   SESSION_FORMAT_VERSION,
-  Session,
   type SessionId,
   SessionSeq,
 } from '@knyazevai/dsh-session'
+import { openSyntheticSession } from './synthetic-session.ts'
 import type {} from '@knyazevai/dsh-session-reference/types'
 import type {} from '@knyazevai/dsh-session-title'
 import {
@@ -49,6 +49,15 @@ async function settledSourceOption(menu: Locator): Promise<Locator> {
   return source
 }
 
+/** Copy the composer's selection through a page-local clipboard, which parallel browser workers cannot disturb. */
+function copiedText(input: Locator): Promise<string> {
+  return input.evaluate((node) => {
+    const clipboardData = new DataTransfer()
+    node.dispatchEvent(new ClipboardEvent('copy', { clipboardData, bubbles: true, cancelable: true }))
+    return clipboardData.getData('text/plain')
+  })
+}
+
 // Clear retained suggestions and insert one complete query so an intermediate
 // prefix cannot satisfy the caller's wait for a ready result row.
 async function replaceReferenceQuery(page: Page, input: Locator, text: string): Promise<void> {
@@ -59,8 +68,9 @@ async function replaceReferenceQuery(page: Page, input: Locator, text: string): 
 }
 
 /** Build one closed source session with a stable title for reference discovery. */
-function sourceSessionFixture(): string {
-  const session = Session.create(brandString<SessionId>(SOURCE_SESSION_ID))
+async function sourceSessionFixture(): Promise<string> {
+  await using fixture = await openSyntheticSession(SOURCE_SESSION_ID)
+  const { session } = fixture
   session.append('turn/start', {
     turn: 1,
   })
@@ -90,8 +100,9 @@ function sourceSessionFixture(): string {
 }
 
 /** Build one target log with the direct message durably before its recalled context. */
-function targetSessionFixture(): string {
-  const session = Session.create(brandString<SessionId>(TARGET_SESSION_ID))
+async function targetSessionFixture(): Promise<string> {
+  await using fixture = await openSyntheticSession(TARGET_SESSION_ID)
+  const { session } = fixture
   session.append('turn/start', { turn: 1 })
   const user = session.append('user/message', createUserMessage({
     content: [{ type: 'text', text: '@Research notes what changed?' }],
@@ -147,8 +158,8 @@ describe.skipIf(MODE === 'record')('web e2e: file and session references through
   beforeAll(async () => {
     scaffold = await launchWebScaffold({})
     const targetCreatedAt = WEB_FIXTURE_TIME - 60_000
-    await seedSession(scaffold, sourceSessionFixture(), SOURCE_SESSION_ID, undefined, { createdAt: targetCreatedAt - 1 })
-    await seedSession(scaffold, targetSessionFixture(), TARGET_SESSION_ID, undefined, { createdAt: targetCreatedAt })
+    await seedSession(scaffold, await sourceSessionFixture(), SOURCE_SESSION_ID, undefined, { createdAt: targetCreatedAt - 1 })
+    await seedSession(scaffold, await targetSessionFixture(), TARGET_SESSION_ID, undefined, { createdAt: targetCreatedAt })
     browser = await chromium.launch()
     page = await newEnglishPage(browser)
     await pinBrowserClock(page)
@@ -219,6 +230,9 @@ describe.skipIf(MODE === 'record')('web e2e: file and session references through
     await expect.poll(() => fileReference.textContent()).toBe('reference.txt')
     await expect.poll(() => fileReference.locator('svg').count()).toBe(1)
     await expect.poll(() => input.textContent()).toBe('reference.txt ')
+    // The serialized pick names the file by absolute path, so the sent text names it after the Session's directory moves.
+    await page.keyboard.press('ControlOrMeta+A')
+    expect(await copiedText(input)).toBe(`@${join(scaffold.workspaceCwd, 'workspace', 'reference.txt')} `)
 
     await writeComposerDraft(page, input, '@reference-source')
     await (await settledSourceOption(menu)).click()
@@ -294,6 +308,23 @@ describe.skipIf(MODE === 'record')('web e2e: file and session references through
     await page.keyboard.press('Backspace')
     await expect.poll(() => input.locator('[data-composer-chip]').count()).toBe(0)
     await expect.poll(() => input.textContent()).toBe('pr ')
+
+    expect(tripwire.pageErrors).toEqual([])
+    expect(tripwire.warnings).toEqual([])
+  })
+
+  it('keeps a file path typed by hand in typed order', async () => {
+    onTestFailed(() => saveFailureShot(page, 'web-e2e-reference-typed-path'))
+    const input = page.locator('[data-composer-input]').first()
+
+    // No menu pick: every character of the path arrives as its own key press.
+    await writeComposerDraft(page, input, '@folderx/nested/leaf.txt')
+    await expect.poll(() => input.textContent()).toBe('@folderx/nested/leaf.txt')
+    // The caret follows the last character, and the sentence's period stays outside the reference.
+    await page.keyboard.type('. Done')
+    await expect.poll(() => input.textContent()).toBe('@folderx/nested/leaf.txt. Done')
+    await expect.poll(() => input.locator('[data-composer-text-ref]').allTextContents())
+      .toEqual(['@folderx/nested/leaf.txt'])
 
     expect(tripwire.pageErrors).toEqual([])
     expect(tripwire.warnings).toEqual([])
@@ -460,12 +491,7 @@ describe.skipIf(MODE === 'record')('web e2e: file and session references through
       icons: node.querySelectorAll('svg').length,
     }))
     await page.keyboard.press('ControlOrMeta+A')
-    // A page-local clipboard avoids interference with parallel browser workers.
-    const pickerClipboard = await input.evaluate((node) => {
-      const clipboardData = new DataTransfer()
-      node.dispatchEvent(new ClipboardEvent('copy', { clipboardData, bubbles: true, cancelable: true }))
-      return clipboardData.getData('text/plain')
-    })
+    const pickerClipboard = await copiedText(input)
     expect(pickerClipboard).toBe(`@"${file}" `)
     await writeComposerDraft(page, input, '')
 
@@ -495,11 +521,7 @@ describe.skipIf(MODE === 'record')('web e2e: file and session references through
     await page.mouse.dblclick(word.x, word.y)
     expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('selected')
     // Copy observes the editor's committed selection, not only the native range.
-    await expect.poll(() => input.evaluate((node) => {
-      const clipboardData = new DataTransfer()
-      node.dispatchEvent(new ClipboardEvent('copy', { clipboardData, bubbles: true, cancelable: true }))
-      return clipboardData.getData('text/plain')
-    })).toBe('selected')
+    await expect.poll(() => copiedText(input)).toBe('selected')
 
     await row.click({ button: 'right' })
     const menu = page.getByRole('menu')
@@ -517,11 +539,7 @@ describe.skipIf(MODE === 'record')('web e2e: file and session references through
       icons: node.querySelectorAll('svg').length,
     }))).toEqual(pickerAppearance)
     await page.keyboard.press('ControlOrMeta+A')
-    const menuClipboard = await input.evaluate((node) => {
-      const clipboardData = new DataTransfer()
-      node.dispatchEvent(new ClipboardEvent('copy', { clipboardData, bubbles: true, cancelable: true }))
-      return clipboardData.getData('text/plain')
-    })
+    const menuClipboard = await copiedText(input)
     expect(menuClipboard).toBe(`Review selected ${pickerClipboard}, then finish.`)
 
     await page.keyboard.press('ControlOrMeta+Z')
@@ -531,6 +549,98 @@ describe.skipIf(MODE === 'record')('web e2e: file and session references through
     expect(await page.locator('[data-chat-flow-kind="user"]').count()).toBe(beforeMessages)
     expect((await readPersistedEvents(scaffold, sessionId))
       .filter(event => event.type === 'user/message' || event.type.startsWith('turn/'))).toEqual(beforeEvents)
+    expect(tripwire.pageErrors).toEqual([])
+    expect(tripwire.warnings).toEqual([])
+  })
+  it('references a Session row dropped on the composer after the retained selection and undoes it as one edit', async () => {
+    onTestFailed(() => saveFailureShot(page, 'web-e2e-reference-session-drop'))
+    const group = page.getByRole('treeitem', { name: /Ungrouped/ })
+    await group.waitFor({ timeout: 15_000 })
+    if (await group.getAttribute('aria-expanded') !== 'true') await group.click()
+    await page.locator(`[data-row-key="session:${TARGET_SESSION_ID}"]`).click()
+    await page.locator('[data-chat-flow-kind="user"]').filter({ hasText: 'Research notes' }).waitFor()
+    const input = page.locator('[data-composer-input]').first()
+    const chip = input.locator('[data-composer-chip]')
+    const sessionId = brandString<SessionId>(TARGET_SESSION_ID)
+    // Opening a Session records its own settings events; a sent draft would add a message or a turn.
+    const conversationEvents = async () => (await readPersistedEvents(scaffold, sessionId))
+      .filter(event => event.type === 'user/message' || event.type.startsWith('turn/'))
+    const beforeEvents = await conversationEvents()
+    const rowOrder = () => page.locator('[data-row-key^="session:"]').evaluateAll(rows => rows.map(row => row.getAttribute('data-row-key')))
+    const beforeOrder = await rowOrder()
+
+    // The source Session has no title in the list or on the Host, so the @ menu's pick and the drop spell one mention.
+    await replaceReferenceQuery(page, input, '@reference-source')
+    await (await settledSourceOption(page.getByRole('listbox', { name: 'Trigger suggestions' }))).click()
+    await expect.poll(() => chip.textContent()).toBe(SOURCE_SESSION_ID)
+    await page.keyboard.press('ControlOrMeta+A')
+    const pickerClipboard = await copiedText(input)
+    expect(pickerClipboard).toMatch(/^@\[reference-source-session\]\(dsh-session:[\w-]+\) $/)
+
+    // A collapsed right Sidebar offers its own drop target over the area it would open in, which reaches over the composer.
+    const collapse = page.getByRole('button', { name: 'Collapse right sidebar' })
+    if (await collapse.count() > 0) await collapse.click()
+    await page.locator('[data-sidebar-right-expand]').waitFor()
+    const draft = 'Compare selected, then finish.'
+    await writeComposerDraft(page, input, draft)
+    const word = await input.evaluate((node) => {
+      const text = document.createTreeWalker(node, NodeFilter.SHOW_TEXT).nextNode()
+      if (text === null) throw new Error('Composer draft has no text')
+      const range = document.createRange()
+      range.setStart(text, 'Compare '.length)
+      range.setEnd(text, 'Compare selected'.length)
+      const rect = range.getBoundingClientRect()
+      return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
+    })
+    await page.mouse.dblclick(word.x, word.y)
+    // Copy observes the editor's committed selection, which the drop inserts after.
+    await expect.poll(() => copiedText(input)).toBe('selected')
+
+    const row = (await page.locator(`[data-row-key="session:${SOURCE_SESSION_ID}"]`).boundingBox())!
+    const composer = (await page.locator('[data-composer-card]').filter({ has: input }).boundingBox())!
+    const x = composer.x + composer.width / 2
+    const y = composer.y + composer.height / 2
+    await page.mouse.move(row.x + 30, row.y + row.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(row.x + 40, row.y + row.height / 2 + 10, { steps: 3 })
+    const target = page.locator('[data-drop-zone]').filter({ hasText: 'Reference this session' })
+    const sidebarTarget = page.locator('[data-drop-zone]').filter({ hasText: 'Open in sidebar' })
+    await sidebarTarget.waitFor()
+    const card = (zone: Locator): Promise<string> => zone.evaluate(element => getComputedStyle(element.firstElementChild!).visibility)
+    // Away from the composer only the Sidebar's card shows; keep the pointer moving so dragover keeps arriving.
+    await expect.poll(() => card(target)).toBe('hidden')
+    expect(await card(sidebarTarget)).toBe('visible')
+    await expect.poll(async () => {
+      await page.mouse.move(x + 1, y)
+      await page.mouse.move(x, y)
+      return card(target)
+    }, { timeout: 15_000 }).toBe('visible')
+    // Over the composer only its own card shows, though the Sidebar's target covers the same point.
+    await expect.poll(() => card(sidebarTarget)).toBe('hidden')
+    await page.mouse.up()
+
+    // The selected word stays, and the reference follows it.
+    await expect.poll(() => input.textContent()).toBe(`Compare selected ${SOURCE_SESSION_ID} , then finish.`)
+    // The targets leave when the drag ends, after the drop itself.
+    await expect.poll(() => page.locator('[data-drop-zone]').count()).toBe(0)
+    expect(await chip.evaluate(node => ({ label: node.textContent, icons: node.querySelectorAll('svg').length })))
+      .toEqual({ label: SOURCE_SESSION_ID, icons: 1 })
+    // The keyboard is back in the draft with the caret after the reference.
+    await expect.poll(() => input.evaluate(node => node === document.activeElement)).toBe(true)
+    // One insertion is one undo step, however slowly the keys would have arrived.
+    await page.keyboard.insertText('too')
+    await expect.poll(() => input.textContent()).toBe(`Compare selected ${SOURCE_SESSION_ID} too, then finish.`)
+    await page.keyboard.press('ControlOrMeta+A')
+    expect(await copiedText(input)).toBe(`Compare selected ${pickerClipboard}too, then finish.`)
+
+    await page.keyboard.press('ControlOrMeta+Z')
+    await page.keyboard.press('ControlOrMeta+Z')
+    await expect.poll(() => input.textContent()).toBe(draft)
+    expect(await chip.count()).toBe(0)
+    // The drop neither reordered the list, opened the Session aside, nor sent anything.
+    expect(await rowOrder()).toEqual(beforeOrder)
+    expect(await page.locator('[data-sidebar-chat]').count()).toBe(0)
+    expect(await conversationEvents()).toEqual(beforeEvents)
     expect(tripwire.pageErrors).toEqual([])
     expect(tripwire.warnings).toEqual([])
   })

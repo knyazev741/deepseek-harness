@@ -1,7 +1,7 @@
 /** The review page's navigation row: its glyph, and the number of change requests that ask the user for a review. */
 
 import type { ReactNode } from 'react'
-import type { HostObservable, InjectFace, PropsLocale, PropsRuntime } from '@knyazevai/dsh-client-ui-slots'
+import type { HostObservable, InjectFace, PropsLocale, PropsRuntime } from '@knyazevai/dsh-client-ui-slots/client'
 import type {} from '@knyazevai/dsh-client-ui-sidebar/client'
 import { ChangeRequestGlyph } from '../glyphs.tsx'
 import type { NS } from '../locales.ts'

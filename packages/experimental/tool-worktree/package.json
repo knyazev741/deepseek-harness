@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-experimental-tool-worktree",
   "description": "Model tool that creates and enters a new Git worktree",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -53,15 +53,17 @@
     "@knyazevai/dsh-sandbox-local": "workspace:*",
     "@knyazevai/dsh-sandbox-policy": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
     "@knyazevai/dsh-subprocess-local": "workspace:*",
     "@knyazevai/dsh-system-prompt": "workspace:*",
-    "@knyazevai/dsh-tool-executor-native": "workspace:*",
+    "@knyazevai/dsh-tool-registry-native": "workspace:*",
     "@knyazevai/dsh-tool-testkit": "workspace:*",
     "@knyazevai/dsh-tools": "workspace:*",
     "@knyazevai/dsh-working-directory": "workspace:*",
     "@knyazevai/dsh-experimental-worktree": "workspace:*",
-    "@knyazevai/dsh-agent-loop": "workspace:*"
+    "@knyazevai/dsh-agent-loop": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*"
   },
   "icon": "./icon.svg",
   "dsh": {

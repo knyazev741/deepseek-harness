@@ -8,7 +8,7 @@ import { act, render } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import {
   StaleAuthorizationError, type SlotEntryDef, type SlotSpec, type StoredEntry,
-} from '@knyazevai/dsh-client-ui-slots'
+} from '@knyazevai/dsh-client-ui-slots/client'
 import type {
   RenderOpts, SlotRendererHost, SlotScopeAdapter, StandardSourceBinding,
 } from '@knyazevai/dsh-client-ui-renderer/client'

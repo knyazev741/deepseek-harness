@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-client-ui-message-feedback",
   "description": "The Web feedback surface: per-message Like/Dislike in the assistant-message action strip and the feedback dialog behind both ratings and /feedback, backed by the messageFeedback and sessionFeedback Host Remotes",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -30,6 +30,7 @@
     "client": {
       "inject": [
         "@knyazevai/dsh-api-remotes",
+        "@knyazevai/dsh-api-session-controller",
         "@knyazevai/dsh-client-locale",
         "@knyazevai/dsh-client-ui-conversation",
         "@knyazevai/dsh-client-ui-renderer",
@@ -48,6 +49,7 @@
   },
   "devDependencies": {
     "@knyazevai/dsh-api-remotes": "workspace:*",
+    "@knyazevai/dsh-api-session-controller": "workspace:*",
     "@knyazevai/dsh-client-connection": "workspace:*",
     "@knyazevai/dsh-client-locale": "workspace:*",
     "@knyazevai/dsh-client-test-runtime": "workspace:*",
@@ -61,8 +63,8 @@
     "@knyazevai/dsh-typert-protocol": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~",
     "@testing-library/react": "^16.3.3",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "@knyazevai/dsh-client-ui-chat": "workspace:*",
     "@knyazevai/dsh-client-ui-session": "workspace:*",
     "@knyazevai/dsh-client-ui-commands": "workspace:*",

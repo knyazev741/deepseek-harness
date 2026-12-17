@@ -2,7 +2,7 @@
 import { createElement, type ComponentProps } from 'react'
 import { makeTranslate } from '@knyazevai/dsh-client-test-runtime'
 import { zh as commonZh } from '@knyazevai/dsh-client-locale/src/locales/zh.ts'
-import type { PropsRenderFactories } from '@knyazevai/dsh-client-ui-slots'
+import type { PropsRenderFactories } from '@knyazevai/dsh-client-ui-slots/client'
 import type { ReasoningContentInput } from '../src/client/contract/slots.ts'
 import type { AssistantMarkdownProps } from '../src/client/chat/AssistantMarkdown.tsx'
 import { DefaultReasoningBody, ReasoningContent } from '../src/client/chat/ReasoningContent.tsx'

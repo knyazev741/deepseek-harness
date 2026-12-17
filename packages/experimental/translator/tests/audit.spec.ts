@@ -1,6 +1,7 @@
 /** Common paid requests and results survive Host restart without altering main conversation input. */
 import { createAssistantMessage, createUserMessage } from '@knyazevai/dsh-llm'
-import { pluginRecordOf, type SessionId, SessionSeq, type SessionEvent } from '@knyazevai/dsh-session'
+import { type SessionId, SessionSeq, type SessionEvent } from '@knyazevai/dsh-session'
+import { pluginRecordOf } from '@knyazevai/dsh-session-store'
 import type { SessionPersistence } from '@knyazevai/dsh-session-persistence'
 import type { JsonlHandleStorage } from '../../../session/session-persistence-jsonl/src/storage.ts'
 import { readFile } from 'node:fs/promises'

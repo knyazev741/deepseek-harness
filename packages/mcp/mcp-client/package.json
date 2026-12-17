@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-mcp-client",
   "description": "MCP client bridge: connects to MCP servers and registers their tools on ctx.tools",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -70,7 +70,7 @@
     "@knyazevai/dsh-scope": "workspace:*",
     "@knyazevai/dsh-subprocess": "workspace:*",
     "@knyazevai/dsh-timeout": "workspace:*",
-    "@knyazevai/dsh-tool-executor-native": "workspace:*",
+    "@knyazevai/dsh-tool-registry-native": "workspace:*",
     "@knyazevai/dsh-tool-testkit": "workspace:*",
     "@knyazevai/dsh-tools": "workspace:*",
     "@modelcontextprotocol/server-everything": "^2026.8.31",
@@ -82,12 +82,17 @@
     "@knyazevai/dsh-mcp-resources": "workspace:*",
     "@knyazevai/dsh-system-prompt": "workspace:*",
     "@knyazevai/dsh-credentials": "workspace:*",
+    "@knyazevai/dsh-session-projection": "workspace:*",
+    "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-authorization": "workspace:*",
     "@knyazevai/dsh-host-webserver": "workspace:*",
     "@knyazevai/dsh-credentials-local": "workspace:*",
     "@knyazevai/dsh-client-connection": "workspace:*",
     "@knyazevai/dsh-agent": "workspace:*",
-    "@knyazevai/dsh-output-retention": "workspace:*"
+    "@knyazevai/dsh-agent-loop-testkit": "workspace:*",
+    "@knyazevai/dsh-output-retention": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*"
   },
   "peerDependenciesMeta": {
     "@knyazevai/dsh-mcp-resources": {

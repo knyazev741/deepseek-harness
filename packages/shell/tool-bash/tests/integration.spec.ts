@@ -1,5 +1,5 @@
 import { executeModelToolFixture } from '@knyazevai/dsh-tool-testkit'
-import * as PtcToolExecutor from '@knyazevai/dsh-tool-executor-ptc'
+import * as PtcToolRegistry from '@knyazevai/dsh-tool-registry-ptc'
 import { createUserMessage, type ToolCallId } from '@knyazevai/dsh-llm'
 import { brandString } from '@knyazevai/dsh-brand'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -33,7 +33,7 @@ async function harness(adapter: MockAdapter, sessionRoot?: string, dshHome?: str
   if (sessionRoot !== undefined) {
     await ctx.plugin(JsonlSessionPersistence, { root: sessionRoot, compression: 'none' })
   }
-  await ctx.plugin(AgentLoop, { agents: [] })
+  await ctx.plugin(AgentLoop, {})
   await ctx.plugin(LocalJobRegistry)
   await ctx.plugin(ToolJobs)
   await ctx.plugin(LocalSubprocessRuntime)
@@ -122,7 +122,7 @@ describe('bash tool through the agent loop', () => {
         }
       }
       await ctx.plugin(BashBindingRuntime)
-      await agent.ctx.plugin(PtcToolExecutor)
+      await agent.ctx.plugin(PtcToolRegistry)
       const result = await executeModelToolFixture(ctx, {
         callId: brandString<ToolCallId>('nested-shell-root'), agent, signal: new AbortController().signal, name: 'run_code',
         arguments: { code: 'return await tools.bash({ command: "pwd", description: "Print launch directory" })', description: 'Inspect current directory' },

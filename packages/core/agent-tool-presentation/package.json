@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-agent-tool-presentation",
-  "description": "Deprecated tool presentation selector; use dsh-tool-executor-native or dsh-tool-executor-ptc directly",
-  "version": "0.2.14",
+  "description": "Deprecated tool presentation selector; use dsh-tool-registry-native or dsh-tool-registry-ptc directly",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -32,8 +32,8 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "@knyazevai/dsh-tool-executor-native": "workspace:*",
-    "@knyazevai/dsh-tool-executor-ptc": "workspace:*",
+    "@knyazevai/dsh-tool-registry-native": "workspace:*",
+    "@knyazevai/dsh-tool-registry-ptc": "workspace:*",
     "@deepseek-ai/schemastery": "workspace:~"
   },
   "peerDependencies": {
@@ -48,6 +48,8 @@
     "@knyazevai/dsh-session": "workspace:*",
     "@knyazevai/dsh-system-prompt": "workspace:*",
     "@knyazevai/dsh-tools": "workspace:*",
-    "@deepseek-ai/cordis": "workspace:~"
+    "@deepseek-ai/cordis": "workspace:~",
+    "@knyazevai/dsh-session-projection": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*"
   }
 }

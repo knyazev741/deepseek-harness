@@ -1,17 +1,17 @@
 import { executeToolFixture } from '@knyazevai/dsh-tool-testkit'
-import * as NativeToolExecutor from '@knyazevai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@knyazevai/dsh-tool-registry-native'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { unsupportedModel, provideWorkingDirectoryFixture, unsupportedInbox } from '@knyazevai/dsh-agent-loop-testkit'
+import { createUnpublishedSession, MemorySessionDataService, unsupportedModel, provideWorkingDirectoryFixture, unsupportedInbox, registerTestAgent } from '@knyazevai/dsh-agent-loop-testkit'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import Include from '@deepseek-ai/cordis-plugin-include'
 import type { ToolCallId } from '@knyazevai/dsh-llm'
 import { brandString } from '@knyazevai/dsh-brand'
-import { SESSION_FORMAT_VERSION, Session, type SessionId } from '@knyazevai/dsh-session'
+import { SESSION_FORMAT_VERSION, type SessionId } from '@knyazevai/dsh-session'
 import AgentRegistry from '@knyazevai/dsh-agent'
 import type { Agent } from '@knyazevai/dsh-agent'
 import TerminalSessionService from '@knyazevai/dsh-terminal'
@@ -19,6 +19,7 @@ import * as TerminalLocal from '@knyazevai/dsh-terminal-bash'
 import SandboxProvider from '@knyazevai/dsh-sandbox'
 import type { ConfinedArgv, SandboxPolicy } from '@knyazevai/dsh-sandbox'
 import SandboxPolicyService from '@knyazevai/dsh-sandbox-policy'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import LocalSubprocessRuntime from '@knyazevai/dsh-subprocess-local'
 import SystemPrompt from '@knyazevai/dsh-system-prompt'
@@ -27,6 +28,14 @@ import * as ToolBashPersistent from '@knyazevai/dsh-tool-bash-persistent'
 
 let root: string | undefined
 let context: Context | undefined
+
+/** A fresh Memory-backed provider owned by the calling test. */
+async function memoryFixtureContext(): Promise<Context> {
+  const fixtureCtx = new Context()
+  onTestFinished(() => fixtureCtx.fiber.dispose())
+  await fixtureCtx.plugin(MemorySessionDataService)
+  return fixtureCtx
+}
 
 afterEach(async () => {
   await context?.fiber.dispose()
@@ -44,8 +53,8 @@ class PassthroughSandbox extends SandboxProvider {
 async function agent(ctx: Context, cwd: string): Promise<Agent> {
   const id = brandString<SessionId>('persistent-bash-loader-agent')
   const scope = ctx.plugin(() => {})
-  const session = Session.create(id, [], {
-    version: SESSION_FORMAT_VERSION, id, createdAt: 0, cwd, isSeeded: false,
+  const session = await createUnpublishedSession(await memoryFixtureContext(), {
+    id, seed: [], header: { version: SESSION_FORMAT_VERSION, id, createdAt: 0, cwd, isSeeded: false },
   })
   const value: Agent = {
     id,
@@ -63,7 +72,7 @@ async function agent(ctx: Context, cwd: string): Promise<Agent> {
     runMaintenance: task => task(new AbortController().signal),
     whenIdle: () => Promise.resolve(),
   }
-  await ctx.agents.register(value)
+  await registerTestAgent(ctx, value)
   return value
 }
 
@@ -81,9 +90,10 @@ suite('persistent Bash through a real cordis.yml Loader composition', () => {
       "- name: '@knyazevai/dsh-agent'",
       "- name: '@knyazevai/dsh-system-prompt'",
       "- name: '@knyazevai/dsh-tools'",
-      "- name: '@knyazevai/dsh-tool-executor-native'",
+      "- name: '@knyazevai/dsh-tool-registry-native'",
       "- name: '@knyazevai/dsh-terminal'",
       "- name: '@knyazevai/dsh-test-sandbox'",
+      "- name: '@knyazevai/dsh-session-data-persisted'",
       "- name: '@knyazevai/dsh-session-projection'",
       "- name: '@knyazevai/dsh-sandbox-policy'",
       '  config:',
@@ -118,9 +128,10 @@ suite('persistent Bash through a real cordis.yml Loader composition', () => {
       ['@knyazevai/dsh-agent', AgentRegistry],
       ['@knyazevai/dsh-system-prompt', SystemPrompt],
       ['@knyazevai/dsh-tools', ToolRuntime],
-      ['@knyazevai/dsh-tool-executor-native', NativeToolExecutor],
+      ['@knyazevai/dsh-tool-registry-native', NativeToolRegistry],
       ['@knyazevai/dsh-terminal', TerminalSessionService],
       ['@knyazevai/dsh-test-sandbox', PassthroughSandbox],
+      ['@knyazevai/dsh-session-data-persisted', PersistedSessionDataService],
       ['@knyazevai/dsh-session-projection', SessionProjectionRegistry],
       ['@knyazevai/dsh-sandbox-policy', SandboxPolicyService],
       ['@knyazevai/dsh-subprocess-local', LocalSubprocessRuntime],
@@ -147,7 +158,7 @@ suite('persistent Bash through a real cordis.yml Loader composition', () => {
       agent: owner,
     })
 
-    expect(context.tools.schemas().map(schema => schema.name)).toEqual(['bash'])
+    expect(context.tools.getAll().map(schema => schema.name)).toEqual(['bash'])
     await execute('state', 'export KEEP=loader; mkdir -p nested; cd nested')
     const observed = text(await execute('observe', 'printf "cwd=%s keep=%s\\n" "$PWD" "$KEEP"'))
     expect(observed).toContain(`cwd=${join(root, 'nested')} keep=loader`)

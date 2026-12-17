@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-client-product-analytics",
   "description": "Desktop product event collection and authenticated Host reporting",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -55,11 +55,13 @@
   },
   "devDependencies": {
     "@knyazevai/dsh-brand": "workspace:*",
+    "@knyazevai/dsh-agent-loop-testkit": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~",
     "@knyazevai/dsh-api-gateway": "workspace:*",
     "@knyazevai/dsh-compaction": "workspace:*",
     "@knyazevai/dsh-llm": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-host-product-telemetry-otel": "workspace:*",
     "@knyazevai/dsh-deepseek-account": "workspace:*",
     "@knyazevai/dsh-host-webserver": "workspace:*",
@@ -84,6 +86,7 @@
     "src"
   ],
   "dependencies": {
+    "@knyazevai/dsh-host-environment": "workspace:*",
     "@knyazevai/dsh-typert-protocol": "workspace:*",
     "@deepseek-ai/schemastery": "workspace:~",
     "zod": "4.6.6"

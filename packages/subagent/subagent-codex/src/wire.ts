@@ -8,6 +8,7 @@
  */
 
 import type { Readable, Writable } from 'node:stream'
+import { errorMessage } from '@knyazevai/dsh-error'
 import type { ContentBlock } from '@knyazevai/dsh-llm'
 import type { SubagentResult } from '@knyazevai/dsh-subagent'
 import { JsonRpcLineTransport } from '@knyazevai/dsh-sdk-protocol'
@@ -164,7 +165,7 @@ function thrown(value: unknown): Error {
 function abortError(signal: AbortSignal): Error {
   return signal.reason instanceof Error
     ? signal.reason
-    : new Error(`subagent-codex: app-server request aborted: ${String(signal.reason)}`)
+    : new Error(`subagent-codex: app-server request aborted: ${errorMessage(signal.reason)}`)
 }
 
 async function raceAbort<T>(pending: Promise<T>, signal: AbortSignal): Promise<T> {

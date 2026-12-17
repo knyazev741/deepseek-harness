@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-client-ui-theme",
   "description": "Theme plugin: Host bootstrap for the pre-plugin palette; ThemeRuntime for light/dark/system state and icon replacements; --dsw-* token styles and Appearance settings row",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -58,7 +58,7 @@
     "@knyazevai/dsh-client-ui-settings": "workspace:*",
     "@knyazevai/dsh-client-ui-slots": "workspace:*",
     "@knyazevai/dsh-host-webserver": "workspace:*",
-    "react": "^18.2.0",
+    "react": "^19.3.1",
     "clsx": "^2.0.0",
     "@knyazevai/dsh-settings": "workspace:*"
   },

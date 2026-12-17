@@ -1,9 +1,11 @@
-import * as NativeToolExecutor from '@knyazevai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@knyazevai/dsh-tool-registry-native'
 import { createUserMessage } from '@knyazevai/dsh-llm'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import LlmRuntime from '@knyazevai/dsh-llm'
-import SessionStore, { type SessionId } from '@knyazevai/dsh-session'
+import { type SessionId } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SystemPrompt from '@knyazevai/dsh-system-prompt'
 import ToolRuntime from '@knyazevai/dsh-tools'
 import { defineContentToolFixture } from '@knyazevai/dsh-tool-testkit'
@@ -46,12 +48,13 @@ async function loopHarness(): Promise<Context> {
   const created = new Context()
   await created.plugin(LlmRuntime)
   await created.plugin(SessionStore)
+  await created.plugin(PersistedSessionDataService)
   await created.plugin(SessionProjectionRegistry)
   await created.plugin(SystemPrompt, { personaPrefix: SYSTEM })
   await created.plugin(ToolRuntime)
-  await created.plugin(NativeToolExecutor)
+  await created.plugin(NativeToolRegistry)
   await created.plugin(AgentRegistry)
-  await created.plugin(AgentLoop, { agents: [] })
+  await created.plugin(AgentLoop, {})
   await created.plugin(DeepSeekAuth)
   await created.plugin(LlmDeepSeek)
   created.tools.register(defineContentToolFixture({

@@ -1,4 +1,4 @@
-import { IconEditOutlineRegular, IconTrashOutlineRegular, IconPinFillRegular, IconPinOutlineRegular, IconUnarchiveOutlineRegular, IconArchiveOutlineRegular, IconBranchOutlineRegular, IconCopyOutlineRegular, IconMailReadOutlineRegular, IconMailUnreadOutlineRegular } from '@knyazevai/dsh-client-ui-primitives'
+import { IconEditOutlineRegular, IconTrashOutlineRegular, IconPinFillRegular, IconPinOutlineRegular, IconUnarchiveOutlineRegular, IconArchiveOutlineRegular, IconBranchOutlineRegular, IconCopyOutlineRegular, IconMailReadOutlineRegular, IconMailUnreadOutlineRegular } from '@knyazevai/dsh-client-ui-primitives/client'
 import { SessionMenu } from './session-actions/SessionMenu.tsx'
 import type {} from '@knyazevai/dsh-client-ui-context-menu/client'
 /**
@@ -29,8 +29,8 @@ import type {
 } from '@knyazevai/dsh-api-workspace-controller/client'
 import type { RemoteEndpoint } from '@knyazevai/dsh-api-remote-access/client'
 import { createSnapshotStore } from '@knyazevai/dsh-client-store'
-import { writeClipboard } from '@knyazevai/dsh-client-ui-primitives'
-import type { HostObservable, SnapshotSelectorHook } from '@knyazevai/dsh-client-ui-slots'
+import { writeClipboard } from '@knyazevai/dsh-client-ui-primitives/client'
+import type { HostObservable, SnapshotSelectorHook } from '@knyazevai/dsh-client-ui-slots/client'
 import type { SessionId } from '@knyazevai/dsh-session/types'
 // Type-only: pulls the Controller service merges.
 import type {} from '@knyazevai/dsh-api-session-controller/client'
@@ -69,9 +69,9 @@ import { en, ja, es, fr, de, ru, pt, zh, type WorkspaceKey } from './locales.ts'
 export type { StartSessionOptions, UiWorkspace } from './navigation.ts'
 export type {
   DirectoryFlowOwnerProps, DirectoryFlowSlotName, DirectoryPickingHooks, DirectoryPickingInjected,
-  MenuOpenState, RowToast, SessionRenameTarget, SessionRowOwnerProps, UseMenuOpenState, WorkspaceBrowserInjected,
+  MenuOpenState, RowToast, SessionDragType, SessionRenameTarget, SessionRowOwnerProps, UseMenuOpenState, WorkspaceBrowserInjected,
   SessionRowScheduleOwnerProps,
-  WorkspaceBrowserProps,
+  WorkspaceBrowserProps, WorkspaceHeaderActionOwnerProps,
   WorkspacePickerInjected, WorkspacePickerInput, WorkspacePickerProps,
 } from './contract/slots.ts'
 export type { WorkspaceContributions, WorkspaceListPolicy, WorkspaceListView, WorkspaceSessionRowContext, WorkspaceSessionRowMenuContext } from './contract/contributions.ts'
@@ -109,10 +109,18 @@ declare module '@deepseek-ai/cordis' {
      * @mode emit
      */
     'workspace/archive-followup-settled'(sessionId: SessionId): void
+    /**
+     * Announce the Sessions one Workspace archive action archived. The action's own notice reports
+     * only the count; listeners own any per-Session follow-up and report failures through
+     * `workspace/archive-followup-failed`.
+     * @param sessionIds - Sessions this action archived, in Workspace order; never empty.
+     * @mode emit
+     */
+    'workspace/sessions-archived'(sessionIds: readonly SessionId[]): void
   }
 }
 
-declare module '@knyazevai/dsh-client-ui-slots' {
+declare module '@knyazevai/dsh-client-ui-slots/client' {
   interface GlobalStandardProps {
     /** Selector hook over the pure Workspace Controller snapshot. */
     useWorkspaces: SnapshotSelectorHook<WorkspaceSnapshot>
@@ -199,6 +207,11 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     subscribe: listener => ctx.slots.subscribe(hole, listener),
   })
   const browserFlowSource = flowSource('sidebar.workspaces.directoryFlow')
+  // The header renders its action list, and makes room for it, only while the list holds an entry.
+  const headerActionCount: HostObservable<number> = {
+    getSnapshot: () => ctx.slots.entries('sidebar.workspaces.header.action').length,
+    subscribe: listener => ctx.slots.subscribe('sidebar.workspaces.header.action', listener),
+  }
   const hostInfo: HostObservable<RemoteHostFacts> = {
     getSnapshot: () => ctx.remote.$host,
     subscribe: listener => ctx.on('connection/reset', listener),
@@ -355,6 +368,37 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
       ? [{ id: 'delete', label: ctx.locale.bind(NS)('delete.workspace'), icon: { key: 'workspace.delete' }, danger: true, separatorBefore: true,
         run: () => { requestWorkspaceAction(workspaceId, displayTitle, 'delete') } }] : [],
   }), 'workspace: delete menu action')
+  // Archives every unarchived Session of the Workspace regardless of the current
+  // list filter; a Host refusal for running work archives none of them.
+  const archiveAllSessions = (workspaceId: WorkspaceId): void => {
+    uiWorkspace.archiveAllSessions(workspaceId).then((archived) => {
+      notify({ kind: 'workspaceSessionsArchived', count: archived.length })
+      if (archived.length > 0) ctx.emit('workspace/sessions-archived', archived)
+    }).catch((reason: unknown) => {
+      // Client plugin bundles do not share error-class identity, so the check goes by name.
+      const failure = reason instanceof Error && reason.name === 'WorkspaceArchiveError'
+        ? (reason as WorkspaceArchiveError).rpcError
+        : undefined
+      if (failure?.code === 'workspace/sessions-active') {
+        notify({ kind: 'workspaceSessionsActive', count: failure.details.sessions.length })
+        return
+      }
+      console.warn('workspace sessions archive rejected:', reason)
+      notify({ kind: 'workspaceSessionsArchiveFailed' })
+    })
+  }
+  ctx.effect(() => ctx.contextMenus.register({
+    id: 'workspace.archiveAllSessions', target: 'workspace', order: 250,
+    resolve: ({ workspaceId }) => {
+      if (!ctx.remoteAccess.source('workspace', workspaceId, 'workspace/archiveAllSessions').getSnapshot()) return []
+      const snapshot = workspaces.list.getSnapshot()
+      const archived = new Set(snapshot.archivedSessionIds)
+      const members = snapshot.items.find(row => row.workspaceId === workspaceId)?.sessionIds ?? []
+      return [{ id: 'archiveAllSessions', label: ctx.locale.bind(NS)('menu.archiveAllSessions'),
+        icon: { key: 'workspace.archive' }, disabled: members.every(id => archived.has(id)),
+        run: () => { archiveAllSessions(workspaceId) } }]
+    },
+  }), 'workspace: archive sessions menu action')
   const browserInjected = (): WorkspaceBrowserInjected => ({
     settleWorkspaceAction: () => { workspaceActionRequest.set(null) },
     // Explicit group actions keep their target; unscoped New Session inherits
@@ -377,8 +421,9 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     closeAddWorkspace: shortcutControls.closeAdd,
     setDirectoryBusy: shortcutControls.directoryBusy,
     hooks: {
-      views: contributions.views, policies: contributions.policies, workspaceActionRequest, contextMenuTarget: ctx.contextMenus.active,
-      directoryFlow: browserFlowSource, hostInfo, workspaceShortcuts: shortcutControls.state, shortcuts: ctx.shortcuts.catalog,
+      views: contributions.views, policies: contributions.policies, workspaceActionRequest, contextMenuOpener: ctx.contextMenus.opener,
+      directoryFlow: browserFlowSource, hostInfo, headerActionCount, workspaceShortcuts: shortcutControls.state,
+      shortcuts: ctx.shortcuts.catalog,
     },
   })
   const pickerInjected = (directoryFlow: HostObservable<boolean>) => (): WorkspacePickerInjected => ({
@@ -395,6 +440,7 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
         'workspace.session-row.badges': { kind: 'list', scope: 'root' },
         'workspace.session-row.status': { kind: 'list', scope: 'root' },
         'workspace.session-row.actions': { kind: 'list', scope: 'root' },
+        'sidebar.workspaces.header.action': { kind: 'list', scope: 'root' },
         'sidebar.workspaces.session.row.action': { kind: 'list', scope: 'root' },
         'sidebar.session.row.leading': { kind: 'list', scope: 'root', inline: true },
         'sidebar.session.row.trailing': { kind: 'list', scope: 'root', inline: true },

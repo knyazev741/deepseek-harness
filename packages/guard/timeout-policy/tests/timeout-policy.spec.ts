@@ -5,9 +5,11 @@
  * `exec.signal` aborts, mirroring how a real capability forwards the signal and
  * reaches quiescence.
  */
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
+import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import { executeToolFixture } from '@knyazevai/dsh-tool-testkit'
 
-import * as NativeToolExecutor from '@knyazevai/dsh-tool-executor-native'
+import * as NativeRoot from '@knyazevai/dsh-tool-registry-native'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
@@ -16,18 +18,22 @@ import type { ToolCallId } from '@knyazevai/dsh-llm/types'
 import { HarnessError } from '@knyazevai/dsh-llm'
 import SystemPrompt from '@knyazevai/dsh-system-prompt'
 import ToolRuntime, { TOOL_ABORTED, type ToolExecutionInput, type PostToolDecision } from '@knyazevai/dsh-tools'
+import { NativeToolRegistry } from '@knyazevai/dsh-tools/pipeline'
 import { defineContentToolFixture } from '@knyazevai/dsh-tool-testkit'
 import * as timeoutPolicy from '@knyazevai/dsh-tool-call-timeout-policy'
 import { TOOL_TIMEOUT } from '@knyazevai/dsh-tool-call-timeout-policy'
 
 const testToolSignal = new AbortController().signal
 
-/** Mount the registry + the zero-config timeout-policy enforcer. */
-async function setup() {
+/** Mount the registry, a native root (the plugin's, or the given one), and the zero-config timeout-policy enforcer. */
+async function setup(root?: NativeToolRegistry) {
   const ctx = new Context()
+  await ctx.plugin(PersistedSessionDataService)
+  await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeToolExecutor)
+  if (root === undefined) await ctx.plugin(NativeRoot)
+  else ctx.tools.setRoot(root)
   await ctx.plugin(timeoutPolicy)
   return ctx
 }
@@ -120,6 +126,16 @@ describe('timeout-policy TOOL_TIMEOUT replacement (deadline wins)', () => {
     })
   })
 
+  it('reads the budget from the definition the root resolves, for a tool no ctx.tools registration offers', async () => {
+    const root = new NativeToolRegistry()
+    const ctx = await setup(root)
+    // Plugins register through ctx.tools; registering in the root here leaves the call's definition as the only source.
+    root.register(cooperativeTool)
+    const pending = executeToolFixture(ctx, { signal: testToolSignal, callId: brandString<ToolCallId>('c1'), name: 'slow', arguments: {} })
+    await vi.advanceTimersByTimeAsync(150)
+    expect((await pending).error?.info).toEqual({ name: 'ToolTimeoutError', code: 'TOOL_TIMEOUT' })
+  })
+
   it('replaces a provider-owned abort ERROR result with TOOL_TIMEOUT when the signal was ours', async () => {
     const ctx = await setup()
     ctx.tools.register(abortThrowingTool)
@@ -208,9 +224,11 @@ describe('timeout-policy contract', () => {
 describe('timeout-policy disposal (HMR safety)', () => {
   it('removes its tools/execute listener when the plugin fiber disposes', async () => {
     const ctx = new Context()
+    await ctx.plugin(PersistedSessionDataService)
+    await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeToolExecutor)
+    await ctx.plugin(NativeRoot)
     let seenSignal: AbortSignal | undefined
     ctx.tools.register(defineContentToolFixture({ name: 'probe', description: 'd', parameters: {}, timeoutMs: 10_000,
       async execute(_a, exec) { seenSignal = exec.signal; return [{ type: 'text' as const, text: 'ok' }] } }))
@@ -237,9 +255,11 @@ describe('dsh-tool-call-timeout-policy real-load-path guard', () => {
 
   it('boots over ctx.tools through the unwrapped module and wraps a budgeted tool', async () => {
     const ctx = new Context()
+    await ctx.plugin(PersistedSessionDataService)
+    await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeToolExecutor)
+    await ctx.plugin(NativeRoot)
     ctx.tools.register(defineContentToolFixture({ name: 'fast', description: 'd', parameters: {}, timeoutMs: 5_000,
       async execute() { return [{ type: 'text' as const, text: 'ok' }] } }))
     const loader = Object.create(Loader.prototype) as Loader

@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-client-ui-agent-preset",
   "description": "Agent-preset surfaces: the default for later sessions, this session's seat, and the composition editor",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -36,7 +36,8 @@
         "@knyazevai/dsh-client-ui-session",
         "@knyazevai/dsh-client-ui-settings",
         "@knyazevai/dsh-client-ui-workspace",
-        "@knyazevai/dsh-api-remotes"
+        "@knyazevai/dsh-api-remotes",
+        "@knyazevai/dsh-client-ui-responsive"
       ],
       "platform": "web"
     }
@@ -70,7 +71,8 @@
     "@knyazevai/dsh-client-ui-workspace": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
     "@knyazevai/dsh-util-values": "workspace:*",
-    "react": "^18.2.0"
+    "react": "^19.3.1",
+    "@knyazevai/dsh-client-ui-responsive": "workspace:*"
   },
   "files": [
     "locale/*.json",

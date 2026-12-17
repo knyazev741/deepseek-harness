@@ -3,21 +3,25 @@ import type { DesktopFileDrag, FileDragHandle, FileDragRequestId } from '@knyaze
 import { JSDOM } from 'jsdom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { installMandatoryUpdateOverlay } from '../src/preload-mandatory-overlay.ts'
-import { syncWindowsAppearance } from '../src/preload-windows.ts'
+import { installWorkspaceCaption } from '../src/preload-caption.ts'
 import { DESKTOP_IPC, type DshDesktopProductApi } from '../src/ipc.ts'
 
 const electron = vi.hoisted(() => ({
   contextBridge: { exposeInMainWorld: vi.fn() },
   ipcRenderer: { invoke: vi.fn(), on: vi.fn(), off: vi.fn(), send: vi.fn() },
   webUtils: { getPathForFile: vi.fn() },
+  sharedTexture: { subtle: { finishTransferSharedTexture: vi.fn() } },
 }))
 vi.mock('electron', () => electron)
 vi.mock('../src/preload-platform.ts', () => ({ markDocumentPlatform: vi.fn(), syncWindowFullscreen: vi.fn() }))
 vi.mock('../src/preload-theme.ts', () => ({ syncNativeTheme: vi.fn() }))
-vi.mock('../src/preload-windows.ts', () => ({ syncWindowsAppearance: vi.fn() }))
+vi.mock('../src/preload-caption.ts', () => ({ installWorkspaceCaption: vi.fn() }))
 vi.mock('../src/preload-mandatory-overlay.ts', () => ({ installMandatoryUpdateOverlay: vi.fn() }))
 
-beforeEach(() => { vi.stubGlobal('process', { ...process, isMainFrame: true }) })
+beforeEach(() => {
+  vi.stubGlobal('process', { ...process, isMainFrame: true })
+  vi.stubGlobal('navigation', new EventTarget())
+})
 afterEach(() => { document.body.replaceChildren(); vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.clearAllMocks(); vi.resetModules() })
 
 it('reads only native login API-key presence through the onboarding bridge', async () => {
@@ -145,7 +149,7 @@ it.each(['dsh-app://app/', 'dsh-app://shell/plugin-manager.html', 'https://examp
   'installs Windows appearance only for the application document (%s)', async (url) => {
     vi.stubGlobal('location', new URL(url))
     await import('../src/preload-app.ts')
-    expect(syncWindowsAppearance).toHaveBeenCalledTimes(url === 'dsh-app://app/' ? 1 : 0)
+    expect(installWorkspaceCaption).toHaveBeenCalledTimes(url === 'dsh-app://app/' ? 1 : 0)
   },
 )
 
@@ -293,6 +297,22 @@ const imageProtocolBack = (value: DesktopFileDrag): import('../src/ipc.ts').DshD
 void imageProtocol
 void imageProtocolBack
 
+it.each(['about:blank', 'about:blank#fragment'])('cancels %s before replacing the product document', async (url) => {
+  vi.stubGlobal('location', new URL('dsh-app://app/'))
+  await import('../src/preload-app.ts')
+  const event = Object.assign(new Event('navigate', { cancelable: true }), { destination: { url } })
+  navigation.dispatchEvent(event)
+  expect(event.defaultPrevented).toBe(true)
+})
+
+it.each(['dsh-app://app/?next', 'dsh-app://app/#part', 'https://example.com/'])('leaves %s to normal navigation policy', async (url) => {
+  vi.stubGlobal('location', new URL('dsh-app://app/'))
+  await import('../src/preload-app.ts')
+  const event = Object.assign(new Event('navigate', { cancelable: true }), { destination: { url } })
+  navigation.dispatchEvent(event)
+  expect(event.defaultPrevented).toBe(false)
+})
+
 
 it('exposes channel choices and scoped subscriptions without exposing updater objects', async () => {
   vi.stubGlobal('location', new URL('dsh-app://app/index.html'))
@@ -305,9 +325,21 @@ it('exposes channel choices and scoped subscriptions without exposing updater ob
   const dispose = api.updates.channels.subscribe(listener)
   const handler = electron.ipcRenderer.on.mock.calls.find(([channel]) => channel === DESKTOP_IPC.updatesChannelChanged)?.[1] as
     (event: unknown, state: unknown) => void
-  const state = { channel: 'stable', packagedChannel: 'nightly', changing: false }
+  const state = { channel: 'stable', unlocked: false, changing: false }
   handler({}, state)
   expect(listener).toHaveBeenCalledWith(state)
   dispose()
   expect(electron.ipcRenderer.off).toHaveBeenCalledWith(DESKTOP_IPC.updatesChannelChanged, handler)
+})
+
+
+it('exposes nightly confirmation separately from public channel selection', async () => {
+  vi.stubGlobal('location', new URL('dsh-app://app/'))
+  await import('../src/preload-app.ts')
+  const api = electron.contextBridge.exposeInMainWorld.mock.calls.find(([name]) => name === 'dshDesktop')?.[1] as DshDesktopProductApi
+  await api.updates.channels.set('develop')
+  await api.updates.channels.unlockNightly()
+  expect(electron.ipcRenderer.invoke.mock.calls).toEqual([
+    [DESKTOP_IPC.updatesChannelSet, 'develop'], [DESKTOP_IPC.updatesChannelUnlock],
+  ])
 })

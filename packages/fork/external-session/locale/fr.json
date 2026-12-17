@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "External sessions",
+    "description": "Enregistre des fournisseurs de sessions externes pour les déploiements composés explicitement."
+  }
+}

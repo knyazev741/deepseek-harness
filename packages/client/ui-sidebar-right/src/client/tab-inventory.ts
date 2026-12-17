@@ -1,7 +1,7 @@
 /** Metadata inventory of saved and adopted layouts without mounting their content. */
 import { createSnapshotStore, type ObservableSnapshot } from '@knyazevai/dsh-client-store'
 import type { SessionId } from '@knyazevai/dsh-session/types'
-import type { TabId, TabRecord } from '@knyazevai/dsh-client-ui-dockkit'
+import type { TabId, TabRecord } from '@knyazevai/dsh-client-ui-dockkit/client'
 import { readSidebarLayout, sidebarPersistence } from './persistence.ts'
 
 /** One open occurrence; resource recovery belongs to its kind's provider. */

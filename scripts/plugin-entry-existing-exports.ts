@@ -11,12 +11,12 @@ export const EXISTING_PLUGIN_ENTRY_EXPORTS = {
   '@knyazevai/dsh-action-cards': ['isPluginStopping'],
   '@knyazevai/dsh-agent': [
     'AgentModel', 'agentCarrier', 'agentEvents', 'assembleContextFor', 'emitAgentEvent', 'foldConsumedWork',
-    'installModelSelection', 'modelSelectionProjectionDefinition',
+    'foldConsumedWorkForEvent', 'installModelSelection', 'modelSelectionProjectionDefinition',
   ],
   '@knyazevai/dsh-agent-instructions': [
     'discoverBaselineInstructionFiles', 'loadBaselineInstructions', 'renderAgentInstructions',
   ],
-  '@knyazevai/dsh-agent-loop': ['CONFIGURED_AGENT_IDENTITIES_KEY', 'DEFAULT_MAX_PARALLEL_TOOL_CALLS'],
+  '@knyazevai/dsh-agent-loop': ['DEFAULT_MAX_PARALLEL_TOOL_CALLS'],
   '@knyazevai/dsh-agent-preset-registry': [
     'agentPresetProjectionDefinition', 'auditRows', 'entryListProblem', 'leakedServices',
   ],
@@ -60,6 +60,9 @@ export const EXISTING_PLUGIN_ENTRY_EXPORTS = {
   ],
   '@knyazevai/dsh-cua': ['CuaConfig', 'installCua'],
   '@knyazevai/dsh-cua-macos': ['GUIDANCE'],
+  '@knyazevai/dsh-exec-host': [
+    'EXEC_HOST_DAEMON_UPGRADE_REQUIRED', 'SANDBOX_DENIED', 'SANDBOX_UNAVAILABLE',
+  ],
   '@knyazevai/dsh-experimental-claude-code-mods': [
     'DEFAULT_TOOL_ALIASES', 'KNOWN_EVENTS', 'MODS_API_VERSION', 'SERVED_EVENTS', 'defineMod',
   ],
@@ -74,7 +77,7 @@ export const EXISTING_PLUGIN_ENTRY_EXPORTS = {
   ],
   '@knyazevai/dsh-goal-round-driver': ['renderGoalRoundPrompt'],
   '@knyazevai/dsh-host-directory-picker-auto': [
-    'BACKEND_PACKAGES', 'SURFACE_PACKAGES', 'canExecute', 'hasLinuxChooserBinary', 'resolveDirectoryPickerBackend',
+    'BACKEND_PACKAGES', 'canExecute', 'hasLinuxChooserBinary', 'resolveDirectoryPickerBackend',
   ],
   '@knyazevai/dsh-host-directory-picker-browse': ['boundedInsert', 'fullyQualified', 'raceAbort'],
   '@knyazevai/dsh-host-directory-picker-native': ['pickNativeDirectory'],
@@ -128,14 +131,6 @@ export const EXISTING_PLUGIN_ENTRY_EXPORTS = {
   ],
   '@knyazevai/dsh-sdk-app': ['SDK_APP_STARTUP_SERVICE'],
   '@knyazevai/dsh-sdk-jsonrpc-server': ['HarnessSdkJsonRpcServer'],
-  '@knyazevai/dsh-session': [
-    'KNOWN_SESSION_EVENT_TYPES', 'SESSION_FORMAT_VERSION', 'Session', 'SessionId', 'SessionLogOffset',
-    'SessionPreparation', 'SessionSeq', 'TOOL_NOT_STARTED', 'TOOL_OUTCOME_UNKNOWN', 'ToolCallRecovery',
-    'adoptSessionEvent', 'appendPluginRecord', 'buildForkSeed', 'canonicalHeader', 'decodeSeqRanges',
-    'deriveEventMessage', 'encodeSeqRanges', 'foldRequestHeader', 'foldSurface', 'headerEquals',
-    'interruptedTurnClosers', 'isAppendSurfaceEvent', 'isReplacementSurfaceEvent', 'isSurfaceEligibleType',
-    'isSurfaceEvent', 'pluginRecordOf', 'snapshotSessionEvent',
-  ],
   '@knyazevai/dsh-session-log-deepseek': ['acceptedThrough'],
   '@knyazevai/dsh-session-log-export': [
     'DEFAULT_SESSION_LOG_COMPRESSION_LEVEL', 'SESSION_LOG_EXPORT_PATH', 'SESSION_LOG_FILENAME', 'flushLiveSessionLog',
@@ -144,7 +139,7 @@ export const EXISTING_PLUGIN_ENTRY_EXPORTS = {
   ],
   '@knyazevai/dsh-session-persistence-jsonl': ['JsonlCompressionSchema'],
   '@knyazevai/dsh-session-projection-cache': [
-    'Config', 'checkpointIdentity', 'checkpointRecord', 'checkpointRow', 'projectionCacheDomainSpec',
+    'Config', 'checkpointIdentity', 'checkpointRecord', 'projectionCacheDomainSpec',
   ],
   '@knyazevai/dsh-session-query-sqlite': [
     'SESSION_QUERY_SQLITE_APPLICATION_ID', 'SESSION_QUERY_SQLITE_DEFAULT_LIMIT', 'SESSION_QUERY_SQLITE_MAX_LIMIT',
@@ -154,6 +149,11 @@ export const EXISTING_PLUGIN_ENTRY_EXPORTS = {
     'DEFAULT_CANDIDATE_LIMIT', 'DEFAULT_MAX_REFERENCE_BYTES', 'MAX_REFERENCES', 'SESSION_REFERENCE_SCHEME',
     'decodeSessionReferenceUri', 'encodeSessionReferenceUri', 'formatSessionReferenceMention',
     'parseSessionReferenceText',
+  ],
+  // Moved with the plugin entry from @knyazevai/dsh-session; the same exports the entry had before the split.
+  '@knyazevai/dsh-session-store': [
+    'Session', 'SessionPreparation', 'appendPluginRecord', 'canonicalHeader', 'foldSurface', 'headerEquals', 'pluginRecordOf',
+    'validateSessionLog',
   ],
   '@knyazevai/dsh-session-telemetry-otel': [
     'Config', 'DEFAULT_SHUTDOWN_TIMEOUT_MILLIS', 'DEFAULT_TELEMETRY_MODE', 'SessionTelemetryMode',
@@ -191,8 +191,8 @@ export const EXISTING_PLUGIN_ENTRY_EXPORTS = {
   '@knyazevai/dsh-terminal-bash': ['BashTerminalBackend', 'PWSH_PROMPT_SETUP'],
   '@knyazevai/dsh-terminal-panel': ['GUIDANCE'],
   '@knyazevai/dsh-tool-call-timeout-policy': ['TOOL_TIMEOUT'],
-  '@knyazevai/dsh-tool-executor-native': ['NativeToolExecutor'],
-  '@knyazevai/dsh-tool-executor-ptc': ['PtcExecutor', 'jsonSchemaToTs', 'renderToolsSdk'],
+  '@knyazevai/dsh-tool-registry-native': ['NativeToolRegistry'],
+  '@knyazevai/dsh-tool-registry-ptc': ['PtcToolRegistry', 'jsonSchemaToTs', 'renderToolsSdk'],
   '@knyazevai/dsh-tool-fs-search': [
     'GLOB_MAX_RESULTS', 'GLOB_VCS_EXCLUDES', 'GREP_MAX_LINE_BYTES', 'GREP_MAX_MATCHES', 'RAW_OUTPUT_MAX_BYTES',
     'SEARCH_GRACE_MS', 'SEARCH_META_MAX_BYTES', 'SEARCH_STDERR_MAX_BYTES', 'SEARCH_TIMEOUT_MS', 'applyGlobTool',

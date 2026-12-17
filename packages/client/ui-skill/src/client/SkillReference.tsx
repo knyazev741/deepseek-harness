@@ -1,6 +1,6 @@
 /** Skill-reference presentation with activation owned by this keyed entry's Session injection. */
 import type { UserTextNodeProps } from '@knyazevai/dsh-client-ui-conversation/client'
-import { ReferenceChip } from '@knyazevai/dsh-client-ui-primitives'
+import { ReferenceChip } from '@knyazevai/dsh-client-ui-primitives/client'
 
 /** Session-bound preview action; accepting a preview is not a completion promise. */
 export interface SkillReferenceInjected {

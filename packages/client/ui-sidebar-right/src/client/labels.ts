@@ -6,7 +6,7 @@
  * home for copy: the strings live in `locales.ts`.
  */
 import type { ShortcutCatalogEntry } from '@knyazevai/dsh-client-shortcuts/client'
-import type { DockLabels } from '@knyazevai/dsh-client-ui-dockkit'
+import type { DockLabels } from '@knyazevai/dsh-client-ui-dockkit/client'
 import type { TranslateNS } from '@knyazevai/dsh-client-locale/client'
 
 /**

@@ -5,10 +5,11 @@ import { fileURLToPath } from 'node:url'
 import { execa } from 'execa'
 import { Context } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import SessionStore, {
+import {
   type SessionId, TOOL_OUTCOME_UNKNOWN, interruptedTurnClosers,
   type SessionEvent,
 } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
 import * as JsonlSessionPersistence from '@knyazevai/dsh-session-persistence-jsonl'
 import { brandString } from '@knyazevai/dsh-brand'
 

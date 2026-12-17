@@ -10,7 +10,7 @@ import type {
   ChatConversationViewNode, ChatSnapshot,
 } from '@knyazevai/dsh-client-ui-chat/client'
 import { makeTranslate } from '@knyazevai/dsh-client-test-runtime'
-import type { PropsRenderFactories } from '@knyazevai/dsh-client-ui-slots'
+import type { PropsRenderFactories } from '@knyazevai/dsh-client-ui-slots/client'
 import { createUserTextFixture } from '../../ui-conversation/tests/user-text-component-fixture.client.tsx'
 import { zh as commonZh } from '@knyazevai/dsh-client-locale/src/locales/zh.ts'
 import type { SessionEvent } from '@knyazevai/dsh-session/types'

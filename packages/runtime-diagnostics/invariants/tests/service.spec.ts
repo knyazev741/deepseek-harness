@@ -195,7 +195,7 @@ describe('InvariantRegistry lifecycle', () => {
     try {
       ctx.emit('invariants-test/ping')
     } catch (error) {
-      caught = error
+      caught = error instanceof AggregateError ? error.errors[0] : error
     }
     expect(caught).toBeInstanceOf(InvariantError)
     expect(caught).toMatchObject({
@@ -271,7 +271,13 @@ describe('InvariantRegistry lifecycle', () => {
     })
 
     const failed = runtimeRegistration(ctx.invariants.register('@knyazevai/dsh-publication-probe', () => {}))
-    await expect(Promise.resolve(failed)).rejects.toThrow('publication failed')
+    try {
+      await Promise.resolve(failed)
+      expect.unreachable()
+    } catch (error: unknown) {
+      expect(error).toBeInstanceOf(AggregateError)
+      expect((error as AggregateError).errors.map(String).some(message => message.includes('publication failed'))).toBe(true)
+    }
     ctx.emit('invariants-test/ping')
     expect(leaked).not.toHaveBeenCalled()
     stopRejecting()

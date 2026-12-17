@@ -1,7 +1,7 @@
 import type { ISessions, SessionFace } from '@knyazevai/dsh-api-session-controller/client'
 import type { ConnectionHandle } from '@knyazevai/dsh-client-connection/client'
 import type { SessionId } from '@knyazevai/dsh-session/types'
-import type { TranslateNS } from '@knyazevai/dsh-client-ui-slots'
+import type { TranslateNS } from '@knyazevai/dsh-client-ui-slots/client'
 import { z } from 'zod'
 import type { Annotation, Task, Tree } from '../records.ts'
 import { newId, statuses, summarySchema } from '../records.ts'

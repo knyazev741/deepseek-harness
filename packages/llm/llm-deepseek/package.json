@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-llm-deepseek",
   "description": "DeepSeek Messages adapter",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -69,6 +69,7 @@
     "@knyazevai/dsh-llm": "workspace:*",
     "@knyazevai/dsh-plugin-package-inventory-deepseek": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-session-log-deepseek": "workspace:*",
     "@knyazevai/dsh-timeout": "workspace:*",
     "@deepseek-ai/cordis-plugin-loader": "workspace:~",
@@ -76,14 +77,16 @@
     "@knyazevai/dsh-agent-loop": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
     "@knyazevai/dsh-system-prompt": "workspace:*",
-    "@knyazevai/dsh-tool-executor-native": "workspace:*",
+    "@knyazevai/dsh-tool-registry-native": "workspace:*",
     "@knyazevai/dsh-tool-testkit": "workspace:*",
     "@knyazevai/dsh-tools": "workspace:*",
     "@knyazevai/dsh-credentials-local": "workspace:*",
     "@knyazevai/dsh-settings": "workspace:*",
     "@knyazevai/dsh-deepseek-account": "workspace:*",
     "@types/semver": "^7.8.0",
-    "@knyazevai/dsh-deepseek-auth": "workspace:*"
+    "@knyazevai/dsh-deepseek-auth": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*",
+    "@knyazevai/dsh-agent-loop-testkit": "workspace:*"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/cordis-plugin-loader": {

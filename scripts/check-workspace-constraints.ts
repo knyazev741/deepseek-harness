@@ -34,12 +34,22 @@ const root = resolve(import.meta.dirname, '..')
 // Publication rules cover these package trees; dependency rules read all pnpm members.
 const workspaceGlobs = [
   { dir: 'vendor', depth: 1 },
+  { dir: 'vendor/im', depth: 1 },
   { dir: 'packages', depth: 2 },
   { dir: 'native', depth: 1 },
   { dir: 'native/system/packages', depth: 1 },
   { dir: 'apps', depth: 1 },
 ] as const
 const vendoredPackages = new Set([
+  '@deepseek-ai/cordis-plugin-im-core',
+  '@deepseek-ai/cordis-plugin-im-adapter-lark',
+  '@deepseek-ai/cordis-plugin-im-adapter-qq',
+  '@deepseek-ai/cordis-plugin-im-adapter-telegram',
+  '@deepseek-ai/cordis-plugin-im-markdown',
+  '@deepseek-ai/satori-element',
+  '@deepseek-ai/cordis-element',
+  '@deepseek-ai/cordis-plugin-http',
+  '@deepseek-ai/cordis-fetch-file',
   '@deepseek-ai/cordis',
   '@deepseek-ai/cosmokit',
   '@deepseek-ai/schemastery',
@@ -70,18 +80,18 @@ const desktopPublisherDirectory = 'apps/desktop-publisher'
  * market generator is a private repository tool, not a published application.
  */
 const standardReleaseMemberDirectory = new RegExp(
-  `^(?:packages/(?!experimental/)[^/]+/[^/]+|apps/(?!desktop(?:-host)?$|${pluginMarketGeneratorDirectory.slice('apps/'.length)}$|${desktopPublisherDirectory.slice('apps/'.length)}$)[^/]+|vendor/[^/]+)$`,
+  `^(?:packages/(?!experimental/)[^/]+/[^/]+|apps/(?!desktop(?:-host)?$|${pluginMarketGeneratorDirectory.slice('apps/'.length)}$|${desktopPublisherDirectory.slice('apps/'.length)}$)[^/]+|vendor/(?:im/)?[^/]+)$`,
   'u',
 )
 /** Installable application assembled by electron-builder rather than published to npm. */
 const desktopApplicationDirectory = 'apps/desktop'
 const localArtifactDirs = new Set(['node_modules'])
 const appPackageFiles: Readonly<Record<string, readonly string[]>> = {
-  // Only `prepack` stages `docs`; every other reader of this directory sees
-  // whatever the checkout holds.
+  // Only a complete build stages `docs`; every other reader of this directory
+  // sees whatever the checkout holds.
   '@knyazevai/dsh': ['lib/*.js', 'lib/*.js.map', 'lib/types/*.d.ts', 'lib/types/*.d.ts.map', 'docs', 'src', 'bin.mjs'],
   '@knyazevai/dsh-desktop-host': [
-    'lib/index.js', 'lib/cli.js',
+    'lib/index.js', 'lib/cli.js', 'cordis.patch.yml',
   ],
   // The worker-preview surface (dist/preview.html and dist/preview/) backs
   // opt-in experimental packages and is not published.
@@ -187,13 +197,15 @@ export function readWorkspaceManifests(repositoryRoot: string): WorkspaceManifes
 const packageFileExtras: Readonly<Record<string, readonly string[]>> = {
   // Tools entry points share error classes and invocation stages through runtime chunks.
   '@knyazevai/dsh-tools': ['lib/pipeline.js', 'lib/shared-*.js'],
-  '@knyazevai/dsh-tool-executor-ptc': ['lib/run-code.js', 'lib/_chunks/*.js'],
   // The embedded OAR implementation retains its upstream license.
   '@knyazevai/dsh-experimental-subagent-oar': ['LICENSE-OAR'],
-  // CUA publishes its client API and attributed native source for local macOS builds.
-  '@knyazevai/dsh-cua': ['lib/remote-types.js', 'lib/api.js', 'lib/bridge.js', 'lib/native-client.js', 'lib/protocol.js', 'lib/config.js', 'lib/native-schema.js', 'lib/native-build.js', 'lib/guidance.js'],
+  // CUA publishes its client API and attributed native source for local macOS builds, and the rules its skill loads.
+  '@knyazevai/dsh-cua': ['lib/remote-types.js', 'lib/api.js', 'lib/bridge.js', 'lib/native-client.js', 'lib/protocol.js', 'lib/config.js', 'lib/native-schema.js', 'lib/native-build.js', 'lib/guidance.js', 'lib/runtime-group.js', 'assets'],
   '@knyazevai/dsh-cua-macos': ['native/bin', 'cua-helper.json', 'native/Package.swift', 'native/Info.plist', 'native/DSHComputerUse.icns', 'native/build_app.py', 'native/Sources', 'native/tests/swift', 'native/tests/test_swift.py', 'native/LICENSE.cua-driver', 'native/LICENSE.computer-use-icon', 'native/upstream.json', 'native/README.md', 'native/README.zh.md', 'native/protocol.schema.json'],
   '@knyazevai/dsh-cua-windows': ['native/bin'],
+  '@knyazevai/dsh-app-cast': ['native/macos', 'native/windows', 'native/build.mjs', 'native/bin/win32-*/dsh-app-cast-helper*'],
+  // The animator builds from these sources; SwiftPM reads the test target that Package.swift names.
+  '@knyazevai/dsh-cua-animations': ['native/macos', 'native/windows', 'native/window-border', 'native/Package.swift', 'native/tests/swift', 'native/build.mjs'],
   '@knyazevai/dsh-webhook-github': ['examples/github-review/cordis.yml', 'examples/github-review/github-ready-review-rule.mjs'],
   // Liveshare publishes its built Relay gateway entry and the shared runtime
   // chunk that entry imports. Its `./types` export is a type-only module, so
@@ -205,33 +217,45 @@ const packageFileExtras: Readonly<Record<string, readonly string[]>> = {
   ],
   // Owned Worker bundles import this public bootstrap before their business entry.
   '@knyazevai/dsh-app-boot': ['lib/worker/profile-resolution-bootstrap.js'],
-  // Statically linked client libraries keep their stylesheets next to the emitted
-  // JavaScript, which imports them by relative path: the compile shell runs
-  // them through its own CSS pipeline, so the sheets are published artifacts.
-  // The glob covers whichever sheets a package emits; sourcemaps stay
-  // unpublished, as everywhere else in the repository.
-  '@knyazevai/dsh-client-ui-primitives': ['lib/**/*.css'],
-  '@knyazevai/dsh-client-ui-dockkit': ['lib/**/*.css'],
+  '@knyazevai/dsh-client-ui-primitives': ['lib/client.*.js'],
+  // The providing row publishes one chunk file per module id its entry registration provides.
+  '@knyazevai/dsh-client-ui-react': ['lib/client.*.js'],
   '@knyazevai/dsh-client-ui-sidebar-documentpreview': ['lib/client.*.js'],
   '@knyazevai/dsh-client-ui-sidebar-terminal': ['lib/client.*.js'],
   '@knyazevai/dsh-client-web': ['lib/**/*.css', 'lib/apply-injections.js'],
   '@knyazevai/dsh-client-ui-theme': ['lib/styles'],
+  // Authentication providers import these Host helpers independently of the mounted directory.
+  '@knyazevai/dsh-device-hub': ['lib/identity.js'],
   // The physical-key protocol is a public entry usable without the browser service.
   '@knyazevai/dsh-client-shortcuts': ['lib/protocol.js'],
+  // The Feishu entry skill travels with the package; the guides it indexes stay in lark-cli.
+  '@knyazevai/dsh-feishu': ['skills'],
+  // The WeCom plugin ships its entry skill; the upstream guides it indexes are downloaded at load.
+  '@knyazevai/dsh-wecom': ['skills'],
+  // The Tencent Meeting plugin ships its entry skill; the upstream guide it indexes is downloaded at load.
+  '@knyazevai/dsh-tencent-meeting': ['skills'],
+  // The DingTalk entry skill travels with the package; the plugin copies it beside the downloaded guides.
+  '@knyazevai/dsh-dingtalk': ['skills'],
   '@knyazevai/dsh-experimental-speech-to-text-sensevoice': ['runtime/assets.json'],
   // Node profile configuration and process bootstraps have separate bundles.
   '@knyazevai/dsh-ptc-runtime-node': ['lib/configuration.js', 'lib/process.js', 'lib/persistent-process.js'],
-  // The Inspector owns a Worker and a mirrored frontend outside package export paths.
-  '@knyazevai/dsh-experimental-inspector': ['lib/client.*.js', 'lib/worker.js', 'lib/devtools/**'],
+  // The Inspector owns a Worker, a mirrored frontend, and its agent skill outside package export paths.
+  '@knyazevai/dsh-experimental-inspector': ['lib/client.*.js', 'lib/worker.js', 'lib/devtools/**', 'skills'],
   // Creator's composition guidance travels with the declaration package.
   '@knyazevai/dsh-agent-preset': ['skills'],
   // Personalized pages ship the location guidance used by their Creator.
   '@knyazevai/dsh-creation-recommendations': ['references/*.md', 'skills/*.md'],
   // Official-plugin recommendations ship the skill text their provider loads.
   '@knyazevai/dsh-plugin-recommendations': ['skills/*.md'],
+  // The SQLite Session provider path-loads its compactor and reads packaged SQL at run time.
+  '@knyazevai/dsh-session-persistence-sqlite': ['lib/worker.cjs', 'resources/sql/**/*.sql'],
   // The Web Host mounts the default-off settings owner independently of the
   // delegation-tool instances.
   '@knyazevai/dsh-tool-subagent': ['lib/model-selection-settings.js'],
+  // A provider row is a separate Loader entry of the adapter package.
+  '@knyazevai/dsh-llm-pi-ai': ['lib/provider-row.js'],
+  // A server row is a separate Loader entry of the manager package.
+  '@knyazevai/dsh-mcp-manager': ['lib/server-row.js'],
   // The JSONL backend resolves its private verification Worker relative to
   // import.meta.url; it is shipped without a public package subpath.
   '@knyazevai/dsh-session-persistence-jsonl': ['lib/worker.cjs'],
@@ -245,6 +269,8 @@ const packageFileExtras: Readonly<Record<string, readonly string[]>> = {
   '@knyazevai/dsh-skill-badge': ['assets'],
   '@knyazevai/dsh-skill-office': ['assets'],
   '@knyazevai/dsh-subprocess': ['lib/control.js'],
+  // The execution host daemon is copied alone to another machine as its own bundle.
+  '@knyazevai/dsh-exec-host': ['lib/daemon.js'],
   // SSH launches a private helper and shares wire definitions and TLS setup
   // between that helper and the connection owner.
   '@knyazevai/dsh-ssh': [
@@ -594,12 +620,15 @@ export function checkWorkspaceManifest({ dir, manifest }: WorkspaceManifest): st
     if (manifest.main !== 'lib/index.js') {
       errors.push(`${label}: package.json must set "main": "lib/index.js"`)
     }
-    if (manifest.types !== 'lib/types/index.d.ts') {
-      errors.push(`${label}: package.json must set "types": "lib/types/index.d.ts"`)
+    // The package root may reuse the declarations of its own `./client` entry.
+    const clientTypes = exportFields(manifest.exports?.['./client'])?.types
+    const rootTypes = typeof clientTypes === 'string' ? ['./lib/types/index.d.ts', clientTypes] : ['./lib/types/index.d.ts']
+    if (!rootTypes.includes(`./${manifest.types}`)) {
+      errors.push(`${label}: package.json must set "types": ${rootTypes.map(path => `"${path.replace(/^\.\//, '')}"`).join(' or ')}`)
     }
     const rootEntry = exportFields(manifest.exports?.['.'])
-    if (rootEntry?.types !== './lib/types/index.d.ts') {
-      errors.push(`${label}: package.json exports["."].types must be "./lib/types/index.d.ts"`)
+    if (typeof rootEntry?.types !== 'string' || !rootTypes.includes(rootEntry.types)) {
+      errors.push(`${label}: package.json exports["."].types must be ${rootTypes.map(path => `"${path}"`).join(' or ')}`)
     }
     if (rootEntry?.default !== './lib/index.js') {
       errors.push(`${label}: package.json exports["."].default must be "./lib/index.js"`)
@@ -608,9 +637,21 @@ export function checkWorkspaceManifest({ dir, manifest }: WorkspaceManifest): st
       && !hasExportPair(manifest, './pipeline', './lib/types/pipeline.d.ts', './lib/pipeline.js')) {
       errors.push(`${label}: exports["./pipeline"] must expose lib/types/pipeline.d.ts and lib/pipeline.js`)
     }
-    if (manifest.name === '@knyazevai/dsh-tool-executor-ptc'
-      && !hasExportPair(manifest, './run-code', './lib/types/run-code.d.ts', './lib/run-code.js')) {
-      errors.push(`${label}: exports["./run-code"] must expose lib/types/run-code.d.ts and lib/run-code.js`)
+    if (manifest.name === '@knyazevai/dsh-llm-pi-ai') {
+      if (!hasExportPair(manifest, './provider', './lib/types/provider-row.d.ts', './lib/provider-row.js')) {
+        errors.push(`${label}: exports["./provider"] must expose lib/types/provider-row.d.ts and lib/provider-row.js`)
+      }
+      if (manifest.exports?.['./provider/locale/*.json'] !== './locale/provider/*.json') {
+        errors.push(`${label}: exports["./provider/locale/*.json"] must be "./locale/provider/*.json"`)
+      }
+    }
+    if (manifest.name === '@knyazevai/dsh-mcp-manager') {
+      if (!hasExportPair(manifest, './server', './lib/types/server-row.d.ts', './lib/server-row.js')) {
+        errors.push(`${label}: exports["./server"] must expose lib/types/server-row.d.ts and lib/server-row.js`)
+      }
+      if (manifest.exports?.['./server/locale/*.json'] !== './locale/server/*.json') {
+        errors.push(`${label}: exports["./server/locale/*.json"] must be "./locale/server/*.json"`)
+      }
     }
     const expectedFiles = expectedDshPackageFiles(manifest, detailDocumentFiles(join(root, dir)))
     if (!sameStringList(manifest.files, expectedFiles)) {
@@ -662,7 +703,7 @@ const runtimeDependencySections = ['dependencies', 'optionalDependencies', 'peer
 /**
  * Prevent an official runtime from requiring an experimental package. The dsh installation's `dependencies`
  * may hold the bundles the launcher's `OPTIONAL_BUNDLES` names: shipped switched off, they are not a requirement
- * ([rationale](../.agents/notes/implemented/process/2026-09-15-shipped-optional-bundles.md)).
+ * ([rationale](../.agents/notes/archived/process/2026-09-15-shipped-optional-bundles.md)).
  * @param manifests - release, private experimental, and deployment-root manifests.
  * @param optionalBundles - the bundles the installation ships switched off; the launcher's list by default.
  * @returns One error for each forbidden runtime dependency.

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Rate-limit cooldown",
+    "description": "Réessaie une requête limitée en débit après un refroidissement une fois le budget de nouvelles tentatives épuisé."
+  }
+}

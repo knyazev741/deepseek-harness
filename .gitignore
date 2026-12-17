@@ -1,6 +1,7 @@
 CLAUDE.local.md
 .env
 apps/desktop/.env.windows
+apps/desktop/.env.linux
 apps/desktop/.env.macos
 apps/desktop/*.p12
 node_modules/
@@ -34,9 +35,8 @@ dist-exe/
 apps/desktop/.desktop-build/
 apps/desktop/.desktop-dev/
 python/sdk-runtime/src/deepseek_harness_runtime/runtime/
-python/**/__pycache__/
+__pycache__/
 python/**/.pytest_cache/
-packages/**/__pycache__/
 apps/web/dist/
 apps/cli/docs/
 .artifacts/
@@ -52,4 +52,8 @@ worktrees/
 native/system/test/bin/
 
 # Generated company-signed CUA release record.
-/packages/experimental/cua-macos/cua-helper.json
+/packages/computer-use/cua-macos/cua-helper.json
+
+# Node heap snapshots and fatal-error reports that the source launchers write to the repository root.
+/Heap.*.heapsnapshot
+/report.*.json

@@ -12,16 +12,17 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import type { DockIntents } from '../src/contract/adapter.ts'
-import type { PaneId, TabId } from '../src/contract/types.ts'
-import { DockController } from '../src/engine/controller.ts'
-import { applyOp } from '../src/engine/operations.ts'
-import { FLOAT_DEFAULT_SIZE, FLOAT_MIN_SIZE } from '../src/engine/constraints.ts'
-import { floatRectAt } from '../src/engine/geometry.ts'
-import { DockSurface, type DockSurfaceProps } from '../src/components/DockSurface.tsx'
-import type { TabMenuExtras } from '../src/contract/adapter.ts'
-import { FloatLayer, type FloatLayerProps } from '../src/components/FloatLayer.tsx'
-import { dockPaneIds, getPane } from '../src/engine/tree.ts'
+import type { DockIntents } from '../src/client/contract/adapter.ts'
+import type { PaneId, TabId } from '../src/client/contract/types.ts'
+import { DockController } from '../src/client/engine/controller.ts'
+import { applyOp } from '../src/client/engine/operations.ts'
+import { FLOAT_DEFAULT_SIZE, FLOAT_MIN_SIZE } from '../src/client/engine/constraints.ts'
+import { floatRectAt } from '../src/client/engine/geometry.ts'
+import { DockSurface, type DockSurfaceProps } from '../src/client/components/DockSurface.tsx'
+import { TabTitle } from '../src/client/components/TabTitle.tsx'
+import type { TabMenuExtras } from '../src/client/contract/adapter.ts'
+import { FloatLayer, type FloatLayerProps } from '../src/client/components/FloatLayer.tsx'
+import { dockPaneIds, getPane } from '../src/client/engine/tree.ts'
 import { TEST_LABELS, asPane, asTab, fileTab, seededController } from './fixtures.client.ts'
 
 afterEach(() => {
@@ -495,51 +496,22 @@ describe('DockSurface', () => {
     expect(document.querySelector('[data-dockkit-split-button]')).toBeNull()
   })
 
-  it.each([true, false])('names the chip box\'s hidden sides as it scrolls with resize observation: %s', (observed) => {
-    if (!observed) vi.stubGlobal('ResizeObserver', undefined)
-    let scrollLeft = 0
-    const descriptors = ['scrollLeft', 'scrollWidth', 'clientWidth'].map(name =>
-      [name, Object.getOwnPropertyDescriptor(Element.prototype, name)] as const)
-    const strip = (element: Element): boolean => element.hasAttribute('data-dockkit-strip-tabs')
-    Object.defineProperty(Element.prototype, 'scrollLeft', { configurable: true, get(this: Element) { return strip(this) ? scrollLeft : 0 } })
-    Object.defineProperty(Element.prototype, 'scrollWidth', { configurable: true, get(this: Element) { return strip(this) ? 400 : 0 } })
-    Object.defineProperty(Element.prototype, 'clientWidth', { configurable: true, get(this: Element) { return strip(this) ? 200 : 0 } })
-    try {
-      const controller = seededController()
-      renderSurface(controller, spyIntents())
-      const box = document.querySelector<HTMLElement>('[data-dockkit-strip-tabs]')
-      if (box === null) throw new Error('expected the chip box')
-      expect(box.getAttribute('data-dockkit-strip-scroll')).toBe('end')
-      scrollLeft = 100
-      fireEvent.scroll(box)
-      expect(box.getAttribute('data-dockkit-strip-scroll')).toBe('start end')
-      scrollLeft = 200
-      fireEvent.scroll(box)
-      expect(box.getAttribute('data-dockkit-strip-scroll')).toBe('start')
-    } finally {
-      for (const [name, descriptor] of descriptors) {
-        if (descriptor === undefined) Reflect.deleteProperty(Element.prototype, name)
-        else Object.defineProperty(Element.prototype, name, descriptor)
-      }
-    }
-  })
-
-  it('scrolls the chip box to the active chip when it lies past either edge, clearing the fade band', () => {
-    let scrollLeft = 0
-    const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollLeft')
-    Object.defineProperty(Element.prototype, 'scrollLeft', {
+  it('asks the browser to align the active chip with nearest scrolling instead of measuring it', () => {
+    const reveals: (readonly [string | null, ScrollIntoViewOptions | boolean | undefined])[] = []
+    const original = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView')
+    Object.defineProperty(Element.prototype, 'scrollIntoView', {
       configurable: true,
-      get() { return scrollLeft },
-      set(value: number) { scrollLeft = value },
+      writable: true,
+      value: function (this: Element, options?: ScrollIntoViewOptions | boolean) {
+        reveals.push([this.getAttribute('data-dockkit-tab'), options])
+      },
     })
-    // The box spans 0..200; the seeded chip sits at 40..130 and the opened one where `openedAt` says.
-    let openedTab: TabId | undefined
-    let openedAt = 250
+    // Negative control: placement used to read each chip's rectangle to compute the distance itself.
+    const measuredChips: (string | null)[] = []
+    const { value: rectangle } = Object.getOwnPropertyDescriptor(Element.prototype, 'getBoundingClientRect') as { value: (this: Element) => DOMRect }
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      if (this.hasAttribute('data-dockkit-strip-tabs')) return box(0, 0, 200, 28)
-      if (this.getAttribute('data-dockkit-tab') === openedTab) return box(openedAt, 0, 90, 28)
-      if (this.hasAttribute('data-dockkit-tab')) return box(40, 0, 90, 28)
-      return box(0, 0, 0, 0)
+      if (this.hasAttribute('data-dockkit-tab')) measuredChips.push(this.getAttribute('data-dockkit-tab'))
+      return rectangle.call(this)
     })
     const surface = (controller: DockController) => (
       <DockSurface
@@ -555,70 +527,31 @@ describe('DockSurface', () => {
       const seededTab = getPane(controller.getSnapshot().state, controller.getSnapshot().state.activePaneId).activeTabId
       if (seededTab === undefined) throw new Error('expected the seeded tab')
       const { rerender } = render(surface(controller))
-      // The seeded chip is in view: nothing moves.
-      expect(scrollLeft).toBe(0)
-      openedTab = controller.openContent({ contentId: 'dsh-resource://file/session/s/b.txt', title: 'b.txt', kind: 'file' })
+      // The first strip places its active chip at once. Whether it has to move, and how far it
+      // stays clear of a faded edge, is the browser's reading of the box's scroll-padding.
+      expect(reveals).toEqual([[seededTab, { block: 'nearest', inline: 'nearest', behavior: 'instant' }]])
+      // One strip serves the pane for as long as it is drawn: a later selection or new chip glides.
+      const openedTab = controller.openContent({ contentId: 'dsh-resource://file/session/s/b.txt', title: 'b.txt', kind: 'file' })
       rerender(surface(controller))
-      // Past the right edge by 140, plus the 24px fade.
-      expect(scrollLeft).toBe(164)
-      // Selected again once it lies 30 past the left edge: back by 30 plus the fade.
-      openedAt = -30
+      expect(reveals.at(-1)).toEqual([openedTab, { block: 'nearest', inline: 'nearest', behavior: 'auto' }])
       controller.focusTab(seededTab)
       rerender(surface(controller))
-      controller.focusTab(openedTab)
-      rerender(surface(controller))
-      expect(scrollLeft).toBe(164 - 30 - 24)
+      expect(reveals.at(-1)).toEqual([seededTab, { block: 'nearest', inline: 'nearest', behavior: 'auto' }])
+      expect(measuredChips).toEqual([])
     } finally {
-      if (descriptor === undefined) Reflect.deleteProperty(Element.prototype, 'scrollLeft')
-      else Object.defineProperty(Element.prototype, 'scrollLeft', descriptor)
+      if (original === undefined) Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+      else Object.defineProperty(Element.prototype, 'scrollIntoView', original)
     }
   })
 
-  it('marks a chip title clipped while its text is wider than its box, re-reading on resize', () => {
-    class FakeResizeObserver implements ResizeObserver {
-      static readonly all: FakeResizeObserver[] = []
-      readonly observe = vi.fn()
-      readonly unobserve = vi.fn()
-      readonly disconnect = vi.fn()
-      constructor(private readonly callback: ResizeObserverCallback) {
-        FakeResizeObserver.all.push(this)
-      }
-
-      fire(): void {
-        this.callback([], this)
-      }
-    }
-    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
-    let clientWidth = 200
-    const descriptors = ['scrollWidth', 'clientWidth'].map(name =>
-      [name, Object.getOwnPropertyDescriptor(Element.prototype, name)] as const)
-    const title = (element: Element): boolean => element.hasAttribute('data-dockkit-tab-title')
-    Object.defineProperty(Element.prototype, 'scrollWidth', { configurable: true, get(this: Element) { return title(this) ? 120 : 0 } })
-    Object.defineProperty(Element.prototype, 'clientWidth', { configurable: true, get(this: Element) { return title(this) ? clientWidth : 0 } })
-    try {
-      const controller = seededController()
-      const { unmount } = renderSurface(controller, spyIntents())
-      const span = document.querySelector<HTMLElement>('[data-dockkit-tab-title]')
-      if (span === null) throw new Error('expected a chip title')
-      const observer = FakeResizeObserver.all.find(candidate => candidate.observe.mock.calls.some(([target]) => target === span))
-      if (observer === undefined) throw new Error('expected the title to observe its own size')
-      expect(span.hasAttribute('data-dockkit-tab-clipped')).toBe(false)
-      // The chip narrowed under the text.
-      clientWidth = 80
-      act(() => { observer.fire() })
-      expect(span.hasAttribute('data-dockkit-tab-clipped')).toBe(true)
-      clientWidth = 200
-      act(() => { observer.fire() })
-      expect(span.hasAttribute('data-dockkit-tab-clipped')).toBe(false)
-      unmount()
-      expect(observer.disconnect).toHaveBeenCalledTimes(1)
-    } finally {
-      for (const [name, descriptor] of descriptors) {
-        if (descriptor === undefined) Reflect.deleteProperty(Element.prototype, name)
-        else Object.defineProperty(Element.prototype, name, descriptor)
-      }
-      vi.unstubAllGlobals()
-    }
+  it('renders and renames a chip title without querying its width', () => {
+    const scrollWidth = vi.spyOn(Element.prototype, 'scrollWidth', 'get')
+    const clientWidth = vi.spyOn(Element.prototype, 'clientWidth', 'get')
+    const view = render(<TabTitle>Files</TabTitle>)
+    view.rerender(<TabTitle>A long renamed file.ts</TabTitle>)
+    expect(view.getByText('A long renamed file.ts').hasAttribute('data-dockkit-tab-title')).toBe(true)
+    expect(scrollWidth).not.toHaveBeenCalled()
+    expect(clientWidth).not.toHaveBeenCalled()
   })
 
   it('asks for the seeded tab from the strip\'s add control, naming the pane and nothing else', () => {
@@ -823,7 +756,7 @@ describe('DockSurface', () => {
     if (menu === null) throw new Error('expected the extras component menu')
     // Vitest stubs CSS Modules; bind the real stylesheet's menu selector to its generated class.
     const style = document.createElement('style')
-    style.textContent = readFileSync(resolve(import.meta.dirname, '../src/components/dockkit.module.css'), 'utf8')
+    style.textContent = readFileSync(resolve(import.meta.dirname, '../src/client/components/dockkit.module.css'), 'utf8')
       .replaceAll(/\.menu(?=[:\s{])/g, `.${[...menu.classList].join('.')}`)
     document.head.append(style)
     onTestFinished(() => { style.remove() })

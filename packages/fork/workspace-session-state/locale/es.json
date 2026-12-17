@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Workspace session state",
+    "description": "Persiste la lista global ordenada de anclajes de sesiones del espacio de trabajo."
+  }
+}

@@ -33,6 +33,9 @@
       "path": "../../core/session"
     },
     {
+      "path": "../../core/session-store"
+    },
+    {
       "path": "../protocol"
     },
     {
@@ -61,6 +64,18 @@
     },
     {
       "path": "../../account/deepseek-auth"
+    },
+    {
+      "path": "../../util/time"
+    },
+    {
+      "path": "../../mcp/mcp-manager"
+    },
+    {
+      "path": "../../preset/agent-preset-registry"
+    },
+    {
+      "path": "../../util/timeout"
     }
   ]
 }

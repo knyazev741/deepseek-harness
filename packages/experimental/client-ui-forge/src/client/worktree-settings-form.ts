@@ -1,6 +1,6 @@
 /** Staged worktree row settings using the shared Plugins form model. */
 import { SettingsFormModel, type SettingsFieldState, type SettingsFormActions, type SettingsFormScope,
-  type SettingsFormShell } from '@knyazevai/dsh-client-ui-primitives'
+  type SettingsFormShell } from '@knyazevai/dsh-client-ui-primitives/client'
 import type { SnapshotStore } from '@knyazevai/dsh-client-store'
 
 /** The volatile fields of the worktree service's Config. */

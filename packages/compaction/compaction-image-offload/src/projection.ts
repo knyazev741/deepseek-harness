@@ -2,7 +2,7 @@
 
 import type { Message } from '@knyazevai/dsh-llm'
 import type { SessionSeq } from '@knyazevai/dsh-session/types'
-import type { SessionMessageProjection } from '@knyazevai/dsh-session/surface'
+import type { SessionMessageProjection } from '@knyazevai/dsh-session/types'
 import { offloadMessageImages } from './project-message.ts'
 
 /** Exact input-image occurrences selected by one durable offload decision. */

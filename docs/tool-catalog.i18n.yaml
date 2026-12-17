@@ -6,11 +6,44 @@
   en: 0be8ffbf23193557
   zh: ce2c69aa86875171
 /tool-schema-catalog:
-  en: 6cc2cd9ced70bb09
-  zh: 1c0e6cb4ba2ed637
+  en: 066f9812e4654a0e
+  zh: 856d14e1884d4efe
 /tool-schema-catalog/tool-package-map:
-  en: 34b3a7659028eced
-  zh: 383815ae4b085f8a
+  en: 32a1aafebe43520c
+  zh: 99c3fd8d292256ee
+/tool-schema-catalog/knyazevai-dsh-im:
+  en: 9680671b0a7ed070
+  zh: 9680671b0a7ed070
+/tool-schema-catalog/knyazevai-dsh-im/im-history:
+  en: 6c1227a2696fab49
+  zh: adf4caf9c212f16b
+/tool-schema-catalog/knyazevai-dsh-im/im-members:
+  en: 14319a20e2afa545
+  zh: 492f708b64d6d67d
+/tool-schema-catalog/knyazevai-dsh-im/im-read:
+  en: 7f4765144673fc36
+  zh: eb2168d8d4605a0b
+/tool-schema-catalog/knyazevai-dsh-im/im-read-file:
+  en: 1259abf38f3e6f73
+  zh: eff1ded0545140d7
+/tool-schema-catalog/knyazevai-dsh-im/im-read-image:
+  en: 8b705d054087e6f8
+  zh: aa0450f22d3c71e6
+/tool-schema-catalog/knyazevai-dsh-im/im-reply:
+  en: ca62d9953c07c361
+  zh: 382c8daa6dd7d7ff
+/tool-schema-catalog/knyazevai-dsh-im/im-send:
+  en: 2869b8da22139254
+  zh: 4d271f07d50dec6c
+/tool-schema-catalog/knyazevai-dsh-im/im-send-file:
+  en: 5e3d3db620a4eaea
+  zh: 1c76e06759262b5a
+/tool-schema-catalog/knyazevai-dsh-tool-session-control:
+  en: fe4d3af49102d7b6
+  zh: fe4d3af49102d7b6
+/tool-schema-catalog/knyazevai-dsh-tool-session-control/session-send-message:
+  en: bb264cd2094e01d4
+  zh: ce5a4f1cc96055f5
 /tool-schema-catalog/knyazevai-dsh-plugin-manager:
   en: 85856f288bc83689
   zh: 85856f288bc83689
@@ -60,14 +93,14 @@
   en: 8bd69edd3063180f
   zh: 8bd69edd3063180f
 /tool-schema-catalog/knyazevai-dsh-tool-ask-user/ask-user-question:
-  en: 632bc47a06aec513
-  zh: 29c3d7fb4058a7f8
-/tool-schema-catalog/knyazevai-dsh-tool-executor-ptc:
-  en: 6fb94ea6ef30c798
-  zh: 6fb94ea6ef30c798
-/tool-schema-catalog/knyazevai-dsh-tool-executor-ptc/run-code:
-  en: 7603b48d43082cde
-  zh: 3325376beee64be3
+  en: c94e7c8260aef443
+  zh: 6526340e9706cbdd
+/tool-schema-catalog/knyazevai-dsh-tool-registry-ptc:
+  en: b2a6df04693e0a56
+  zh: b2a6df04693e0a56
+/tool-schema-catalog/knyazevai-dsh-tool-registry-ptc/run-code:
+  en: 568c10941d0e2aa5
+  zh: 1d4e7932a13734d1
 /tool-schema-catalog/knyazevai-dsh-plan-mode:
   en: f421a52f54c6da38
   zh: f421a52f54c6da38
@@ -78,20 +111,20 @@
   en: ca6ba545e340619c
   zh: ca6ba545e340619c
 /tool-schema-catalog/knyazevai-dsh-tool-bash/bash:
-  en: 94b12da743b8797b
-  zh: 222cfe4540c21c5d
-/tool-schema-catalog/knyazevai-dsh-tool-office:
-  en: 4e249464e05dcce8
-  zh: 4e249464e05dcce8
-/tool-schema-catalog/knyazevai-dsh-tool-office/office-convert:
-  en: e63dea0f631fbb15
-  zh: c564452c0ae91632
-/tool-schema-catalog/knyazevai-dsh-tool-office/office-recalculate:
-  en: 27a0ac973b1b9387
-  zh: 29b4dd44a3a6b1ef
-/tool-schema-catalog/knyazevai-dsh-tool-office/office-render:
-  en: 8065110d634574f3
-  zh: 212415c1c4cb0e4b
+  en: 3e75262f232cab0e
+  zh: 204a5b2f6f5446a2
+/tool-schema-catalog/knyazevai-dsh-tool-document:
+  en: 02e747c3d8601ac4
+  zh: 02e747c3d8601ac4
+/tool-schema-catalog/knyazevai-dsh-tool-document/document-convert:
+  en: 5151990d020481ad
+  zh: 9080944bb0b34dc1
+/tool-schema-catalog/knyazevai-dsh-tool-document/document-recalculate:
+  en: ef9a10084bff2772
+  zh: 44fca9e64208a120
+/tool-schema-catalog/knyazevai-dsh-tool-document/document-render:
+  en: f0bb7566d37862fa
+  zh: cef9f0b03af95ae3
 /tool-schema-catalog/knyazevai-dsh-tool-present:
   en: 1bff902798469a16
   zh: 1bff902798469a16
@@ -108,8 +141,8 @@
   en: 36afae586782b9a9
   zh: 36afae586782b9a9
 /tool-schema-catalog/knyazevai-dsh-tool-cordis/cordis-inspect:
-  en: 66911e3faa9f769e
-  zh: 91055cbb1b06adb1
+  en: a63da4bb538e84ea
+  zh: 855cdf0ad512e9d2
 /tool-schema-catalog/knyazevai-dsh-tool-bash-persistent:
   en: 364573afa8b769cb
   zh: 364573afa8b769cb
@@ -144,8 +177,8 @@
   en: f6f7a1140066ce04
   zh: d528e01a0939795a
 /tool-schema-catalog/knyazevai-dsh-tool-fs/write:
-  en: 112de137c28dc7d2
-  zh: d8a12cb19abe597a
+  en: cf519867192947b8
+  zh: 472745fe60950be0
 /tool-schema-catalog/knyazevai-dsh-tool-fs-search:
   en: efc5bb9ed2f51c33
   zh: efc5bb9ed2f51c33
@@ -153,8 +186,17 @@
   en: 3ba734ba7852cdd5
   zh: c6ce31ff2c195520
 /tool-schema-catalog/knyazevai-dsh-tool-fs-search/grep:
-  en: 12417fda385f2201
-  zh: c3a5185e7d3f0402
+  en: 0eb4e4f231c0219e
+  zh: 90268956da07ef3d
+/tool-schema-catalog/knyazevai-dsh-tool-exec-host:
+  en: 0fc84ffb68072e24
+  zh: 0fc84ffb68072e24
+/tool-schema-catalog/knyazevai-dsh-tool-exec-host/change-host:
+  en: 56b74f7c87fb4d92
+  zh: af3ff12e5cfd433b
+/tool-schema-catalog/knyazevai-dsh-tool-exec-host/list-host:
+  en: 167a33bd9d144c51
+  zh: a20e7591b2c9655b
 /tool-schema-catalog/knyazevai-dsh-tool-terminal:
   en: 4896ac5d44512693
   zh: 4896ac5d44512693
@@ -180,8 +222,8 @@
   en: c221e594c49551c4
   zh: c221e594c49551c4
 /tool-schema-catalog/knyazevai-dsh-terminal-panel/user-terminal-list:
-  en: cf8134d5a4b5205e
-  zh: 4c435304529c4fcd
+  en: 940d94871c24c4c2
+  zh: cfc8564ca79d79be
 /tool-schema-catalog/knyazevai-dsh-terminal-panel/user-terminal-read:
   en: e4c1e6a208315c2c
   zh: 04e78aa2074db11a
@@ -279,8 +321,8 @@
   en: a622b15cc2598d51
   zh: ece4b2af6a11c49c
 /tool-schema-catalog/knyazevai-dsh-tool-subagent-control/list-agents:
-  en: 8d50c6e19c9517ab
-  zh: 6ae97d046c5915db
+  en: c2a47635c43913a4
+  zh: 39880ac5f8dbf032
 /tool-schema-catalog/knyazevai-dsh-tool-subagent-control/send-message:
   en: b53326fedeab850d
   zh: ecb75b6ce31da009

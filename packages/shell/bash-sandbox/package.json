@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-bash-sandbox",
   "description": "Sandbox-consuming implementation of the DeepSeek Harness bash executor seam (confines every command via ctx.sandbox, reports denial/enforcement result facts)",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -47,6 +47,8 @@
     "@knyazevai/dsh-sandbox-policy": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~",
     "@deepseek-ai/node-addon-system": "workspace:~",
-    "@knyazevai/dsh-session-projection": "workspace:*"
+    "@knyazevai/dsh-session-projection": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*",
+    "@knyazevai/dsh-util-bwrap": "workspace:*"
   }
 }

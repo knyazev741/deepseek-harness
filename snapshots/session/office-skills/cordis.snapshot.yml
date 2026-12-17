@@ -50,8 +50,8 @@
       config:
         outputDirectory: !!js dshHomePath('office-kit', 'outputs')
 
-    - id: tool-office
-      name: '@knyazevai/dsh-tool-office'
+    - id: tool-document
+      name: '@knyazevai/dsh-tool-document'
 
     - id: workspace-dependencies
       name: '@knyazevai/dsh-tool-workspace-dependencies'

@@ -1,19 +1,21 @@
-/** Real Word content edits preserve formatting without package-wide investigation. */
+/** Real Word content edits preserve formatting and skip rendering when the user excludes it. */
 import { readFile, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execa } from 'execa'
+import { Context } from '@deepseek-ai/cordis'
+import { MemorySessionDataService } from '@knyazevai/dsh-agent-loop-testkit'
 import { expect, it } from 'vitest'
 import { runLoaderSmoke } from '@knyazevai/dsh-loader-smoke'
 import { parseSessionLog } from '@knyazevai/dsh-llm-replay'
-import type {} from '@knyazevai/dsh-tool-executor-ptc/types'
+import type {} from '@knyazevai/dsh-tool-registry-ptc/types'
 import { expectNoRenderContext, officeModelPatches } from './fixtures/real-office.ts'
 
 const repo = fileURLToPath(new URL('../../../../', import.meta.url))
 const runtime = process.env.DSH_PRIMARY_RUNTIME
 const python = runtime && join(runtime, 'dependencies/python', process.platform === 'win32' ? 'python.exe' : 'bin/python3')
 
-it.skipIf(!process.env.DEEPSEEK_API_KEY || !runtime).each(['native', 'ptc'])('checks a Word content edit without package-wide investigation (%s)', async (mode) => {
+it.skipIf(!process.env.DEEPSEEK_API_KEY || !runtime).each(['native', 'ptc'])('checks a Word content edit without rendering (%s)', async (mode) => {
   await runLoaderSmoke({
     label: 'Word content validation', tempDirPrefix: 'dsh-docx-validation-',
     binScript: join(repo, 'apps/cli/src/bin.ts'), sourceImport: 'tsx/esm', tsconfigPath: join(repo, 'tsconfig.base.json'),
@@ -55,17 +57,13 @@ assert Document('input.docx').paragraphs[0].text == 'Quarterly revenue'
       const log = paths.find(path => path.endsWith('session.v4.jsonl'))
       expect(log).toBeDefined()
       const events = parseSessionLog(await readFile(join(cwd, '.sessions', log!), 'utf8'))
-      expectNoRenderContext(events)
-      const calls = events.flatMap((event) => {
-        if (event.type === 'tool/call') return [event.data]
-        if (event.type === 'tool/ptc-dispatch') return [{ name: event.data.name, arguments: JSON.stringify(event.data.arguments) }]
-        return []
-      })
-      const programs = JSON.stringify(calls)
-      expect(programs).not.toMatch(/(?<![\w.-])(?:inspect|docx|zipfile)\.py\b/u)
-      expect(programs).not.toMatch(
-        /\bunzip\b|\bextractall\s*\(|\bnamelist\s*\(|\bcore_properties\b|docProps\/|word\/(?:document|styles)\.xml/u,
-      )
+      const officeCtx = new Context()
+      try {
+        await officeCtx.plugin(MemorySessionDataService)
+        await expectNoRenderContext(officeCtx, events)
+      } finally {
+        await officeCtx.fiber.dispose()
+      }
     },
   })
 })

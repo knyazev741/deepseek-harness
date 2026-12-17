@@ -23,7 +23,7 @@ import { Notifier } from './notifier.ts'
 // dsh-session chain would drag the host `Context.sessions` merge into the
 // client program (one program must not hold both sides). No second
 // client-side "views" table (rejected in the Alternatives of
-// .agents/notes/proposed/architecture/2026-07-27-session-projection-and-command-log.md).
+// .agents/notes/implemented/architecture/2026-07-27-session-projection-and-command-log.md).
 export type { SessionProjectionMap } from '@knyazevai/dsh-session-projection/types'
 
 /**

@@ -1,8 +1,10 @@
 /** Shared model configuration and context assertions for real Office workflows. */
+import type { Context } from '@deepseek-ai/cordis'
 import { expect } from 'vitest'
 import { brandString } from '@knyazevai/dsh-brand'
 import type { ImageBlock } from '@knyazevai/dsh-llm'
-import { Session, type SessionId, type SessionEvent } from '@knyazevai/dsh-session'
+import { type SessionId, type SessionEvent } from '@knyazevai/dsh-session'
+import { createUnpublishedSession } from '@knyazevai/dsh-agent-loop-testkit'
 
 /** @returns Model provider patches for the configured development or official API. */
 export function officeModelPatches() {
@@ -27,14 +29,14 @@ export function officeModelPatches() {
 export function officeToolPatches() {
   return [{ insert: [
     { id: 'office-kit', name: '@knyazevai/dsh-office-kit' },
-    { id: 'tool-office', name: '@knyazevai/dsh-tool-office' },
+    { id: 'tool-document', name: '@knyazevai/dsh-tool-document' },
   ] }]
 }
 
 /** One Office call from a native tool call or a PTC dispatch. */
 export interface OfficeCall {
   readonly callId: string
-  readonly name: 'office_render' | 'office_convert' | 'office_recalculate'
+  readonly name: 'document_render' | 'document_convert' | 'document_recalculate'
   readonly args: { readonly input?: string; readonly format?: string; readonly pages?: number[] }
 }
 
@@ -47,7 +49,7 @@ export function officeCalls(events: readonly SessionEvent[]): OfficeCall[] {
   return events.flatMap((event): OfficeCall[] => {
     if (event.type !== 'tool/call' && event.type !== 'tool/ptc-dispatch') return []
     const { name } = event.data
-    if (name !== 'office_render' && name !== 'office_convert' && name !== 'office_recalculate') return []
+    if (name !== 'document_render' && name !== 'document_convert' && name !== 'document_recalculate') return []
     return event.type === 'tool/call'
       ? [{ callId: event.data.callId, name, args: JSON.parse(event.data.arguments) as OfficeCall['args'] }]
       : [{ callId: event.data.subCallId, name, args: event.data.arguments as OfficeCall['args'] }]
@@ -96,11 +98,12 @@ export function convertedPdfFiles(events: readonly SessionEvent[]): ConvertedPdf
 
 /**
  * Reject recorded Office render calls and the "Render the saved deliverable" instruction.
+ * @param ctx - calling test Context with its own MemorySessionDataService.
  * @param events - Recorded task events, including nested skill and shell results.
  */
-export function expectNoRenderContext(events: readonly SessionEvent[]): void {
+export async function expectNoRenderContext(ctx: Context, events: readonly SessionEvent[]): Promise<void> {
   const calls = officeCalls(events)
-  expect(calls.filter(call => call.name === 'office_render'), JSON.stringify(calls)).toEqual([])
-  const messages = Session.create(brandString<SessionId>('office-context'), events).deriveMessages()
+  expect(calls.filter(call => call.name === 'document_render'), JSON.stringify(calls)).toEqual([])
+  const messages = (await createUnpublishedSession(ctx, { id: brandString<SessionId>('office-context'), seed: events })).deriveMessages()
   expect(JSON.stringify(messages)).not.toMatch(/Render the saved deliverable/)
 }

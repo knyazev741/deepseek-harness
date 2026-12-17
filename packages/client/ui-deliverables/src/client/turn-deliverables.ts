@@ -6,10 +6,10 @@
  * the closing prose.
  */
 import { isAbsoluteWorkspacePath } from '@knyazevai/dsh-util-workspace-path'
-import { isAppendSurfaceEvent } from '@knyazevai/dsh-session/surface'
+import { isAppendSurfaceEvent } from '@knyazevai/dsh-session/types'
 import type { TurnTailOwnerProps } from '@knyazevai/dsh-client-ui-chat/client'
 import type { ConversationNodeDefinition } from '@knyazevai/dsh-client-ui-conversation/client'
-import type { MarkdownFileMentions } from '@knyazevai/dsh-client-ui-primitives'
+import type { MarkdownFileMentions } from '@knyazevai/dsh-client-ui-primitives/client'
 import type { PresentedFile } from '@knyazevai/dsh-tool-present/types'
 import { isChangesEvent } from '../changes.ts'
 import { basename, isPresentedData, isPresentedFile } from '../presented.ts'

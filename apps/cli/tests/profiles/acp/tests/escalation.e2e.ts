@@ -13,7 +13,7 @@ import {
   type AgentUnderTest,
   type LaunchedAcpTestAgent,
 } from '@knyazevai/dsh-session-snapshot'
-import { bwrapProfileArgs } from '@knyazevai/dsh-sandbox-local/src/profiles.ts'
+import { bwrapProfileArgs } from '@knyazevai/dsh-util-bwrap'
 import { cleanupAcpExampleTest } from './cleanup.ts'
 
 /**

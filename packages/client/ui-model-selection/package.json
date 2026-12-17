@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-client-ui-model-selection",
   "description": "Model selection over the shared model catalog, Session projection, and session.selectModel",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -32,7 +32,8 @@
         "@knyazevai/dsh-api-session-controller",
         "@knyazevai/dsh-client-locale",
         "@knyazevai/dsh-client-ui-commands",
-        "@knyazevai/dsh-api-remotes"
+        "@knyazevai/dsh-api-remotes",
+        "@knyazevai/dsh-client-ui-responsive"
       ],
       "platform": "web"
     }
@@ -50,6 +51,7 @@
     "@knyazevai/dsh-agent": "workspace:*",
     "@knyazevai/dsh-api-remotes": "workspace:*",
     "@knyazevai/dsh-api-session-controller": "workspace:*",
+    "@knyazevai/dsh-api-settings-controller": "workspace:*",
     "@knyazevai/dsh-client-locale": "workspace:*",
     "@knyazevai/dsh-client-test-runtime": "workspace:*",
     "@knyazevai/dsh-client-ui-commands": "workspace:*",
@@ -59,16 +61,18 @@
     "@knyazevai/dsh-client-ui-slots": "workspace:*",
     "@knyazevai/dsh-typert-protocol": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "@knyazevai/dsh-client-store": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-subagent": "workspace:*",
     "@knyazevai/dsh-util-values": "workspace:*",
     "@knyazevai/dsh-client-ui-renderer": "workspace:*",
     "@knyazevai/dsh-client-ui-session": "workspace:*",
     "clsx": "^2.1.1",
     "@knyazevai/dsh-client-product-analytics": "workspace:*",
-    "@knyazevai/dsh-util-text-search": "workspace:*"
+    "@knyazevai/dsh-util-text-search": "workspace:*",
+    "@knyazevai/dsh-client-ui-responsive": "workspace:*"
   },
   "files": [
     "locale/*.json",

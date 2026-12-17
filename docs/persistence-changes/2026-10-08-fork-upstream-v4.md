@@ -27,20 +27,20 @@ id: 2026-10-08-fork-upstream-v4
 baseline: false
 changes:
   - root: "event:agent/inbox/spliced"
-    previous: "2026-11-05-timeline-priority-notice"
-    after: "90dcd45ecda350667dc3953acba41c5f38230ea25d2ee06177532670fc94ade9"
+    previous: "2026-11-25-latest-reminder-source"
+    after: "fc7d6967b27b052e06111d7083dd5fd85eecd081de55a694a85f96c565defec7"
     decision: same-version
   - root: "event:developer/message"
-    previous: "2026-11-05-timeline-priority-notice"
-    after: "8f268993ffec91161407e2a63b52e4715921c5285691b5342082402334882d16"
+    previous: "2026-11-25-latest-reminder-source"
+    after: "5f5c36533607229676a6a4c0fab50c50f83450e34beff16c1c14ccf4c12ba636"
     decision: same-version
   - root: "event:session/title-llm-request"
-    previous: "2026-11-05-timeline-priority-notice"
-    after: "cae6d0333d8d52bc2290170c507ca2ea213d9e52a7540d6f94f51c2beadf8707"
+    previous: "2026-11-25-latest-reminder-source"
+    after: "20a056d93c5e75e8f31f7047c4a11f7d22e51701e905bcfc960eaed16ed3c5f8"
     decision: same-version
   - root: "event:user/message"
-    previous: "2026-11-05-timeline-priority-notice"
-    after: "b700c65c16c32241dc947e69f0198ea7da16366a878eeb5c8db4e6885fd3d4c5"
+    previous: "2026-11-25-latest-reminder-source"
+    after: "19d340d97602fad2059cbcc81a07d86776f38bc74c49d58f089bd3795dd10cb1"
     decision: same-version
 ```
 

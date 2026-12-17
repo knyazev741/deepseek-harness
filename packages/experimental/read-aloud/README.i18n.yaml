@@ -1,0 +1,37 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/experimental/read-aloud/README.md
+/:
+  en: 278a5c490d8f4c37
+  zh: 857604fe43097823
+/knyazevai-dsh-read-aloud:
+  en: 630a50137ca14e7d
+  zh: f1fc474bc472ce21
+/knyazevai-dsh-read-aloud/summary:
+  en: 9edd582f15e3082b
+  zh: d0c879c870b4819a
+/knyazevai-dsh-read-aloud/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 364c80ee00a374ff
+/knyazevai-dsh-read-aloud/use-this-package:
+  en: 29de4f1b205f055d
+  zh: 91f3741198590556
+/knyazevai-dsh-read-aloud/understand-the-implementation:
+  en: 5116208154f450d8
+  zh: 62c4f38cdd7fd9a7
+/knyazevai-dsh-read-aloud/further-exploration:
+  en: bcc0bf51052ba1f7
+  zh: feb59013ed25193d
+/knyazevai-dsh-read-aloud/model-experience:
+  en: eb1fedb6360835ad
+  zh: 8aed99f9a7371f7b
+/knyazevai-dsh-read-aloud/model-experience/kv-cache-effect:
+  en: 66be37e1b3abcae7
+  zh: a4b8524ebbb39ca9
+/knyazevai-dsh-read-aloud/known-limitations-and-deferred-work:
+  en: 97f1c9e463b83b36
+  zh: bec7a52bdc81cbba
+/knyazevai-dsh-read-aloud/known-limitations-and-deferred-work/dev-note:
+  en: 41c8c2b4552174a4
+  zh: 3d0567b1358ebcbe

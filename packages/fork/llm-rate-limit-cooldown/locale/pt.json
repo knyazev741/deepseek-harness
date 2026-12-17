@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Rate-limit cooldown",
+    "description": "Tenta novamente uma solicitação limitada por taxa após um período de espera quando o orçamento de novas tentativas se esgota."
+  }
+}

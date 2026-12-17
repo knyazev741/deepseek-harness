@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-command-compact",
   "description": "Human-facing slash command for explicit session compaction",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -43,10 +43,12 @@
     "@deepseek-ai/cordis-plugin-include": "workspace:~",
     "@deepseek-ai/cordis-plugin-loader": "workspace:~",
     "@knyazevai/dsh-agent": "workspace:*",
+    "@knyazevai/dsh-agent-loop-testkit": "workspace:*",
     "@knyazevai/dsh-commands": "workspace:*",
     "@knyazevai/dsh-compaction": "workspace:*",
     "@knyazevai/dsh-llm": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~"
   }
 }

@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-experimental-claude-code-mods",
   "description": "Experimental bridge: load Claude Code mods (hooks modules) and run their hook chains on DeepSeek Harness extension points",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -92,6 +92,7 @@
     "@knyazevai/dsh-llm": "workspace:*",
     "@knyazevai/dsh-scope": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
     "@knyazevai/dsh-storage": "workspace:*",
     "@knyazevai/dsh-storage-domain": "workspace:*",
@@ -100,13 +101,15 @@
     "@knyazevai/dsh-subprocess-local": "workspace:*",
     "@knyazevai/dsh-system-prompt": "workspace:*",
     "@knyazevai/dsh-token-meter": "workspace:*",
-    "@knyazevai/dsh-tool-executor-native": "workspace:*",
+    "@knyazevai/dsh-tool-registry-native": "workspace:*",
     "@knyazevai/dsh-tool-testkit": "workspace:*",
     "@knyazevai/dsh-tools": "workspace:*",
     "@knyazevai/dsh-typert-protocol": "workspace:*",
     "@knyazevai/dsh-user-questions": "workspace:*",
     "@knyazevai/dsh-working-directory": "workspace:*",
+    "@knyazevai/dsh-working-directory-context": "workspace:*",
     "@knyazevai/dsh-session-persistence-jsonl": "workspace:*",
-    "@knyazevai/dsh-error": "workspace:*"
+    "@knyazevai/dsh-error": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*"
   }
 }

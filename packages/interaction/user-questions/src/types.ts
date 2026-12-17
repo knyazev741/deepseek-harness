@@ -1,5 +1,6 @@
 /** Client-safe question, answer, and event types. @module @knyazevai/dsh-user-questions/types */
 
+import type { Branded } from '@knyazevai/dsh-brand'
 import type { Scoped } from '@knyazevai/dsh-scope'
 import type { Agent } from '@knyazevai/dsh-agent/types'
 import type { ToolCallId } from '@knyazevai/dsh-llm/types'
@@ -39,11 +40,11 @@ export type AskUserQuestionIntent = {
   approve: string
   /** Option label refusing the requested access. */
   reject: string
-  /** Optional persistent grant offered only when the caller supports it. */
-  always?: string
+  /** Optional persistent choices paired behind a remember toggle; absent when the caller cannot save decisions. */
+  remember?: { approve: string; reject: string }
   /** Metadata for human recognition; the caller admits icon sources, which the UI may load as URLs. Never an authorization identity. */
   subject?: { name: string; icon?: string }
-  /** Localized question and limited-grant label; fixed cards own reject/always wording. Option labels remain answer values. */
+  /** Localized question and scope copy; fixed cards own reject, allow, and remember wording. Option labels stay answer values. */
   display?: {
     question: { en: string; [locale: string]: string }
     detail?: { en: string; [locale: string]: string }
@@ -142,25 +143,29 @@ declare module '@knyazevai/dsh-session-projection/types' {
   }
 }
 
+/** Host-issued identity of a live blocking question deadline. */
+export type QuestionTimeoutId = Branded<'QuestionTimeoutId'>
+
+/** Initial time left on the Host or confirmation that expiry was permanently disabled. */
+export type QuestionTimeoutEvent = { remainingMs: number } | { held: true }
+
 /** Client-safe payload declared for the user-question answerer waterfall. */
-export interface AskUserQuestionRequestEvent {
+export type AskUserQuestionRequestEvent = {
   /** Questions to display. */
   questions: AskUserQuestionItem[]
   /** Agent identity projected to the corresponding Client Context in transit. */
   agent?: Agent
   /** Cancellation lifetime of the pending request. */
   signal?: AbortSignal
-  /**
-   * Tool call the Client card is keyed by. Timed answerers attach to the
-   * business wait stream before starting their local countdown.
-   */
-  wait?: {
-    /** Tool call the Client card is keyed by. */
-    callId: ToolCallId
-    /** True for a foreground wait that requires a Client claim; absent for indefinite waits. */
-    timed?: boolean
-  }
-}
+} & ({
+  /** Tool-call card identity. A timed Client claims the foreground wait through `attachWait`. */
+  wait?: { callId: ToolCallId; timed?: boolean }
+  timeout?: never
+} | {
+  wait?: never
+  /** Blocking deadline observed through `watchTimeout`. */
+  timeout: { readonly id: QuestionTimeoutId }
+})
 
 declare module '@deepseek-ai/cordis' {
   interface Events {

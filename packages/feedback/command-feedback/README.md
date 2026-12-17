@@ -61,7 +61,7 @@ Feedback does not have to come from the slash command or the dialog: any UI, hoo
 
 ```yaml
 - id: session
-  name: '@knyazevai/dsh-session'
+  name: '@knyazevai/dsh-session-store'
 - id: commands
   name: '@knyazevai/dsh-commands'
 - id: command-feedback

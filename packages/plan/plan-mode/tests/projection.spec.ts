@@ -1,19 +1,21 @@
 /** Plan projection behavior. */
 
-import * as NativeToolExecutor from '@knyazevai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@knyazevai/dsh-tool-registry-native'
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import AgentRegistry from '@knyazevai/dsh-agent'
 import type { Agent } from '@knyazevai/dsh-agent'
-import SessionStore from '@knyazevai/dsh-session'
-import type { Session } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
+import type { Session, SessionId } from '@knyazevai/dsh-session'
 import SystemPrompt from '@knyazevai/dsh-system-prompt'
 import ToolRuntime from '@knyazevai/dsh-tools'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import UserQuestionService from '@knyazevai/dsh-user-questions'
 import { brandString } from '@knyazevai/dsh-brand'
 import type { CommandId } from '@knyazevai/dsh-commands/types'
 import PlanModeController from '@knyazevai/dsh-plan-mode'
+import { checkpointRowsOf, createLiveSession, registerTestAgent } from '@knyazevai/dsh-agent-loop-testkit'
 
 interface Bench {
   ctx: Context
@@ -24,19 +26,20 @@ interface Bench {
 async function harness(withPlanMode: boolean): Promise<Bench> {
   const ctx = new Context()
   await ctx.plugin(SessionStore)
+  await ctx.plugin(PersistedSessionDataService)
+  await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SystemPrompt, { personaPrefix: '' })
   await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeToolExecutor)
+  await ctx.plugin(NativeToolRegistry)
   await ctx.plugin(UserQuestionService)
-  await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
   if (withPlanMode) await ctx.plugin(PlanModeController, { section: 'plan policy' })
-  const session = ctx.sessions.create()
-  await ctx.agents.register({ id: session.id, session, status: 'idle', ctx } as Agent)
+  const session = await createLiveSession(ctx, { id: brandString<SessionId>('plan-projection-harness') })
+  await registerTestAgent(ctx, { id: session.id, session, status: 'idle', ctx } as Agent)
   return {
     ctx,
     session,
-    values: () => ctx.sessionProjections.snapshot(session).values,
+    values: () => ctx.sessionProjections.getProjections(session).values,
   }
 }
 
@@ -119,35 +122,13 @@ describe('plan projection unit', () => {
 
   it('records that plan mode was entered and keeps the record after leaving', async () => {
     const bench = await harness(true)
-    expect(bench.ctx.sessionProjections.checkpoint(bench.session).plan?.val).toMatchObject({ entered: false })
+    expect(checkpointRowsOf(bench.ctx, bench.session).plan?.val).toMatchObject({ entered: false })
     commitPlanMode(bench.session, false, 0)
-    expect(bench.ctx.sessionProjections.checkpoint(bench.session).plan?.val).toMatchObject({ entered: false })
+    expect(checkpointRowsOf(bench.ctx, bench.session).plan?.val).toMatchObject({ entered: false })
     commitPlanMode(bench.session, true, 1)
-    expect(bench.ctx.sessionProjections.checkpoint(bench.session).plan?.val).toMatchObject({ active: true, entered: true })
+    expect(checkpointRowsOf(bench.ctx, bench.session).plan?.val).toMatchObject({ active: true, entered: true })
     commitPlanMode(bench.session, false, 2)
-    expect(bench.ctx.sessionProjections.checkpoint(bench.session).plan?.val).toMatchObject({ active: false, entered: true })
-  })
-
-  it('freezes the active state across a request/header into activeAtLastHeader', async () => {
-    const bench = await harness(true)
-    commitPlanMode(bench.session, true, 0)
-    expect(bench.values().plan).toEqual({ active: true, pending: false })
-    expect(bench.ctx.sessionProjections.checkpoint(bench.session).plan?.val).toMatchObject({ activeAtLastHeader: null })
-    bench.session.append('request/header', {
-      header: { config: { provider: 'test', model: 'test-model' } },
-      reason: 'initial',
-    })
-    expect(bench.values().plan).toEqual({ active: true, pending: false })
-    expect(bench.ctx.sessionProjections.checkpoint(bench.session).plan?.val).toMatchObject({ activeAtLastHeader: true })
-    commitPlanMode(bench.session, false, 1)
-    expect(bench.values().plan).toEqual({ active: false, pending: false })
-    expect(bench.ctx.sessionProjections.checkpoint(bench.session).plan?.val).toMatchObject({ activeAtLastHeader: true })
-    bench.session.append('request/header', {
-      header: { config: { provider: 'test', model: 'test-model' } },
-      reason: 'change',
-    })
-    expect(bench.values().plan).toEqual({ active: false, pending: false })
-    expect(bench.ctx.sessionProjections.checkpoint(bench.session).plan?.val).toMatchObject({ activeAtLastHeader: false })
+    expect(checkpointRowsOf(bench.ctx, bench.session).plan?.val).toMatchObject({ active: false, entered: true })
   })
 
   it('has no plan key when plan-mode is not composed', async () => {

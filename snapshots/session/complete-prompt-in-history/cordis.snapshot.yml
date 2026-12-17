@@ -1,0 +1,29 @@
+- id: llm-deepseek
+  name: '@knyazevai/dsh-llm-deepseek-api-key'
+  disabled: true
+
+- id: agent-default-model
+  name: '@knyazevai/dsh-agent-default-model'
+  config:
+    provider: deepseek-official
+    model: deepseek-flash
+
+- id: session-persistence-jsonl
+  name: '@knyazevai/dsh-session-persistence-jsonl'
+  config:
+    root: !!js dshHomePath('sessions')
+    compression: none
+
+- insert:
+    - id: llm-replay
+      name: '@knyazevai/dsh-llm-replay'
+      config:
+        providers:
+          - id: deepseek-official
+            name: DeepSeek
+            models:
+              - id: deepseek-flash
+                systemPromptUpdate: in-history
+                inputModalities: [text, image]
+    - id: complete-prompt-update
+      name: '../../../packages/test-support/session-snapshot/tests/fixtures/complete-prompt-update.ts'

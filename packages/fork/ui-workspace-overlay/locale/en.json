@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Workspace UI overlay",
+    "description": "Adds source badges, unread marks, pins, and session id actions to workspace rows."
+  }
+}

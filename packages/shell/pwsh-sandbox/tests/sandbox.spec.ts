@@ -15,6 +15,7 @@ import { Context, Service } from '@deepseek-ai/cordis'
 import { SandboxProvider, SandboxUnavailableError } from '@knyazevai/dsh-sandbox'
 import type { ConfinedArgv, RunnerFailureRule, SandboxExecutionPolicy, SandboxPolicy } from '@knyazevai/dsh-sandbox'
 import { resolvePwshPath } from '@knyazevai/dsh-pwsh-local'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import { SandboxPolicyService } from '@knyazevai/dsh-sandbox-policy'
 import LocalSubprocessRuntime from '@knyazevai/dsh-subprocess-local'
@@ -77,6 +78,7 @@ async function setup(
     }
   }
   const ctx = new Context()
+  await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(FakeSandboxProvider)
   await ctx.plugin(SandboxPolicyService, { mode: 'workspace-write', workspaceRoot: spillDir })

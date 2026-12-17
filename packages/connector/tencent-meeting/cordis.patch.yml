@@ -1,0 +1,3 @@
+- insert:
+    - id: tencent-meeting
+      name: '@knyazevai/dsh-tencent-meeting'

@@ -34,7 +34,7 @@ Choose it when you want full-text recall over prior sessions with ranking and pa
 ### Minimal configuration
 
 ```yaml
-- name: '@knyazevai/dsh-session'
+- name: '@knyazevai/dsh-session-store'
 - name: '@knyazevai/dsh-session-query-sqlite'
   config:
     path: /absolute/path/to/session-search.db

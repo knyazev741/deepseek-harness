@@ -35,7 +35,7 @@ import { createSnapshotStore, type SnapshotStore } from '@knyazevai/dsh-client-s
 import {
   SettingsFormModel, settingsNumberField, settingsTextField,
   type SettingsFieldState, type SettingsFormActions, type SettingsFormShell, type SettingsFormScope,
-} from '@knyazevai/dsh-client-ui-primitives'
+} from '@knyazevai/dsh-client-ui-primitives/client'
 
 /**
  * Namespaces this page edits. Spelled here rather than imported: a client

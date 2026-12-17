@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
-import type { PropsRuntime, InjectFace, HostObservable } from '@knyazevai/dsh-client-ui-slots'
-import { StateDot } from '@knyazevai/dsh-client-ui-primitives'
+import type { PropsRuntime, InjectFace, HostObservable } from '@knyazevai/dsh-client-ui-slots/client'
+import { StateDot } from '@knyazevai/dsh-client-ui-primitives/client'
 import type { WorkspaceOverlaySnapshot } from './store.ts'
 import { lastSequenceOf } from './store.ts'
 

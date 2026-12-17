@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-experimental-voice-input-bundle",
-  "description": "Experimental voice input with local SenseVoice; downloads its runtime on first use",
-  "version": "0.2.14",
+  "description": "Experimental voice input with DeepSeek cloud recognition through a DeepSeek account or API key, and optional local SenseVoice",
+  "version": "0.3.0-rc.3",
   "icon": "./icon.svg",
   "publishConfig": {
     "access": "public"
@@ -39,6 +39,7 @@
   "dependencies": {
     "@knyazevai/dsh-experimental-speech-to-text": "workspace:*",
     "@knyazevai/dsh-experimental-speech-to-text-sensevoice": "workspace:*",
+    "@knyazevai/dsh-speech-to-text-deepseek": "workspace:*",
     "@knyazevai/dsh-experimental-api-speech-to-text": "workspace:*",
     "@knyazevai/dsh-experimental-client-ui-voice-input": "workspace:*"
   },

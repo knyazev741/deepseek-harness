@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react'
 import type {
   SessionAreaProps, StandardSourceBinding,
-} from '@knyazevai/dsh-client-ui-slots'
+} from '@knyazevai/dsh-client-ui-slots/client'
 
 /**
  * Render the selected Session body or its empty branch.

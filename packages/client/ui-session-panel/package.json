@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-client-ui-session-panel",
   "description": "Floating Session panel opened from the Session header, composed of sections that plugins register",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "type": "module",
   "main": "lib/index.js",
   "types": "lib/types/index.d.ts",
@@ -55,8 +55,9 @@
     "@knyazevai/dsh-working-directory": "workspace:*",
     "@knyazevai/dsh-workspace": "workspace:*",
     "@testing-library/react": "^16.3.3",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "@knyazevai/dsh-client-ui-responsive": "workspace:*"
   },
   "files": [
     "locale/*.json",
@@ -76,7 +77,8 @@
         "@knyazevai/dsh-client-ui-chat",
         "@knyazevai/dsh-client-ui-context-menu",
         "@knyazevai/dsh-client-ui-conversation",
-        "@knyazevai/dsh-client-ui-primitives"
+        "@knyazevai/dsh-client-ui-primitives",
+        "@knyazevai/dsh-client-ui-responsive"
       ],
       "platform": "web"
     }

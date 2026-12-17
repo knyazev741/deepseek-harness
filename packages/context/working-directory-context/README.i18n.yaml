@@ -1,0 +1,55 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/context/working-directory-context/README.md
+/:
+  en: 98a05463a5a22ae7
+  zh: 3c409bb1eb86f00d
+/knyazevai-dsh-working-directory-context:
+  en: 7fdd9a23a00a8401
+  zh: c28f6891beec37ae
+/knyazevai-dsh-working-directory-context/summary:
+  en: 0e78a984afee6707
+  zh: 73526e2a39e2d867
+/knyazevai-dsh-working-directory-context/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 09388d293f9be9cb
+/knyazevai-dsh-working-directory-context/use-this-package:
+  en: e2ab16557ccebdd7
+  zh: 0e3bf60906dd3bf7
+/knyazevai-dsh-working-directory-context/understand-the-implementation:
+  en: 2d21fa2aad5a729d
+  zh: cfbfada0eb647435
+/knyazevai-dsh-working-directory-context/understand-the-implementation/design-concept:
+  en: 7addf4436f114bc8
+  zh: 6667d7498bc25d4c
+/knyazevai-dsh-working-directory-context/understand-the-implementation/source-map:
+  en: 0e80455d9b370d85
+  zh: 9b1762273df3da2a
+/knyazevai-dsh-working-directory-context/further-exploration:
+  en: affab5c45de0e86b
+  zh: 4f2fd689386d923e
+/knyazevai-dsh-working-directory-context/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/knyazevai-dsh-working-directory-context/model-experience/working-directory-context:
+  en: 6fcebaf8006123ef
+  zh: 950162891001da33
+/knyazevai-dsh-working-directory-context/model-experience/working-directory-context/what-the-model-sees:
+  en: 252778fd04a61e1b
+  zh: 4f080bb8f1e0281f
+/knyazevai-dsh-working-directory-context/model-experience/working-directory-context/what-the-model-sees/runtime-context-line:
+  en: 61127803bec1af59
+  zh: 8c1b432ddf7d20b5
+/knyazevai-dsh-working-directory-context/model-experience/working-directory-context/token-effect:
+  en: 84f98f7f63da9cdf
+  zh: 2807752e607903e9
+/knyazevai-dsh-working-directory-context/model-experience/working-directory-context/kv-cache-effect:
+  en: a0118aa9c3a65b38
+  zh: 127d3a1a7f75ca12
+/knyazevai-dsh-working-directory-context/known-limitations-and-deferred-work:
+  en: 8ce607401a7e44a8
+  zh: 04a7c62c93a13ec6
+/knyazevai-dsh-working-directory-context/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 3bb0c20c93f16f98

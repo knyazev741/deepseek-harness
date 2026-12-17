@@ -16,9 +16,9 @@
  */
 import type { RemoteFailure, RemoteResult } from '@knyazevai/dsh-typert-protocol'
 import type { ObservableSnapshot } from '@knyazevai/dsh-client-store'
-import type { ResourceProtocolMap } from '@knyazevai/dsh-client-ui-slots'
+import type { ResourceProtocolMap } from '@knyazevai/dsh-client-ui-slots/client'
 
-declare module '@knyazevai/dsh-client-ui-slots' {
+declare module '@knyazevai/dsh-client-ui-slots/client' {
   interface GlobalStandardProps {
     /** Live value of one address, resolved through the provider registered for its protocol. */
     useResource: UseResource

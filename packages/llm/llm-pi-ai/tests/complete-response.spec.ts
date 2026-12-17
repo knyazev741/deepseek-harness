@@ -94,7 +94,7 @@ it('rejects malformed arguments before tool dispatch', async () => {
   }
   const { collect } = await setup([{ body: reply(message, 'tool_calls') }], { streamResponses: false })
   const { assembler } = await collect()
-  expect(assembler.finish).toMatchObject({ kind: 'error', failure: { code: 'MALFORMED_RESPONSE' } })
+  expect(assembler.finish).toMatchObject({ kind: 'error', failure: { code: 'INVALID_TOOL_ARGUMENTS' } })
 })
 
 it('refuses an unconfirmed complete response even with legacy finish inference enabled', async () => {

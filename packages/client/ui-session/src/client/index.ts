@@ -13,7 +13,7 @@ import type { SessionId } from '@knyazevai/dsh-session/types'
 import type { AccessEffect, RemoteEndpoint } from '@knyazevai/dsh-api-remote-access/client'
 import { notifySubscribers } from '@knyazevai/dsh-client-store'
 import { WeakMapWithValues } from '@knyazevai/dsh-util-values'
-import { standardHookPropName } from '@knyazevai/dsh-client-ui-slots'
+import { standardHookPropName } from '@knyazevai/dsh-client-ui-slots/client'
 import type {
   HostObservable,
   KeyedStandardSource,
@@ -23,7 +23,7 @@ import type {
   SlotScopeAdapter,
   SnapshotSelectorHook,
   StandardSourceBinding,
-} from '@knyazevai/dsh-client-ui-slots'
+} from '@knyazevai/dsh-client-ui-slots/client'
 // Type-only service merge for ctx.slots.
 import type {} from '@knyazevai/dsh-client-ui-renderer/client'
 import { renderSessionArea } from './session-provider.tsx'
@@ -132,7 +132,7 @@ class PendingInteractionDomain<T extends SessionPendingInteractionBase> {
   }
 }
 
-declare module '@knyazevai/dsh-client-ui-slots' {
+declare module '@knyazevai/dsh-client-ui-slots/client' {
   interface SlotScopeTargetMap {
     session: SessionReference
   }

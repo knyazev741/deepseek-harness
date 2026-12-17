@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-session-title-llm",
   "description": "Shared LLM generation policy for DeepSeek Harness session-title providers",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -45,7 +45,9 @@
     "@knyazevai/dsh-brand": "workspace:*",
     "@knyazevai/dsh-llm": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-session-title": "workspace:*",
-    "@knyazevai/dsh-timeout": "workspace:*"
+    "@knyazevai/dsh-timeout": "workspace:*",
+    "@knyazevai/dsh-agent-loop-testkit": "workspace:*"
   }
 }

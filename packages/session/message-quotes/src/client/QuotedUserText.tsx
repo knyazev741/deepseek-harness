@@ -1,5 +1,5 @@
 /** Literal display for text-derived quote nodes. */
-import { QuotePreview } from '@knyazevai/dsh-client-ui-primitives'
+import { QuotePreview } from '@knyazevai/dsh-client-ui-primitives/client'
 import type { UserTextNodeProps } from '@knyazevai/dsh-client-ui-conversation/client'
 
 /**

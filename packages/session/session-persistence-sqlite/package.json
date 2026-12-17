@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-session-persistence-sqlite",
   "description": "SQLite Session event storage backend for the DeepSeek Harness",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -25,6 +25,8 @@
   "files": [
     "locale/*.json",
     "lib/index.js",
+    "lib/worker.cjs",
+    "resources/sql/**/*.sql",
     "lib/types/**/*.d.ts",
     "lib/types/**/*.d.ts.map",
     "lib/**/*.js.map",
@@ -39,7 +41,11 @@
   "devDependencies": {
     "@deepseek-ai/cordis": "workspace:~",
     "@knyazevai/dsh-session": "workspace:*",
-    "@knyazevai/dsh-session-persistence": "workspace:*"
+    "@knyazevai/dsh-session-store": "workspace:*",
+    "@knyazevai/dsh-session-persistence": "workspace:*",
+    "@knyazevai/dsh-app-boot": "workspace:*",
+    "@knyazevai/dsh-loader-smoke": "workspace:*",
+    "@knyazevai/dsh-agent-loop-testkit": "workspace:*"
   },
   "dependencies": {
     "@knyazevai/dsh-session-persistence-jsonl": "workspace:*",
@@ -51,6 +57,7 @@
     "zod": "4.6.6",
     "@deepseek-ai/node-addon-system": "workspace:~",
     "p-limit": "7.3.3",
-    "koffi": "3.1.1"
+    "koffi": "3.1.1",
+    "@knyazevai/dsh-util-values": "workspace:*"
   }
 }

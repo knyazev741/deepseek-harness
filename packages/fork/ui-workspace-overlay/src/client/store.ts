@@ -1,4 +1,4 @@
-import type { HostObservable } from '@knyazevai/dsh-client-ui-slots'
+import type { HostObservable } from '@knyazevai/dsh-client-ui-slots/client'
 import type { SessionId } from '@knyazevai/dsh-session/types'
 import type { SessionSummary } from '@knyazevai/dsh-api-session-controller/client'
 import type { ForkWorkspaceSessionStateView } from '@knyazevai/dsh-fork-workspace-session-state/types'
@@ -89,7 +89,7 @@ function persistWatermarks(watermarks: Readonly<Record<string, number>>): void {
   if (typeof localStorage === 'undefined') return
   try {
     localStorage.setItem(READ_WATERMARKS_STORAGE_KEY, JSON.stringify(watermarks))
-  } catch {
+  } catch (_storageUnavailable) {
     // Private browsing and quota failures leave the in-memory watermark valid.
   }
 }

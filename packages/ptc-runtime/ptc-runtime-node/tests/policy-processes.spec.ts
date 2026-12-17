@@ -1,18 +1,22 @@
 import { Context } from '@deepseek-ai/cordis'
-import Sessions, { type SessionId } from '@knyazevai/dsh-session'
+import { type SessionId } from '@knyazevai/dsh-session'
+import Sessions from '@knyazevai/dsh-session-store'
 import SandboxPolicy, { setSandboxMode } from '@knyazevai/dsh-sandbox-policy'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjections from '@knyazevai/dsh-session-projection'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { PolicyProcesses } from '../src/policy-processes.ts'
 import { brandString } from '@knyazevai/dsh-brand'
+import { createLiveSession } from '@knyazevai/dsh-agent-loop-testkit'
 
 async function setup() {
   const ctx = new Context()
   onTestFinished(async () => { await ctx.fiber.dispose() })
   await ctx.plugin(Sessions)
+  await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjections)
   await ctx.plugin(SandboxPolicy, { mode: 'workspace-write' })
-  const session = ctx.sessions.create(brandString<SessionId>('policy-processes'))
+  const session = await createLiveSession(ctx, { id: brandString<SessionId>('policy-processes') })
   const processes = new PolicyProcesses(ctx)
   const policy = ctx.sandboxPolicy.resolve({ session })
   return { ctx, session, processes, policy }
@@ -25,7 +29,7 @@ it('starts cleanup without another execution and retains the Promise for subsequ
   processes.register(policy, release)
   try {
     session.append('turn/start', { turn: 1 })
-    setSandboxMode(ctx.sessions.create(brandString<SessionId>('unrelated')), 'read-only')
+    setSandboxMode(await createLiveSession(ctx, { id: brandString<SessionId>('unrelated') }), 'read-only')
     setSandboxMode(session, 'workspace-write')
     expect(release).not.toHaveBeenCalled()
     setSandboxMode(session, 'read-only')

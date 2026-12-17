@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Workspace session state",
+    "description": "ワークスペースセッションの順序付きグローバルピン一覧を永続化します。"
+  }
+}

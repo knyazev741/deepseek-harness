@@ -1,11 +1,11 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { unsupportedModel, provideWorkingDirectoryFixture, unsupportedInbox } from '@knyazevai/dsh-agent-loop-testkit'
+import { createUnpublishedSession, MemorySessionDataService, unsupportedModel, provideWorkingDirectoryFixture, unsupportedInbox, registerTestAgent } from '@knyazevai/dsh-agent-loop-testkit'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import { Session, type SessionId } from '@knyazevai/dsh-session'
+import { type SessionId } from '@knyazevai/dsh-session'
 import AgentRegistry from '@knyazevai/dsh-agent'
 import type { Agent } from '@knyazevai/dsh-agent'
 import TerminalSessionService from '@knyazevai/dsh-terminal'
@@ -36,10 +36,10 @@ class PassthroughSandbox extends SandboxProvider {
   }
 }
 
-function stubAgent(ctx: Context, rawId: string): Agent {
+async function stubAgent(ctx: Context, rawId: string): Promise<Agent> {
   const id = brandString<SessionId>(rawId)
   const scope = ctx.plugin(() => {})
-  const session = Session.create(id)
+  const session = await createUnpublishedSession(ctx, { id })
   const agent: Agent = {
     id, options: {}, session, model: unsupportedModel(),
     inbox: unsupportedInbox(),
@@ -64,6 +64,7 @@ async function harness(
   // The Agents' Sessions record no directory, so the directory service's default is their workspace.
   provideWorkingDirectoryFixture(ctx, root)
   contexts.push(ctx)
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
   await ctx.plugin(TerminalSessionService)
@@ -82,8 +83,8 @@ async function harness(
     scrollbackMaxBytes: 32_768,
     maxReadBytes: 16_384,
   })
-  const agent = stubAgent(ctx, `agent-${mode}`)
-  await ctx.agents.register(agent)
+  const agent = await stubAgent(ctx, `agent-${mode}`)
+  await registerTestAgent(ctx, agent)
   return { ctx, root, agent, fiber, sandbox: ctx.sandbox as PassthroughSandbox }
 }
 

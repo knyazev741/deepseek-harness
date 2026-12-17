@@ -3,14 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/subsystems/conversation.md
 /conversation-assembly:
-  en: 986c210044271162
-  zh: afe3372d8b68d963
+  en: b484c05c703c4d2d
+  zh: 04f205b6c81af27b
 /conversation-assembly/data-model-and-ownership:
   en: 9f86eaf987b4f631
   zh: b1ecc4c292715445
 /conversation-assembly/target-activation:
-  en: 41a32beb5c85354f
-  zh: 346f7c9a17cb1f67
+  en: e917d4f6a9f1d4fc
+  zh: 109f6b911b965b38
 /conversation-assembly/group-definitions:
   en: 62c0a5ae4ed7e1aa
   zh: 787ad4d04b79adaf

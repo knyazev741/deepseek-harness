@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Workspace session state",
+    "description": "Persists the ordered global pin list for workspace sessions."
+  }
+}

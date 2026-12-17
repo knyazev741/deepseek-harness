@@ -1,5 +1,5 @@
 import type * as React from 'react'
-import type { PropsLocale, PropsRuntime } from '@knyazevai/dsh-client-ui-slots'
+import type { PropsLocale, PropsRuntime } from '@knyazevai/dsh-client-ui-slots/client'
 import { NS } from './locales.ts'
 import type { WorkspaceSessionRowContext } from '@knyazevai/dsh-client-ui-workspace/client'
 import css from './workspace-overlay.module.css'

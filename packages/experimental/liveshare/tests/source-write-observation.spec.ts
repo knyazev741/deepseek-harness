@@ -6,6 +6,7 @@
  * cases are the policy's own answers rather than this host's substitute for them.
  */
 
+import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import {
   existsSync,
   mkdirSync,
@@ -19,11 +20,11 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { provideWorkingDirectoryFixture } from '@knyazevai/dsh-agent-loop-testkit'
+import { MemorySessionDataService, createUnpublishedSession, provideWorkingDirectoryFixture } from '@knyazevai/dsh-agent-loop-testkit'
 import { Context } from '@deepseek-ai/cordis'
 import { createScope, type Scope } from '@knyazevai/dsh-scope'
 import type { Agent } from '@knyazevai/dsh-agent'
-import { SESSION_FORMAT_VERSION, Session, type SessionId } from '@knyazevai/dsh-session'
+import { SESSION_FORMAT_VERSION, type SessionId } from '@knyazevai/dsh-session'
 import { brandString } from '@knyazevai/dsh-brand'
 import type { ToolCallId } from '@knyazevai/dsh-llm'
 import SystemPrompt from '@knyazevai/dsh-system-prompt'
@@ -38,7 +39,7 @@ import {
 } from '../src/host/fork-enforcement.ts'
 import type { ForkToolExecution } from '../src/host/fork-tool-guard.ts'
 import { executeOneTool } from './tool-call.ts'
-import * as NativeToolExecutor from '@knyazevai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@knyazevai/dsh-tool-registry-native'
 
 const testToolSignal = new AbortController().signal
 const session = 'session-shared'
@@ -65,9 +66,9 @@ function describeTool(execution: ForkToolExecution) {
 }
 
 /** A session-scoped Agent stand-in the real tool runtime can drive without an AgentLoop. */
-function standInAgent(id: SessionId, cwd: string): Omit<Agent, 'ctx'> {
-  const session = Session.create(id, [], {
-    version: SESSION_FORMAT_VERSION, id, createdAt: 0, cwd, isSeeded: false,
+async function standInAgent(id: SessionId, cwd: string): Promise<Omit<Agent, 'ctx'>> {
+  const session = await createUnpublishedSession(ctx, {
+    id, seed: [], header: { version: SESSION_FORMAT_VERSION, id, createdAt: 0, cwd, isSeeded: false },
   })
   const unsupported = (): never => { throw new Error('this test Agent does not support Inbox mutations') }
   return {
@@ -100,14 +101,16 @@ beforeEach(async () => {
 
   ctx = new Context()
   provideWorkingDirectoryFixture(ctx, root)
+  await ctx.plugin(MemorySessionDataService)
+  await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeToolExecutor)
+  await ctx.plugin(NativeToolRegistry)
   await ctx.plugin(LocalFileSystem, { cwd: root })
   await ctx.plugin(FsPolicy)
   await ctx.plugin(ToolFs)
 
-  const key = standInAgent(brandString<SessionId>(session), root)
+  const key = await standInAgent(brandString<SessionId>(session), root)
   let minted: Scope | undefined
   await ctx.plugin(Object.assign(
     (inner: Context) => { minted = createScope(inner, key) },

@@ -1,7 +1,7 @@
 /** Attachment error and limit copy owned by the conversation input flow. */
 
 import type { ImageAttachmentLimits } from '@knyazevai/dsh-attachment'
-import type { Translate } from '@knyazevai/dsh-client-ui-slots'
+import type { Translate } from '@knyazevai/dsh-client-ui-slots/client'
 import type { ConversationKey } from './locales.ts'
 
 /**

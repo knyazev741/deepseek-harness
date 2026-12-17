@@ -30,6 +30,8 @@ kind: "package-group"
 | [`tool-schedule/`](tool-schedule/README.zh.md) | 基于宿主 `ctx.schedule` 服务的 preset 级 `schedule_create`、`schedule_list`、`schedule_view` 和 `schedule_edit` 工具 |
 | [`wake-scheduler/`](wake-scheduler/README.zh.md) | 由 agent 设置的持久唤醒计划：`wake_schedule_set`、`wake_schedule_status` 与 `wake_schedule_cancel` 为调用方会话设定定时器，并提供可选的 profile 配置回退；交付仅限会话本地且跨重启保留 |
 
+插件可以通过 [Schedule 服务](schedule/README.zh.md#source-delivery)提交普通 Source 实例产生的观测。
+
 -----
 
 <a id="related-documentation"></a>

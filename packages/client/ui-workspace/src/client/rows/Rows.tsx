@@ -10,20 +10,20 @@
  * hover cards are suppressed while their menu is open.
  */
 import type { WorkspaceSessionRowContext } from '../contract/contributions.ts'
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useId, useRef, type MouseEvent } from 'react'
 import clsx from 'clsx'
-import type { PropsRenderSlots } from '@knyazevai/dsh-client-ui-slots'
+import type { PropsRenderSlots } from '@knyazevai/dsh-client-ui-slots/client'
 import {
   HoverCard, IconArchiveOutlineRegular, MarqueeText,
   IconFolderCloseRegular, IconFolderOpenRegular,
   IconNewChatOutlineRegular, IconPinFillRegular,
   IconTriangleRightFillRegular, IconUnarchiveOutlineRegular, relativeTime, StateDot, Tooltip, useHoverMarquee, useRowDragPreview,
-} from '@knyazevai/dsh-client-ui-primitives'
+} from '@knyazevai/dsh-client-ui-primitives/client'
 import type { ShortcutCatalogEntry } from '@knyazevai/dsh-client-shortcuts/client'
-import type { StateDotState } from '@knyazevai/dsh-client-ui-primitives'
+import type { StateDotState } from '@knyazevai/dsh-client-ui-primitives/client'
 import { abbreviateHomePath } from '@knyazevai/dsh-util-workspace-path'
 import type { WorkspaceId } from '@knyazevai/dsh-api-workspace-controller/client'
-import type { WorkspaceBrowserProps } from '../contract/slots.ts'
+import type { SessionDragType, WorkspaceBrowserProps } from '../contract/slots.ts'
 import type { GroupNode, SearchResultNode, SessionNode } from '../tree.ts'
 import css from './Rows.module.css'
 
@@ -33,6 +33,9 @@ const DRAG_PREVIEW_PROPERTIES = [
   '--dsh-sidebar-label-gap',
   '--dsh-sidebar-paint-inset',
 ] as const
+
+/** Drag data type carrying a dragged Session row's id. */
+const SESSION_DRAG_TYPE: SessionDragType = 'application/x-dsh-session'
 
 /** The standard locale seat, prop-passed from the browser root. */
 type RowTranslate = WorkspaceBrowserProps['t']
@@ -112,7 +115,11 @@ export interface RowDragProps {
   /** Report the hovered half while a compatible drag passes over this row. */
   hover: (half: 'before' | 'after') => void
   drop: (half: 'before' | 'after') => void
-  end: () => void
+  /**
+   * End the drag.
+   * @param claimed - another drop target accepted the Session as a copy; the owner discards the insert marker.
+   */
+  end: (claimed: boolean) => void
 }
 
 /** Drag lifecycle owned by a workspace row; its enclosing group owns hit testing. */
@@ -139,7 +146,7 @@ type ProjectRowItemProps = {
   /** Host account home; POSIX home-rooted hover paths display as `~`. */
   home?: string | undefined
   t: RowTranslate
-} & Pick<WorkspaceBrowserProps, 'useWorkspaceAccess' | 'renderFactorySlot' | 'useContextMenuTarget' | 'useContextMenu'>
+} & Pick<WorkspaceBrowserProps, 'useWorkspaceAccess' | 'renderFactorySlot' | 'useContextMenuOpener' | 'useContextMenu'>
 
 /** The header actions one row offers; an absent create offers no New Session button. */
 interface ProjectRowActions {
@@ -189,7 +196,7 @@ function WorkspaceProjectRow({ workspaceId, ...props }: ProjectRowItemProps & { 
 
 function ProjectRow({
   group, containsCurrentDescendant = false, onToggle, drag: offeredDrag, home, newShortcut, t, actions,
-  renderFactorySlot, useContextMenuTarget, useContextMenu,
+  renderFactorySlot, useContextMenuOpener, useContextMenu,
 }: Omit<ProjectRowItemProps, 'onCreate'> & { actions: ProjectRowActions }) {
   const { getTriggerProps } = useContextMenu()
   const drag = actions.reorder ? offeredDrag : undefined
@@ -198,7 +205,10 @@ function ProjectRow({
   // The ungrouped bucket has no workspace title: its label is dictionary copy.
   const label = row.workspaceId === undefined ? t('group.ungrouped') : row.label
   const active = containsCurrentDescendant || (group.expanded && group.containsCurrent)
-  const menuOpen = useContextMenuTarget(target => target?.kind === 'workspace' && target.value.workspaceId === row.workspaceId)
+  // The row's gesture and its button share one opener id, so a menu for the
+  // same Workspace opened elsewhere leaves this row unchanged.
+  const menuOpener = useId()
+  const menuOpen = useContextMenuOpener(opener => opener === menuOpener)
   const dragPreview = useRowDragPreview(css.dragPreview as string, DRAG_PREVIEW_PROPERTIES)
   const workspaceMenuTarget = row.workspaceId !== undefined && row.cwd !== undefined
     ? { workspaceId: row.workspaceId, path: row.cwd } : undefined
@@ -209,7 +219,9 @@ function ProjectRow({
       role="treeitem"
       aria-expanded={row.expanded}
       onClick={onToggle}
-      {...getTriggerProps(workspaceMenuTarget === undefined ? undefined : { kind: 'workspace', value: { ...workspaceMenuTarget, displayTitle: label } })}
+      {...getTriggerProps(workspaceMenuTarget === undefined
+        ? undefined
+        : { kind: 'workspace', value: { ...workspaceMenuTarget, displayTitle: label } }, undefined, menuOpener)}
       draggable={drag !== undefined}
       onDragStart={drag === undefined
         ? undefined
@@ -235,7 +247,8 @@ function ProjectRow({
           renderFactorySlot('contextMenu.button', {
             target: { kind: 'workspace', value: { ...workspaceMenuTarget, displayTitle: label } },
             label: t('actions.workspace.aria', { name: label }),
-            className: css.iconButton,
+            size: 'row',
+            opener: menuOpener,
           })
         )}
         {create !== undefined && (
@@ -500,7 +513,7 @@ export function SearchResultItem({
  * @param props.renderSlot - child-seat renderer for the row's action lists
  * (`sidebar.workspaces.session.menu.item` / `sidebar.workspaces.session.row.action`),
  * its leading and trailing decorations, and its hover-card section.
- * @param props.onReveal - scroll this row into view after search navigation, then acknowledge it.
+ * @param props.onReveal - scroll the given row into view after search navigation, then acknowledge it.
  * @param props.drag - optional row-drag target wiring; blank rows, and rows whose access excludes
  * `workspace/insertSessionBefore`, cannot start a drag.
  * @param props.home - host account home for POSIX hover-path abbreviation.
@@ -510,12 +523,12 @@ export function SearchResultItem({
  * @returns the session row.
  */
 export function SessionNodeItem({
-  node, currentId, now, onOpen, onRenameRequest, renderSlot, renderFactorySlot, useContextMenuTarget,
+  node, currentId, now, onOpen, onRenameRequest, renderSlot, renderFactorySlot, useContextMenuOpener,
   useContextMenu, onReveal, drag, home, useSessionAccess, rowContext, flat = false, t,
 }: {
   useContextMenu: WorkspaceBrowserProps['useContextMenu']
   renderFactorySlot: WorkspaceBrowserProps['renderFactorySlot']
-  useContextMenuTarget: WorkspaceBrowserProps['useContextMenuTarget']
+  useContextMenuOpener: WorkspaceBrowserProps['useContextMenuOpener']
   node: SessionNode
   rowContext?: WorkspaceSessionRowContext | undefined
   flat?: boolean | undefined
@@ -524,8 +537,8 @@ export function SessionNodeItem({
   onOpen: (id: SessionNode['id']) => void
   /** Open the rename dialog from a title double-click (id + current title); see the function JSDoc for the press precondition. */
   onRenameRequest: (id: SessionNode['id'], currentTitle: string) => void
-  /** Scroll this row into view after search navigation, then acknowledge it. */
-  onReveal?: (() => void) | undefined
+  /** Scroll this row into view after search navigation, then acknowledge it; the row passes itself back. */
+  onReveal?: ((node: SessionNode) => void) | undefined
   /** Present on reorderable-list rows so every row can remain a drop target. */
   drag?: RowDragProps | undefined
   /** Host account home; POSIX home-rooted hover paths display as `~`. */
@@ -551,13 +564,17 @@ export function SessionNodeItem({
   // their drop targets to fellow pinned rows.
   const renamable = useSessionAccess(node.id, 'session/rename')
   const reorderable = useSessionAccess(node.id, 'workspace/insertSessionBefore')
-  const draggable = drag !== undefined && reorderable && !row.blank && !row.archived
-  const menuOpen = useContextMenuTarget(target => target?.kind === 'session' && target.value.sessionId === node.id)
+  const draggable = !row.blank && !row.archived
+  const reorderDraggable = draggable && drag !== undefined && reorderable
+  // The row's gesture and its button share one opener id, so the conversation
+  // title's menu for the same Session leaves this row unchanged.
+  const menuOpener = useId()
+  const menuOpen = useContextMenuOpener(opener => opener === menuOpener)
   const dragPreview = useRowDragPreview(css.dragPreview as string, DRAG_PREVIEW_PROPERTIES)
   const rowRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLSpanElement>(null)
-  // On macOS the click that activates the window is not delivered, but the
-  // next click arrives with detail 2 and fires dblclick, so rename requires a
+  // A browser or desktop shell may withhold the click that activates the window, and the next
+  // click then arrives with detail 2 and fires dblclick, so rename requires a
   // detail-1 press on this title since the window last lost focus.
   const renameArmed = useRef(false)
   const disarmRename = useRef(() => { renameArmed.current = false }).current
@@ -565,8 +582,20 @@ export function SessionNodeItem({
   useEffect(() => {
     if (onReveal === undefined) return
     rowRef.current?.scrollIntoView({ block: 'nearest' })
-    onReveal()
-  }, [onReveal])
+    onReveal(node)
+  }, [node, onReveal])
+  const armRename = useCallback((e: MouseEvent<HTMLSpanElement>): void => {
+    if (e.detail !== 1) return
+    renameArmed.current = true
+    // One shared function and options: repeated presses add one listener.
+    window.addEventListener('blur', disarmRename, { once: true })
+  }, [disarmRename])
+  const requestRename = useCallback((e: MouseEvent<HTMLSpanElement>): void => {
+    e.stopPropagation()
+    if (!renameArmed.current) return
+    renameArmed.current = false
+    onRenameRequest(node.id, row.title)
+  }, [node.id, onRenameRequest, row.title])
   const ownRow = (
     <div
       ref={rowRef}
@@ -587,19 +616,22 @@ export function SessionNodeItem({
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
         event.preventDefault()
         onOpen(node.id)
-      } })}
+      } }, menuOpener)}
       onPointerEnter={marquee.onPointerEnter}
       onPointerLeave={marquee.onPointerLeave}
       draggable={draggable}
       onDragStart={!draggable
         ? undefined
         : (e) => {
-          e.dataTransfer.effectAllowed = 'move'
-          e.dataTransfer.setData('text/plain', node.id)
-          drag.start()
+          e.dataTransfer.effectAllowed = reorderDraggable ? 'copyMove' : 'copy'
+          e.dataTransfer.setData(SESSION_DRAG_TYPE, node.id)
+          if (reorderDraggable) {
+            e.dataTransfer.setData('text/plain', node.id)
+            drag.start()
+          }
           dragPreview.start(e)
         }}
-      onDragEnd={() => { if (dragPreview.clear()) drag?.end() }}
+      onDragEnd={(e) => { if (dragPreview.clear()) drag?.end(e.dataTransfer.dropEffect === 'copy') }}
       onDragOver={drag === undefined
         ? undefined
         : (e) => {
@@ -629,20 +661,8 @@ export function SessionNodeItem({
       <MarqueeText
         ref={titleRef}
         className={css.title}
-        onMouseDown={(e) => {
-          if (e.detail !== 1) return
-          renameArmed.current = true
-          // One shared function and options: repeated presses add one listener.
-          window.addEventListener('blur', disarmRename, { once: true })
-        }}
-        onDoubleClick={row.blank || !renamable
-          ? undefined
-          : (e) => {
-            e.stopPropagation()
-            if (!renameArmed.current) return
-            renameArmed.current = false
-            onRenameRequest(node.id, row.title)
-          }}
+        onMouseDown={armRename}
+        onDoubleClick={row.blank || !renamable ? undefined : requestRename}
       >
         {title}
       </MarqueeText>
@@ -669,7 +689,8 @@ export function SessionNodeItem({
           {renderFactorySlot('contextMenu.button', {
             target: { kind: 'session', value: { sessionId: node.id, displayTitle: row.title } },
             label: t('actions.session.aria', { name: title }),
-            className: css.iconButton,
+            size: 'row',
+            opener: menuOpener,
           })}
           <span className={css.rowQuickActions}>
             {renderSlot('sidebar.workspaces.session.row.action', { sessionId: node.id, displayTitle: row.title })}

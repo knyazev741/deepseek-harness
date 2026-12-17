@@ -12,10 +12,12 @@ Run `pnpm run gen-cli-help` to regenerate; run `pnpm run verify-cli-help` to che
 - [`dsh`](#dsh)
 - [`dsh plugin`](#dsh-plugin)
 - [`dsh acp`](#dsh-acp)
+- [`dsh cua-mcp`](#dsh-cua-mcp)
 - [`dsh fork-headless`](#dsh-fork-headless)
 - [`dsh fork-web`](#dsh-fork-web)
 - [`dsh sdk`](#dsh-sdk)
 - [`dsh sdk-minimal`](#dsh-sdk-minimal)
+- [`dsh sdk-preset`](#dsh-sdk-preset)
 
 <a id="dsh"></a>
 ## `dsh`
@@ -94,6 +96,26 @@ Options:
 
 Example:
   dsh --profile acp     serve ACP until the client disconnects
+
+```
+
+<a id="dsh-cua-mcp"></a>
+## `dsh cua-mcp`
+
+Invocations: `dsh cua-mcp --help`, `dsh --profile cua-mcp --help`
+
+```text
+Usage: dsh --profile cua-mcp [options]
+
+Serve DeepSeek Harness Computer Use to an MCP client over stdio.
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  dsh --profile cua-mcp                          serve one MCP client until it closes stdin
+  DSH_CUA_CONSENT=allow dsh --profile cua-mcp    grant application access without a human
+  DSH_CUA_WORKSPACE=/work dsh --profile cua-mcp  start programs in /work and let them write there
 
 ```
 
@@ -209,5 +231,23 @@ Options:
 
 Example:
   dsh --profile sdk-minimal     serve one SDK runtime until its client disconnects
+
+```
+
+<a id="dsh-sdk-preset"></a>
+## `dsh sdk-preset`
+
+Invocations: `dsh sdk-preset --help`, `dsh --profile sdk-preset --help`
+
+```text
+Usage: dsh --profile sdk-preset [options]
+
+Serve DeepSeek Harness SDK clients over stdio JSON-RPC.
+
+Options:
+  -h, --help  show this help
+
+Example:
+  dsh --profile sdk-preset     serve one SDK runtime until its client disconnects
 
 ```

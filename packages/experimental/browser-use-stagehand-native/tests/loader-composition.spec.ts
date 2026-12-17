@@ -1,6 +1,6 @@
 /** A real Loader and AgentLoop exercise independently configured browser inference and durable screenshots. */
 
-import * as NativeToolExecutor from '@knyazevai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@knyazevai/dsh-tool-registry-native'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -16,7 +16,9 @@ import LocalAttachmentStore from '@knyazevai/dsh-attachment-local'
 import { brandString } from '@knyazevai/dsh-brand'
 import LlmRuntime, { LlmAdapter, type ToolCallId, createUserMessage } from '@knyazevai/dsh-llm'
 import type { GenerateOptions, LlmResolvedModelInfo, StreamChunk } from '@knyazevai/dsh-llm'
-import SessionStore, { type SessionId } from '@knyazevai/dsh-session'
+import { type SessionId } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import SystemPrompt from '@knyazevai/dsh-system-prompt'
 import ToolRuntime from '@knyazevai/dsh-tools'
@@ -78,12 +80,13 @@ it('loads browser tools from cordis.yml, logs browser results, and admits the sc
   root = await mkdtemp(join(tmpdir(), 'dsh-stagehand-composition-'))
   const modules = new Map<string, unknown>([
     ['@knyazevai/dsh-llm', LlmRuntime],
-    ['@knyazevai/dsh-session', SessionStore],
+    ['@knyazevai/dsh-session-store', SessionStore],
+    ['@knyazevai/dsh-session-data-persisted', PersistedSessionDataService],
     ['@knyazevai/dsh-session-projection', SessionProjectionRegistry],
 
     ['@knyazevai/dsh-system-prompt', SystemPrompt],
     ['@knyazevai/dsh-tools', ToolRuntime],
-    ['@knyazevai/dsh-tool-executor-native', NativeToolExecutor],
+    ['@knyazevai/dsh-tool-registry-native', NativeToolRegistry],
     ['@knyazevai/dsh-agent', AgentRegistry],
     ['@knyazevai/dsh-agent-loop', AgentLoop],
     ['@knyazevai/dsh-attachment-local', LocalAttachmentStore],

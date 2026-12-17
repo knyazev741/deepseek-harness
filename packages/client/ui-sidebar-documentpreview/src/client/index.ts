@@ -21,10 +21,12 @@ import type {} from '@knyazevai/dsh-client-ui-sidebar-right/client'
 import type {} from '@knyazevai/dsh-api-gateway/client'
 import type {} from '@knyazevai/dsh-api-workspace-files/remote'
 import type { WorkspaceFileParams } from '@knyazevai/dsh-api-workspace-files/client'
+import { SummaryPreview, SummaryTitle } from './SummaryPreview.tsx'
 import { TextPreview } from './TextPreview.tsx'
 import type { TextPreviewInjected } from './TextPreview.tsx'
 import { TextTitle } from './TextTitle.tsx'
 import { TEXTPREVIEW_ID, textDefinition } from './definition.ts'
+import { FILES_PAGE_KIND } from './directory-handoff.ts'
 import { textFace } from './face.ts'
 import { createReadPage } from './rpc.ts'
 import { createTextStore } from './store.ts'
@@ -37,6 +39,7 @@ import { apply as registerHtml } from './html/index.ts'
 import { apply as registerImage } from './image/index.ts'
 import { apply as registerPdf } from './pdf/index.ts'
 import { apply as registerCode } from './code/index.ts'
+import { apply as registerSource } from './source/index.ts'
 import { apply as registerOffice } from './office/index.ts'
 import { apply as registerExcel } from './excel/index.ts'
 import type { SyncedConfig } from '@knyazevai/dsh-client-config/types'
@@ -51,7 +54,7 @@ export type { TextPreviewProps } from './TextPreview.tsx'
 export type { TextInjected } from './face.ts'
 export type { ReadDocumentBytes, DocumentFileBytes, ReadWorkspaceFilePage, SessionFile, WorkspaceFilesReadRemote } from './rpc.ts'
 export type { TextPage, TextState, TextStore, TextTabState } from './store.ts'
-export type { DocumentContent, DocumentPreviewProps, DocumentTextPage } from './document/contract.ts'
+export type { DocumentContent, DocumentPreviewProps, DocumentScrollNavigation, DocumentTextPage } from './document/contract.ts'
 export type { DocumentLoadMode, DocumentPreviewDefinition } from './document/registry.ts'
 
 declare module '@deepseek-ai/cordis' {
@@ -69,9 +72,14 @@ declare module '@knyazevai/dsh-client-ui-sidebar-right/client' {
     /** File line navigation supported by the text preview. */
     file: WorkspaceFileParams
   }
+
+  interface SidebarRightTabParamsMap {
+    /** Transient Markdown supplied when a compaction row is opened. */
+    'compaction-summary': { readonly summaryMarkdown: string }
+  }
 }
 
-declare module '@knyazevai/dsh-client-ui-slots' {
+declare module '@knyazevai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** Text-preview progress, paging, change, control, and failure lines. */
     sidebarDocumentPreview: import('./locales.ts').SidebarDocumentPreviewKey
@@ -103,6 +111,11 @@ export function apply(ctx: ClientContext, config: SyncedConfig<DocumentPreviewCo
     ctx.resources,
   )
   const source = { getSnapshot: previews.getSnapshot, subscribe: previews.subscribe }
+  const directorySource = {
+    getSnapshot: () => ctx.sidebarRightTabs.get(FILES_PAGE_KIND) !== undefined,
+    subscribe: (listener: () => void) => ctx.sidebarRightTabs.subscribe(listener),
+  }
+  const hooks = { documentPreviews: source, directoryPreviews: directorySource }
   ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register(
     {
       name: 'sidebar.right.pane.tab', key: TEXTPREVIEW_ID, locale: NS, store,
@@ -114,7 +127,7 @@ export function apply(ctx: ClientContext, config: SyncedConfig<DocumentPreviewCo
       },
       inject: (sessionId, actions): TextPreviewInjected => ({
         ...face(sessionId, actions),
-        hooks: { documentPreviews: source },
+        hooks,
       }),
     },
     TextPreview,
@@ -131,4 +144,19 @@ export function apply(ctx: ClientContext, config: SyncedConfig<DocumentPreviewCo
   registerOffice(ctx, config.office.get() ?? OFFICE_DEFAULTS)
   registerExcel(ctx, config.excel.get() ?? EXCEL_DEFAULTS)
   registerCode(ctx)
+  registerSource(ctx, config.newFilePreview)
+  const summaryId = '@knyazevai/dsh-client-ui-sidebar-documentpreview/compaction'
+  const t = ctx.locale.bind('documentMarkdown')
+  ctx.effect(() => ctx.sidebarRightTabs.register({
+    id: summaryId, kind: 'compaction-summary',
+    priority: 'builtin', title: () => t('summary.title'),
+  }), 'ui-sidebar-documentpreview: compaction summaries')
+  ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
+    name: 'sidebar.right.pane.tab', key: summaryId, locale: 'documentMarkdown',
+  }, SummaryPreview)), 'ui-sidebar-documentpreview: summary body')
+  ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
+    name: 'sidebar.right.pane.tab.title', key: summaryId, locale: 'documentMarkdown',
+  }, SummaryTitle)), 'ui-sidebar-documentpreview: summary title')
 }
+
+export type { OfficeBodyProps } from './office/OfficeBody.tsx'

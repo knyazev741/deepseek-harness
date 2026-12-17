@@ -1,6 +1,6 @@
 /** Menu reservations contributed by the product's shortcut reference integration. */
 import type { ShortcutFixedCommand, ShortcutCommandId } from '@knyazevai/dsh-client-shortcuts/client'
-import type { PropsLocale } from '@knyazevai/dsh-client-ui-slots'
+import type { PropsLocale } from '@knyazevai/dsh-client-ui-slots/client'
 
 /**
  * Describe shared menu actions for display and conflict checking.

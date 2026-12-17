@@ -7,10 +7,13 @@ import { monitorEventLoopDelay, performance } from 'node:perf_hooks'
 import { scheduler, setTimeout as delay } from 'node:timers/promises'
 import { Context } from '@deepseek-ai/cordis'
 import AgentRegistry from '@knyazevai/dsh-agent'
+import { createLiveSession } from '@knyazevai/dsh-agent-loop-testkit'
 import RemoteAccessService from '@knyazevai/dsh-api-remote-access'
 import type SessionController from '@knyazevai/dsh-api-session-controller'
 import { brandString } from '@knyazevai/dsh-brand'
-import SessionStore, { SESSION_FORMAT_VERSION, type SessionId, SessionLogOffset, type SessionHeader } from '@knyazevai/dsh-session'
+import { SESSION_FORMAT_VERSION, type SessionId, SessionLogOffset, type SessionHeader } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import * as JsonlSessionPersistence from '@knyazevai/dsh-session-persistence-jsonl'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import SessionProjectionCache, { projectionCacheDomainSpec } from '@knyazevai/dsh-session-projection-cache'
@@ -171,6 +174,7 @@ async function seed(root: string, workload: typeof WORKLOADS[keyof typeof WORKLO
 
 async function mountHost(ctx: Context, root: string, workload: typeof WORKLOADS[keyof typeof WORKLOADS], observation: ViewObservation, listWorkSliceMs?: number): Promise<SessionController> {
   await ctx.plugin(SessionStore)
+  await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
   await ctx.sessionProjections.register({
@@ -189,7 +193,7 @@ async function mountHost(ctx: Context, root: string, workload: typeof WORKLOADS[
   if (workload.live) {
     for (let ordinal = 0; ordinal < workload.sessions; ordinal++) {
       const header = headerOf(ordinal)
-      ctx.sessions.create(header.id, { meta: header })
+      await createLiveSession(ctx, { id: header.id, meta: header })
     }
   }
   await ctx.plugin(JsonlSessionPersistence, { root: join(root, 'sessions'), compression: 'zstd' })
@@ -207,7 +211,7 @@ async function mountHost(ctx: Context, root: string, workload: typeof WORKLOADS[
   ctx.provide('agentDefaultModel', { currentSelection: () => ({ provider: 'synthetic', model: 'generated-model' }) } as never)
   ctx.provide('workspaceRegistry', { list: () => [], archivedSessionIds: [] } as never)
   new RemoteAccessService(ctx)
-  return createBenchmarkSessionController(ctx, { nativeOpen: false, ...(listWorkSliceMs === undefined ? {} : { listWorkSliceMs }) })
+  return createBenchmarkSessionController(ctx, listWorkSliceMs === undefined ? {} : { listWorkSliceMs })
 }
 
 async function memory(): Promise<Memory> {

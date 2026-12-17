@@ -1,13 +1,16 @@
 import { Context } from '@deepseek-ai/cordis'
 import AgentRegistry from '@knyazevai/dsh-agent'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
-import { provideWorkingDirectoryFixture } from '@knyazevai/dsh-agent-loop-testkit'
+import { createLiveSession, provideWorkingDirectoryFixture, registerTestAgent } from '@knyazevai/dsh-agent-loop-testkit'
 import type { Agent } from '@knyazevai/dsh-agent'
-import SessionStore, { SESSION_FORMAT_VERSION, type SessionId, SessionLogOffset } from '@knyazevai/dsh-session'
+import { SESSION_FORMAT_VERSION, type SessionId, SessionLogOffset } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
 import { SessionQueryError, type SessionObservation } from '@knyazevai/dsh-session-query'
 import type {} from '@knyazevai/dsh-skill'
 import { describe, expect, it, vi } from 'vitest'
 import { SessionSkillCatalog } from '../src/skill-catalog.ts'
+import { observationData } from './test-remote.ts'
 import { brandString } from '@knyazevai/dsh-brand'
 
 function observation(
@@ -15,20 +18,23 @@ function observation(
   options: { readonly cwd?: string; readonly workingDirectory?: string | null; readonly agentPreset?: string } = {},
 ): SessionObservation {
   const events = Object.freeze([])
+  const header = {
+    version: SESSION_FORMAT_VERSION,
+    id: sessionId,
+    createdAt: 1,
+    isSeeded: false,
+    ...options.cwd === undefined ? {} : { cwd: options.cwd },
+  } as const
   const lease = (): SessionObservation => ({
     source: 'live',
-    header: {
-      version: SESSION_FORMAT_VERSION,
-      id: sessionId,
-      createdAt: 1,
-      isSeeded: false,
-      ...options.cwd === undefined ? {} : { cwd: options.cwd },
-    },
+    header,
+    ...observationData(header),
     events,
     inheritedEventCount: SessionLogOffset(0),
     cursor: -1,
     projections: {
       asOfSeq: -1,
+      meta: {},
       values: {
         ...options.agentPreset === undefined ? {} : { agentPreset: options.agentPreset },
         ...options.workingDirectory === undefined ? {} : { workingDirectory: options.workingDirectory },
@@ -43,6 +49,7 @@ function observation(
 async function context(): Promise<Context> {
   const ctx = new Context()
   await ctx.plugin(SessionStore)
+  await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
   provideWorkingDirectoryFixture(ctx, '/catalog/default')
@@ -125,9 +132,9 @@ describe('SessionSkillCatalog', () => {
   it('uses a live Agent to address a preset-owned registry', async () => {
     const ctx = await context()
     const sessionId = brandString<SessionId>('live-skills')
-    const session = ctx.sessions.create(sessionId, { meta: { cwd: '/live/project' } })
+    const session = await createLiveSession(ctx, { id: sessionId, meta: { cwd: '/live/project' } })
     const agent = { id: sessionId, session, status: 'idle', ctx } as Agent
-    await ctx.agents.register(agent)
+    await registerTestAgent(ctx, agent)
     const ensureDirectory = vi.spyOn(ctx.workingDirectory, 'ensure').mockResolvedValue('/live/current')
     ctx.provide('sessionQuery', {
       observeSession: () => Promise.resolve(observation(sessionId, { cwd: '/live/project' })),

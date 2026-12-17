@@ -9,38 +9,38 @@
   en: f5169d20bd458c9f
   zh: 56ce748bfde80ea9
 /knyazevai-dsh-ptc-runtime-node/summary:
-  en: 7f80d74a7f87eb05
-  zh: 6aa31b97ac920ca6
+  en: e3350a3c7cde1663
+  zh: 2850eec5715e6f80
 /knyazevai-dsh-ptc-runtime-node/table-of-contents:
   en: d152484eb41ac6b4
   zh: 725b47765ee8f30b
 /knyazevai-dsh-ptc-runtime-node/use-this-package:
-  en: 70e83ccdf8159a10
-  zh: 8282f1da5e844426
+  en: bcf2259d73b03b1c
+  zh: a91f2350dbe6bee9
 /knyazevai-dsh-ptc-runtime-node/use-this-package/configuration:
-  en: 78e5abf39607557d
-  zh: 4fd1f80525e69db2
+  en: 1ca222e6a329f305
+  zh: 30063145d325bbf7
 /knyazevai-dsh-ptc-runtime-node/use-this-package/execution-and-results:
   en: e4c2a44c600693e9
   zh: d4690975a3f95b14
 /knyazevai-dsh-ptc-runtime-node/use-this-package/in-memory-modes:
-  en: 559600dad7091ad5
-  zh: ef827ac4ca9f71ee
+  en: acb48201d6d9ac83
+  zh: e70c299a51ab8d28
 /knyazevai-dsh-ptc-runtime-node/use-this-package/deadlines-and-cancellation:
-  en: d383ec7aeab8afec
-  zh: 7c9c49e205fbbcd8
+  en: b8c6906b0513453a
+  zh: 41f40a63cf1ae9b9
 /knyazevai-dsh-ptc-runtime-node/use-this-package/failures:
   en: e1bd21b71247a198
   zh: f479995b244c6715
 /knyazevai-dsh-ptc-runtime-node/understand-the-implementation:
-  en: e8a08aa2481e7b3e
-  zh: eb1eed80b2bcc9b3
+  en: 179d5b6d03964253
+  zh: b674b3531a5f9c3a
 /knyazevai-dsh-ptc-runtime-node/understand-the-implementation/launch-and-control:
   en: 5c93014a885ed89e
   zh: 21daedcd9de8cd7f
 /knyazevai-dsh-ptc-runtime-node/understand-the-implementation/source-and-built-bootstraps:
-  en: 20782961844b4192
-  zh: 2e7e592b38bf8449
+  en: cc2491a6f2fd2d22
+  zh: 2eb456563fb83c95
 /knyazevai-dsh-ptc-runtime-node/understand-the-implementation/runner-import-handling:
   en: ccde763016c0e039
   zh: fd881e88391a9d90
@@ -48,17 +48,17 @@
   en: 287412993ada4d41
   zh: bb5ee33f715f32e5
 /knyazevai-dsh-ptc-runtime-node/further-exploration:
-  en: ac2e2ae13d3f1394
-  zh: 5d08b9c658fcf83a
+  en: 0a06768617d335c3
+  zh: f7bd296cc71e4255
 /knyazevai-dsh-ptc-runtime-node/model-experience:
-  en: 4e89db2b3ccd585a
-  zh: 461b5e1e9caaf959
+  en: 73034e8e6251b896
+  zh: 6fef6fb21ef0efc9
 /knyazevai-dsh-ptc-runtime-node/model-experience/kv-cache-effect:
   en: 40294c1c31b74824
   zh: d91e7b78c0619c7e
 /knyazevai-dsh-ptc-runtime-node/known-limitations-and-deferred-work:
-  en: 66d2a67411aecb34
-  zh: 9ccb065e98f432b5
+  en: d3063dffa37bdccf
+  zh: 65b98313a82f2db8
 /knyazevai-dsh-ptc-runtime-node/known-limitations-and-deferred-work/dev-note:
-  en: 6373aba4e08f7205
-  zh: 2a8c33d1f2839df4
+  en: c79dc46f0365fa7f
+  zh: 82c5818aee6d783d

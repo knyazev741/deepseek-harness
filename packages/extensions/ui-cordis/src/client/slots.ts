@@ -1,7 +1,7 @@
 /** Injected faces and the Package-owned `tool.view.cordis` slot declaration. */
 
 import type { SessionId } from '@knyazevai/dsh-api-remotes/client'
-import type { HostObservable } from '@knyazevai/dsh-client-ui-slots'
+import type { HostObservable } from '@knyazevai/dsh-client-ui-slots/client'
 import type {
   CordisRunActivity, CordisRunFailure, CordisUserRunRequest, DynamicCordisLivePackage,
   DynamicCordisRenderFailure,
@@ -20,7 +20,7 @@ export interface CordisToolViewOwnerProps {
   readonly pluginRunId: CordisDynamicPluginRunId
 }
 
-declare module '@knyazevai/dsh-client-ui-slots' {
+declare module '@knyazevai/dsh-client-ui-slots/client' {
   interface SlotMap {
     /**
      * Interactive Package-owned region rendered inside the latest eligible

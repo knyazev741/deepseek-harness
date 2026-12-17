@@ -17,6 +17,7 @@ it('adds real system metadata to the existing event through Loader and OTLP', as
   await runLoaderSmoke({
     label: 'Desktop environment attributes', tempDirPrefix: 'product-environment-',
     binScript: driver, libBinScript: driver,
+    env: { DSH_TELEMETRY_DISABLED: '', DSH_TELEMETRY_MODE: 'PRODUCT' },
     configPath: resolve(import.meta.dirname, 'fixtures/environment.patch.yml'),
     tsconfigPath: resolve(import.meta.dirname, '../../../../tsconfig.base.json'),
     inspect: async (cwd) => { captured = JSON.parse(await readFile(resolve(cwd, 'captures.json'), 'utf8')) },
@@ -34,7 +35,11 @@ it('adds real system metadata to the existing event through Loader and OTLP', as
     expect(fields).not.toHaveProperty('missing_fields')
     expect(fields.cpu_model?.stringValue).toBeTruthy()
   }
-  if (platform() === 'win32') expect(fields.os_version_full?.stringValue).toMatch(/^\d+\.\d+\.\d+\.\d+$/)
+  if (platform() === 'win32') {
+    expect(fields.os_version?.stringValue).toMatch(/^\d+\.\d+\.\d+\.\d+$/)
+    expect(fields.os_version_full?.stringValue).toMatch(/^\d+\.\d+\.\d+\.\d+$/)
+  }
+  expect(fields.client_type).toEqual({ stringValue: 'desktop' })
   expect(fields.app_version).toEqual({ stringValue: 'synthetic-release' })
   expect(fields).not.toHaveProperty('device_id')
   expect(fields).not.toHaveProperty('user_id')

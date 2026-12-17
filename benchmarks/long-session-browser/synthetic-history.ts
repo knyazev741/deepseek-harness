@@ -1,9 +1,11 @@
 /** Synthetic current-generation history and paced reply for browser measurements. */
+import type { Context } from '@deepseek-ai/cordis'
+import { createUnpublishedSession } from '@knyazevai/dsh-agent-loop-testkit'
 import { brandString } from '@knyazevai/dsh-brand'
 import { createAssistantMessage, createSystemMessage, createUserMessage, createToolResultMessage, type ToolCallId } from '@knyazevai/dsh-llm'
 import type { StreamChunk } from '@knyazevai/dsh-llm'
 import { AssistantStreamAccumulator } from '@knyazevai/dsh-llm/assistant-stream'
-import { Session, type SessionId, SESSION_FORMAT_VERSION } from '@knyazevai/dsh-session'
+import { type SessionId, SESSION_FORMAT_VERSION } from '@knyazevai/dsh-session'
 import type {} from '@knyazevai/dsh-session-title'
 
 /** Closed turns in the browser history workload. */
@@ -21,10 +23,11 @@ export const DELTAS = 120
 export const PACE_MS = 32
 
 /** Create mixed prose, code, reasoning and tool history without reading user data.
+ * @param ctx - benchmark Context with its own MemorySessionDataService mounted.
  * @returns Current Session JSONL accepted by the shared Web seeder.
  */
-export function syntheticHistory(): string {
-  const session = Session.create(brandString<SessionId>(SESSION_ID))
+export async function syntheticHistory(ctx: Context): Promise<string> {
+  const session = await createUnpublishedSession(ctx, { id: brandString<SessionId>(SESSION_ID) })
   for (let turn = 1; turn <= HISTORY_TURNS; turn++) {
     session.append('turn/start', { turn })
     session.append('step/start', { turn, step: 1 })

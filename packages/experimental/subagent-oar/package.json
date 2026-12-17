@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-experimental-subagent-oar",
   "description": "Experimental one-shot subagents through OAR runtimes",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -48,11 +48,12 @@
     "@knyazevai/dsh-timeout": "workspace:*",
     "@knyazevai/dsh-util-values": "workspace:*",
     "@deepseek-ai/schemastery": "workspace:~",
-    "@earendil-works/pi-ai": "^1.3.0",
-    "@earendil-works/pi-coding-agent": "^1.3.0",
+    "@earendil-works/pi-ai": "^1.10.0",
+    "@earendil-works/pi-coding-agent": "^1.10.0",
     "cross-spawn": "^7.0.6",
-    "undici": "8.10.2",
-    "which": "^2.0.2"
+    "undici": "8.12.4",
+    "which": "^2.0.2",
+    "zod": "4.6.6"
   },
   "devDependencies": {
     "@botiverse/oar": "0.67.0",
@@ -72,6 +73,7 @@
     "@knyazevai/dsh-tools": "workspace:*",
     "@knyazevai/dsh-agent-loop-testkit": "workspace:*",
     "@knyazevai/dsh-experimental-tool-subagent-oar": "workspace:*",
-    "@knyazevai/dsh-error": "workspace:*"
+    "@knyazevai/dsh-error": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*"
   }
 }

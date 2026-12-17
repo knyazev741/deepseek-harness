@@ -1,4 +1,4 @@
-import * as NativeToolExecutor from '@knyazevai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@knyazevai/dsh-tool-registry-native'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,7 +11,9 @@ import AgentRegistry from '@knyazevai/dsh-agent'
 import AgentLoop from '@knyazevai/dsh-agent-loop'
 import LlmRuntime, { createUserMessage, LlmAdapter, LlmError, resolveRetryPolicy  } from '@knyazevai/dsh-llm'
 import type { GenerateOptions, ResolvedRetryPolicy, StreamChunk } from '@knyazevai/dsh-llm'
-import SessionStore, { type SessionId } from '@knyazevai/dsh-session'
+import { type SessionId } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import SystemPrompt from '@knyazevai/dsh-system-prompt'
 import ToolRuntime from '@knyazevai/dsh-tools'
@@ -62,12 +64,13 @@ async function loadYaml(lines: readonly string[]): Promise<Context> {
   context.loader.builtins.include = Include
   const modules = new Map<string, unknown>([
     ['@knyazevai/dsh-llm', LlmRuntime],
-    ['@knyazevai/dsh-session', SessionStore],
+    ['@knyazevai/dsh-session-store', SessionStore],
+    ['@knyazevai/dsh-session-data-persisted', PersistedSessionDataService],
     ['@knyazevai/dsh-session-projection', SessionProjectionRegistry],
 
     ['@knyazevai/dsh-system-prompt', SystemPrompt],
     ['@knyazevai/dsh-tools', ToolRuntime],
-    ['@knyazevai/dsh-tool-executor-native', NativeToolExecutor],
+    ['@knyazevai/dsh-tool-registry-native', NativeToolRegistry],
     ['@knyazevai/dsh-agent', AgentRegistry],
     ['@knyazevai/dsh-llm-retry', retry],
     ['@knyazevai/dsh-agent-loop', AgentLoop],
@@ -94,11 +97,12 @@ describe('real Loader composition', () => {
   it('loads provider-supplied policy and records recovery through the shipping loop', { timeout: 60_000 }, async () => {
     const loaded = await loadYaml([
       "- name: '@knyazevai/dsh-llm'",
-      "- name: '@knyazevai/dsh-session'",
+      "- name: '@knyazevai/dsh-session-store'",
+      "- name: '@knyazevai/dsh-session-data-persisted'",
       "- name: '@knyazevai/dsh-session-projection'",
       "- name: '@knyazevai/dsh-system-prompt'",
       "- name: '@knyazevai/dsh-tools'",
-      "- name: '@knyazevai/dsh-tool-executor-native'",
+      "- name: '@knyazevai/dsh-tool-registry-native'",
       "- name: '@knyazevai/dsh-agent'",
       "- name: '@knyazevai/dsh-llm-retry'",
       "- name: '@knyazevai/dsh-agent-loop'",

@@ -5,10 +5,11 @@
 
 import { z } from 'zod'
 import { extractTextContent } from '@knyazevai/dsh-llm/message'
-import { pluginRecordOf, SessionSeq } from '@knyazevai/dsh-session'
+import { SessionSeq } from '@knyazevai/dsh-session'
 import type { SessionEvent, SessionEventMap } from '@knyazevai/dsh-session'
+import { pluginRecordOf } from '@knyazevai/dsh-session-store'
 import type { ProjectionDefinition } from '@knyazevai/dsh-session-projection'
-import type {} from '@knyazevai/dsh-tool-executor-ptc/types'
+import type {} from '@knyazevai/dsh-tool-registry-ptc/types'
 import { assertNever } from '@knyazevai/dsh-util-values'
 import { commandIn, commandOf, pushedBranches, sameChangeRequestUrl } from './commands.ts'
 import type { CommandRules, PushedRef } from './commands.ts'

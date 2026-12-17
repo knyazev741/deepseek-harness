@@ -33,7 +33,7 @@ kind: "package-reference"
 
 功能适配器使用 `ctx.configForms.get(entryId)` 获取该 Host 条目所有编辑器共享的已接受值和写入队列。快照包含解析后的 `value`、继承 `base`、原始 `user`、修订号和可写性。`set` 与 `unset` 提交单个操作，`mutate` 提交一个原子操作列表。暂存编辑器传入编辑前读取的修订号；冲突时保留草稿。清除操作移除覆盖并恢复继承。
 
-配置表单对每个已认证浏览器都通过 Host settings 服务持久化；该策略由[已认证浏览器 Host 偏好笔记](../../../.agents/notes/implemented/bug-fix/2026-09-15-authenticated-browser-host-preferences.zh.md)拥有。写入是否被接受由 `settings.describe.writable` 决定。
+配置表单对每个已认证浏览器都通过 Host settings 服务持久化。写入是否被接受由 `settings.describe.writable` 决定。
 
 ### 跟随被服务的命名空间
 
@@ -45,6 +45,8 @@ kind: "package-reference"
 设置界面会注册进本包声明的 slot 类型。外壳（`sidebar.settings` 占位方、导航、界面框架）位于 ui-settings-general；设置页面（包括插件自己的设置页面）注册 `settings.section` 贡献；由 ui-settings-general 注册的 `settings.section.view` Component Factory 声明该 slot，按调用方传入的 `id` 渲染对应条目，并传入调用方的 `close` 操作，设置与[插件页面](../ui-plugin-manager/README.zh.md#configuration-pages)都经由它渲染；首次使用引导步骤注册 `settings.onboarding`。跨命名空间的表面（schema 内省、已服务命名空间目录、`hasDocument`）通过 `ctx.configForms.describe()` 读同一面镜像。
 
 要自定义页面的导航图标，使用 `ctx.slots.inject('settings.section.icon', ...)`，并以与其 `settings.section` 贡献相同的 `id` 注册图标组件。不匹配的 id 不会渲染，图标的 `label` 选项不会显示。组件接收以像素为单位的 `size` 和 `active`；外壳负责按钮、标签和装饰性图标容器。没有匹配的图标注册时，外壳渲染默认图标。释放图标贡献后恢复该默认图标。
+
+通用设置提供 root 作用域的 `settings.general.group` 列表，注册选项为 `id`、本地化的 `label` 和 `order`。每个分组声明并渲染自己的子列表，命名为 `settings.general.group.<id>.item`；自定义分组通过声明合并把确切的子 key 加入 `SlotMap`。默认「常规」分组保留 `settings.general.item`，兼容已有的增量贡献。分组和设置行均不接收 owner 数据。通过设置行 slot 名称选择已有分组，而不是添加 `groupId` 属性；[ui-settings-general](../ui-settings-general/README.zh.md#the-general-section) 记录内置目标和自定义分组的注册方式。`/client` 入口导出 `SettingsGeneralGroupItemSlot`（六个内置分组设置行 key）、`SettingsGeneralGroupOwnerProps` 和 `SettingsGeneralItemOwnerProps`。
 
 ### 可观察的成功与失败
 

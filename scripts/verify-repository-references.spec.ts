@@ -74,11 +74,11 @@ describe('unique object-name prefix search', () => {
 
 describe('maintained repository reference policy', () => {
   it('ignores wheel byte sizes while checking revisions in uv lockfiles', () => {
-    const commits = new Set(['1234567'])
-    expect(findRepositoryReferences('python/sdk/uv.lock', 'size = 1234567', commits)).toEqual([])
-    expect(findRepositoryReferences('python/sdk/uv.lock', 'rev = "1234567"', commits))
+    expect(findRepositoryReferences('python/sdk/uv.lock', 'size = 1234567', new Set(['1234567']))).toEqual([])
+    const revision = '1234567a'
+    expect(findRepositoryReferences('python/sdk/uv.lock', 'rev = "1234567a"', new Set([revision])))
       .toEqual([{ file: 'python/sdk/uv.lock', line: 1, kind: 'commit-hash' }])
-    expect(findRepositoryReferences('python/sdk/uv.lock', organizationUrl, commits))
+    expect(findRepositoryReferences('python/sdk/uv.lock', organizationUrl, new Set([revision])))
       .toEqual([{ file: 'python/sdk/uv.lock', line: 1, kind: 'organization-url' }])
   })
 

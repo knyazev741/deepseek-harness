@@ -1,6 +1,6 @@
 /** Environment row naming the Session's working folder. */
 import type { ReactNode } from 'react'
-import { IconFolderCloseRegular, Tooltip } from '@knyazevai/dsh-client-ui-primitives'
+import { IconFolderCloseRegular, Tooltip } from '@knyazevai/dsh-client-ui-primitives/client'
 import { abbreviateHomePath, pathPartsOf } from '@knyazevai/dsh-util-workspace-path'
 import type {} from '@knyazevai/dsh-working-directory/types'
 import type { ProjectRowProps } from './slots.ts'

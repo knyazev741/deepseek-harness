@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Workspace UI overlay",
+    "description": "ワークスペース行にソースバッジ、未読マーク、ピン、セッション ID アクションを追加します。"
+  }
+}

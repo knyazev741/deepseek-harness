@@ -1,0 +1,40 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/experimental/exec-host-ssh-config/README.md
+/:
+  en: add8c8147cd521ba
+  zh: 3bb46aeec5e8276d
+/knyazevai-dsh-exec-host-ssh-config:
+  en: 128e4d3d8114db09
+  zh: 6d68a3b58f5cc0f8
+/knyazevai-dsh-exec-host-ssh-config/summary:
+  en: ecf1e087957766c1
+  zh: d717acf3cc0fd976
+/knyazevai-dsh-exec-host-ssh-config/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 48ba698e3bec8c5a
+/knyazevai-dsh-exec-host-ssh-config/use-this-package:
+  en: bbaee0cb37189bf7
+  zh: 08643435dad2b009
+/knyazevai-dsh-exec-host-ssh-config/use-this-package/configuration-changes:
+  en: 77dbfe3ef3705b88
+  zh: eb893768fbaf6eee
+/knyazevai-dsh-exec-host-ssh-config/understand-the-implementation:
+  en: 7054f6f1d90a52b0
+  zh: 28d60a87506e737f
+/knyazevai-dsh-exec-host-ssh-config/further-exploration:
+  en: 2c22a3c5d44f24ce
+  zh: 89dd06f3dfdf84ac
+/knyazevai-dsh-exec-host-ssh-config/model-experience:
+  en: ea5e211e8f220bfd
+  zh: a17e6daff0d4ed2f
+/knyazevai-dsh-exec-host-ssh-config/model-experience/kv-cache-effect:
+  en: 4f912e6f343086de
+  zh: 9ddc299362df3aba
+/knyazevai-dsh-exec-host-ssh-config/known-limitations-and-deferred-work:
+  en: 6302d75eac8d1498
+  zh: 4b75c91b2d791652
+/knyazevai-dsh-exec-host-ssh-config/known-limitations-and-deferred-work/dev-note:
+  en: 3f1aeac35aee7b42
+  zh: b7f53528e9c3a9bd

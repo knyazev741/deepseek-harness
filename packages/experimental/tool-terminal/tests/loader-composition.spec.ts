@@ -1,7 +1,7 @@
 import { executeToolFixture } from '@knyazevai/dsh-tool-testkit'
-import * as NativeToolExecutor from '@knyazevai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@knyazevai/dsh-tool-registry-native'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { unsupportedModel, provideWorkingDirectoryFixture, unsupportedInbox } from '@knyazevai/dsh-agent-loop-testkit'
+import { createDetachedSession, unsupportedModel, provideWorkingDirectoryFixture, unsupportedInbox, registerTestAgent } from '@knyazevai/dsh-agent-loop-testkit'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -11,7 +11,7 @@ import Loader from '@deepseek-ai/cordis-plugin-loader'
 import Include from '@deepseek-ai/cordis-plugin-include'
 import { brandString } from '@knyazevai/dsh-brand'
 import type { ToolCallId } from '@knyazevai/dsh-llm'
-import { Session, type SessionId } from '@knyazevai/dsh-session'
+import { type SessionId } from '@knyazevai/dsh-session'
 import AgentRegistry from '@knyazevai/dsh-agent'
 import type { Agent } from '@knyazevai/dsh-agent'
 import SystemPrompt from '@knyazevai/dsh-system-prompt'
@@ -20,6 +20,7 @@ import TerminalSessionService from '@knyazevai/dsh-terminal'
 import SandboxProvider from '@knyazevai/dsh-sandbox'
 import type { ConfinedArgv, SandboxPolicy } from '@knyazevai/dsh-sandbox'
 import SandboxPolicyService from '@knyazevai/dsh-sandbox-policy'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import LocalSubprocessRuntime from '@knyazevai/dsh-subprocess-local'
 import * as TerminalLocal from '@knyazevai/dsh-terminal-bash'
@@ -44,7 +45,7 @@ class PassthroughSandbox extends SandboxProvider {
 async function agent(ctx: Context): Promise<Agent> {
   const scope = ctx.plugin(() => {})
   const id = brandString<SessionId>('pty-loader-agent')
-  const session = Session.create(id)
+  const session = await createDetachedSession(ctx, { id })
   const value: Agent = {
     id, options: {}, session, model: unsupportedModel(),
     inbox: unsupportedInbox(),
@@ -55,7 +56,7 @@ async function agent(ctx: Context): Promise<Agent> {
     runMaintenance: job => job(new AbortController().signal),
     whenIdle: () => Promise.resolve(),
   }
-  await ctx.agents.register(value)
+  await registerTestAgent(ctx, value)
   return value
 }
 
@@ -73,9 +74,10 @@ suite('terminal real Loader composition through cordis.yml', () => {
       "- name: '@knyazevai/dsh-agent'",
       "- name: '@knyazevai/dsh-system-prompt'",
       "- name: '@knyazevai/dsh-tools'",
-      "- name: '@knyazevai/dsh-tool-executor-native'",
+      "- name: '@knyazevai/dsh-tool-registry-native'",
       "- name: '@knyazevai/dsh-terminal'",
       "- name: '@knyazevai/dsh-test-sandbox'",
+      "- name: '@knyazevai/dsh-session-data-persisted'",
       "- name: '@knyazevai/dsh-session-projection'",
       "- name: '@knyazevai/dsh-sandbox-policy'",
       '  config:',
@@ -104,9 +106,10 @@ suite('terminal real Loader composition through cordis.yml', () => {
       ['@knyazevai/dsh-agent', AgentRegistry],
       ['@knyazevai/dsh-system-prompt', SystemPrompt],
       ['@knyazevai/dsh-tools', ToolRuntime],
-      ['@knyazevai/dsh-tool-executor-native', NativeToolExecutor],
+      ['@knyazevai/dsh-tool-registry-native', NativeToolRegistry],
       ['@knyazevai/dsh-terminal', TerminalSessionService],
       ['@knyazevai/dsh-test-sandbox', PassthroughSandbox],
+      ['@knyazevai/dsh-session-data-persisted', PersistedSessionDataService],
       ['@knyazevai/dsh-session-projection', SessionProjectionRegistry],
       ['@knyazevai/dsh-sandbox-policy', SandboxPolicyService],
       ['@knyazevai/dsh-subprocess-local', LocalSubprocessRuntime],

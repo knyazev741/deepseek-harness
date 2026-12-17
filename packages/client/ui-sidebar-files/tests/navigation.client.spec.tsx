@@ -3,7 +3,7 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createSnapshotStore } from '@knyazevai/dsh-client-store'
 import type { SnapshotStore } from '@knyazevai/dsh-client-store'
-import type { PaneId, TabId } from '@knyazevai/dsh-client-ui-dockkit'
+import type { PaneId, TabId } from '@knyazevai/dsh-client-ui-dockkit/client'
 import type { SidebarRightTabNavigation } from '@knyazevai/dsh-client-ui-sidebar-right/client'
 import type { SessionId } from '@knyazevai/dsh-session/types'
 import { sessionFileAddress } from '@knyazevai/dsh-util-workspace-path'

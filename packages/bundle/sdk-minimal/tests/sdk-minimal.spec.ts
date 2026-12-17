@@ -34,6 +34,7 @@ describe('dsh-sdk-minimal bundle', () => {
       ['attachment-local', '@knyazevai/dsh-attachment-local'],
       ['tool-fs', '@knyazevai/dsh-tool-fs'],
       ['working-directory', '@knyazevai/dsh-working-directory'],
+      ['working-directory-context', '@knyazevai/dsh-working-directory-context'],
       ['session-projection', '@knyazevai/dsh-session-projection'],
       ['token-meter', '@knyazevai/dsh-token-meter'],
       ['compaction-basic', '@knyazevai/dsh-compaction-basic'],
@@ -45,11 +46,11 @@ describe('dsh-sdk-minimal bundle', () => {
       ['terminal-pwsh', '@knyazevai/dsh-terminal-bash'],
       ['timer', '@deepseek-ai/cordis-plugin-timer'],
       ['llm', '@knyazevai/dsh-llm'],
-      ['session', '@knyazevai/dsh-session'],
+      ['session', '@knyazevai/dsh-session-store'],
       ['session-title', '@knyazevai/dsh-session-title'],
       ['system-prompt', '@knyazevai/dsh-system-prompt'],
       ['tools', '@knyazevai/dsh-tools'],
-      ['tool-executor-native', '@knyazevai/dsh-tool-executor-native'],
+      ['tool-registry-native', '@knyazevai/dsh-tool-registry-native'],
       ['mcp-resources', '@knyazevai/dsh-mcp-resources'],
       ['agent', '@knyazevai/dsh-agent'],
       ['llm-retry', '@knyazevai/dsh-llm-retry'],
@@ -58,6 +59,7 @@ describe('dsh-sdk-minimal bundle', () => {
       ['persistent-bash', '@knyazevai/dsh-tool-bash-persistent'],
       ['persistent-pwsh', '@knyazevai/dsh-tool-pwsh-persistent'],
       ['sessions', '@knyazevai/dsh-session-persistence-jsonl'],
+      ['session-data-persisted', '@knyazevai/dsh-session-data-persisted'],
       ['session-checkpoint-policy', '@knyazevai/dsh-session-checkpoint-policy'],
     ])
     expect(rows.find(row => row.id === 'sdk-app-startup')?.config).toEqual({ profile: 'sdk-minimal' })
@@ -75,7 +77,7 @@ describe('dsh-sdk-minimal bundle', () => {
       includeRuntimeContext: false,
       personaPrefix: { __jsExpr: "process.env.DSH_SYSTEM_PROMPT ?? 'You are a helpful software engineer assistant.'" },
     })
-    expect(rows.find(row => row.id === 'agent-loop')?.config).toEqual({ agents: [] })
+    expect(rows.find(row => row.id === 'agent-loop')?.config).toBeUndefined()
     expect(rows.find(row => row.id === 'tool-fs')?.config).toEqual({ read: false, readImage: true, write: false, edit: false })
     expect(rows.find(row => row.id === 'compaction-basic')?.config).toBeUndefined()
     expect(rows.find(row => row.id === 'terminal-bash')).toMatchObject({

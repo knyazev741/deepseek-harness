@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-client-test-runtime",
   "description": "Browser test runtimes: a jsdom slot bench with test-owned Session and Workspace doubles, and a whole-client tier that boots the web roster through the production bootClient over an endpoint-named Remote mock",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -23,6 +23,7 @@
   },
   "license": "MIT",
   "dependencies": {
+    "@tanstack/react-virtual": "3.14.10",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/react": "^16.3.3",
     "vitest": "^4.1.11"
@@ -51,8 +52,8 @@
     "@knyazevai/dsh-session": "workspace:*",
     "@knyazevai/dsh-subagent": "workspace:*",
     "@knyazevai/dsh-typert-protocol": "workspace:*",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "@knyazevai/dsh-client-ui-context-menu": "workspace:*"
   },
   "devDependencies": {
@@ -76,10 +77,12 @@
     "@knyazevai/dsh-client-ui-conversation": "workspace:*",
     "@knyazevai/dsh-client-ui-layout": "workspace:*",
     "@knyazevai/dsh-client-ui-renderer": "workspace:*",
+    "@knyazevai/dsh-client-ui-responsive": "workspace:*",
     "@knyazevai/dsh-client-ui-session": "workspace:*",
     "@knyazevai/dsh-client-ui-session-status": "workspace:*",
     "@knyazevai/dsh-client-ui-settings": "workspace:*",
     "@knyazevai/dsh-client-ui-slots": "workspace:*",
+    "@knyazevai/dsh-client-ui-theme": "workspace:*",
     "@knyazevai/dsh-client-ui-workspace": "workspace:*",
     "@knyazevai/dsh-client-web": "workspace:*",
     "@knyazevai/dsh-remote-mock": "workspace:*",
@@ -88,8 +91,8 @@
     "@knyazevai/dsh-subagent": "workspace:*",
     "@knyazevai/dsh-typert-protocol": "workspace:*",
     "@knyazevai/dsh-web-app": "workspace:*",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "@knyazevai/dsh-client-ui-context-menu": "workspace:*",
     "@knyazevai/dsh-client-config": "workspace:*"
   },

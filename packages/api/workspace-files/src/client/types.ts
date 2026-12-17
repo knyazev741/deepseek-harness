@@ -7,7 +7,7 @@
 import type {} from '@knyazevai/dsh-client-resources/client'
 import type { WorkspaceFileStat } from '../types.ts'
 
-declare module '@knyazevai/dsh-client-ui-slots' {
+declare module '@knyazevai/dsh-client-ui-slots/client' {
   interface ResourceProtocolMap {
     /**
      * One workspace file's metadata, addressed as

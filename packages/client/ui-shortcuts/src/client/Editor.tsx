@@ -1,10 +1,10 @@
 /** Inline physical-key recording and revision-aware command editing. */
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
-import { ShortcutKeys, focusWithoutRing, observeComposition } from '@knyazevai/dsh-client-ui-primitives'
+import { ShortcutKeys, focusWithoutRing, observeComposition } from '@knyazevai/dsh-client-ui-primitives/client'
 import type { ShortcutBinding, ShortcutCommandId, ShortcutEdit, ShortcutRevision } from '@knyazevai/dsh-client-shortcuts/protocol'
 import type { ShortcutCatalogEntry } from '@knyazevai/dsh-client-shortcuts/client'
-import type { InjectFace, PropsLocale } from '@knyazevai/dsh-client-ui-slots'
+import type { InjectFace, PropsLocale } from '@knyazevai/dsh-client-ui-slots/client'
 import type { ReferenceInjected } from './Reference.tsx'
 import { shortcutFailure, shortcutReadFailure } from './feedback.ts'
 import css from './Reference.module.css'

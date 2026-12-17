@@ -20,7 +20,6 @@ import type { AssistantMessage, ContentBlock, TokenUsage } from '@knyazevai/dsh-
 import { brandString } from '@knyazevai/dsh-brand'
 import type { SessionId } from '@knyazevai/dsh-session/types'
 import type { UserMessage } from '@knyazevai/dsh-session'
-import { scopeOf } from '@knyazevai/dsh-scope'
 import { validateJsonSchemaValue } from '@knyazevai/dsh-tools'
 import type { PostToolDecision, ToolExecutionResult, ToolExecutionToken } from '@knyazevai/dsh-tools'
 import type { LoadedMod } from './chain.ts'
@@ -424,7 +423,8 @@ export class ClaudeCodeMods extends TypertRemoteService {
       if (modTools.has(exec.name)) return { isError: false, value: text, content: [{ type: 'text', text }] }
       // A built-in tool's success value must satisfy its own output schema: a
       // conforming answer is the tool's result, any other is error-shaped.
-      const definition = ctx.get('tools')?.get(exec.name, agent === undefined ? undefined : scopeOf(agent.ctx))
+      // The definition the pipeline resolved for this call, including a program binding.
+      const definition = exec.definition
       const value = jsonValueOf(answer.result)
       if (definition !== undefined && value !== undefined && validateJsonSchemaValue(definition.output.schema, value).length === 0) {
         return { isError: false, value, content: definition.output.render(exec.arguments, value) }

@@ -1,5 +1,5 @@
 import { executeToolFixture } from '@knyazevai/dsh-tool-testkit'
-import * as NativeToolExecutor from '@knyazevai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@knyazevai/dsh-tool-registry-native'
 import { execFile } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -17,7 +17,9 @@ import { brandString } from '@knyazevai/dsh-brand'
 import LlmRuntime, { type ToolCallId } from '@knyazevai/dsh-llm'
 import LocalSandbox from '@knyazevai/dsh-sandbox-local'
 import SandboxPolicyService from '@knyazevai/dsh-sandbox-policy'
-import SessionStore, { type SessionId } from '@knyazevai/dsh-session'
+import { type SessionId } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import LocalSubprocessRuntime from '@knyazevai/dsh-subprocess-local'
 import SystemPrompt from '@knyazevai/dsh-system-prompt'
@@ -55,13 +57,14 @@ describe('worktree tool through real Loader composition', () => {
 
     const modules = new Map<string, unknown>([
       ['@knyazevai/dsh-agent', AgentRegistry],
-      ['@knyazevai/dsh-session', SessionStore],
+      ['@knyazevai/dsh-session-store', SessionStore],
+      ['@knyazevai/dsh-session-data-persisted', PersistedSessionDataService],
       ['@knyazevai/dsh-session-projection', SessionProjectionRegistry],
 
       ['@knyazevai/dsh-system-prompt', SystemPrompt],
       ['@knyazevai/dsh-llm', LlmRuntime],
       ['@knyazevai/dsh-tools', ToolRuntime],
-      ['@knyazevai/dsh-tool-executor-native', NativeToolExecutor],
+      ['@knyazevai/dsh-tool-registry-native', NativeToolRegistry],
       ['@knyazevai/dsh-fs-local', LocalFileSystem],
       ['@knyazevai/dsh-subprocess-local', LocalSubprocessRuntime],
       ['@knyazevai/dsh-sandbox-local', LocalSandbox],
@@ -74,7 +77,6 @@ describe('worktree tool through real Loader composition', () => {
     const config = [...modules.keys()].flatMap(name => [
       `- name: 'cordis:${name}'`,
       ...name === '@knyazevai/dsh-sandbox-policy' ? ['  config:', '    mode: danger-full-access'] : [],
-      ...name === '@knyazevai/dsh-agent-loop' ? ['  config:', '    agents: []'] : [],
     ]).join('\n') + '\n'
     const configPath = join(root, 'cordis.yml')
     await writeFile(configPath, config)
@@ -171,6 +173,6 @@ describe('worktree tool through real Loader composition', () => {
 
     const entry = [...context.loader.entries()].find(candidate => candidate.options.name === 'cordis:@knyazevai/dsh-experimental-tool-worktree')
     await entry!.fiber!.dispose()
-    expect(context.tools.schemas().some(tool => tool.name.endsWith('_worktree'))).toBe(false)
+    expect(context.tools.getAll().some(tool => tool.name.endsWith('_worktree'))).toBe(false)
   })
 })

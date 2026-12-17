@@ -22,11 +22,14 @@ import toolResultsRemote from '@knyazevai/dsh-client-ui-trajectory/remote'
 import pluginRegistryProbeRemote from '@knyazevai/dsh-client-ui-plugin-manager/remote'
 import connectorAccountsRemote from '@knyazevai/dsh-client-ui-connector-account/remote'
 import pluginMarketRemote from '@knyazevai/dsh-plugin-market/remote'
+import actionCardsRemote from '@knyazevai/dsh-action-cards/remote'
+import pluginRecommendationsRemote from '@knyazevai/dsh-plugin-recommendations/remote'
 import pluginInventoryRemote from '@knyazevai/dsh-host-plugin-inventory/remote'
 import messageFeedbackRemote from '@knyazevai/dsh-message-feedback/remote'
 import permissionPresetsRemote from '@knyazevai/dsh-permission-presets/remote'
 import sessionFeedbackRemote from '@knyazevai/dsh-command-feedback/remote'
 import fileUploadsRemote from '@knyazevai/dsh-client-file-upload/remote'
+import fileReferencesRemote from '@knyazevai/dsh-file-reference/remote'
 import sessionReferencesRemote from '@knyazevai/dsh-session-reference/remote'
 import subagentsRemote from '@knyazevai/dsh-subagent/remote'
 import sessionStatusRemote from '@knyazevai/dsh-client-ui-session-status/remote'
@@ -57,6 +60,8 @@ export type {} from '@knyazevai/dsh-client-ui-plugin-manager/remote'
 export type {} from '@knyazevai/dsh-client-ui-connector-account/remote'
 export type {} from '@knyazevai/dsh-client-ui-trajectory/remote'
 export type {} from '@knyazevai/dsh-plugin-market/remote'
+export type {} from '@knyazevai/dsh-action-cards/remote'
+export type {} from '@knyazevai/dsh-plugin-recommendations/remote'
 export type {
   MarketCompatibility, MarketIndexSummary, MarketInstallation, MarketInstallationStatus, MarketListingEntry, MarketListingVersion,
   MarketQuery, MarketSearchResult, MarketSort, PluginDetail, PluginDetailDocumentId, PluginDetailOrigin,
@@ -77,6 +82,7 @@ export type {} from '@knyazevai/dsh-message-feedback/remote'
 export type {} from '@knyazevai/dsh-permission-presets/remote'
 export type {} from '@knyazevai/dsh-command-feedback/remote'
 export type {} from '@knyazevai/dsh-client-file-upload/remote'
+export type {} from '@knyazevai/dsh-file-reference/remote'
 export type {} from '@knyazevai/dsh-session-reference/remote'
 export type {} from '@knyazevai/dsh-subagent/remote'
 export type * from '@knyazevai/dsh-subagent/client'
@@ -211,10 +217,10 @@ export async function apply(ctx: Context): Promise<() => Promise<void>> {
       connectorAccountsRemote,
       toolResultsRemote,
       messageFeedbackRemote, sessionFeedbackRemote,
-      fileUploadsRemote, sessionReferencesRemote,
+      fileUploadsRemote, fileReferencesRemote, sessionReferencesRemote,
       permissionPresetsRemote, subagentsRemote, sessionRemote, sessionStatusRemote, jobRemote,
       workspaceRemote, workspaceFilesRemote, terminalRemote,
-      officeKitRemote, userQuestionsRemote, webRemote,
+      officeKitRemote, userQuestionsRemote, webRemote, actionCardsRemote, pluginRecommendationsRemote,
     ]) {
       disposers.push(await ctx.remote.$mount(contribution))
     }

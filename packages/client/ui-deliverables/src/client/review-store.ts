@@ -5,7 +5,7 @@
  * tab record's signal.
  */
 import { defineStore, type EngineStoreHandle } from '@knyazevai/dsh-client-store'
-import type { TabId } from '@knyazevai/dsh-client-ui-dockkit'
+import type { TabId } from '@knyazevai/dsh-client-ui-dockkit/client'
 
 /** One review tab's choices. */
 export interface ReviewTabState {

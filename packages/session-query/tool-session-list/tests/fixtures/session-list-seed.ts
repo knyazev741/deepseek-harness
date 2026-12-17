@@ -4,6 +4,7 @@ import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { SessionId } from '@knyazevai/dsh-session'
+import { createLiveSession } from '@knyazevai/dsh-agent-loop-testkit'
 import type {} from '@knyazevai/dsh-session-title'
 import type {} from '@knyazevai/dsh-storage-domain'
 import WorkspaceRegistry, { WorkspaceId, workspaceDomainSpec } from '@knyazevai/dsh-workspace'
@@ -23,15 +24,16 @@ export async function apply(ctx: Context): Promise<void> {
   const cwd = process.cwd()
   const emptyPath = join(cwd, '.dsh', 'empty-workspace')
   await mkdir(emptyPath, { recursive: true })
-  const alpha = ctx.sessions.create(SessionId('list-alpha'), { meta: { cwd, createdAt: 1_000 } })
+  const alpha = await createLiveSession(ctx, { id: SessionId('list-alpha'), meta: { cwd, createdAt: 1_000 } })
   alpha.append('session/title', { title: 'Alpha', messageSeqs: [], source: { kind: 'user' } })
-  ctx.sessions.create(SessionId('list-beta'), { meta: { cwd, createdAt: 2_000 } })
-  ctx.sessions.create(SessionId('list-archived'), { meta: { cwd, createdAt: 3_000 } })
-  ctx.sessions.create(SessionId('list-child'), {
+  await createLiveSession(ctx, { id: SessionId('list-beta'), meta: { cwd, createdAt: 2_000 } })
+  await createLiveSession(ctx, { id: SessionId('list-archived'), meta: { cwd, createdAt: 3_000 } })
+  await createLiveSession(ctx, {
+    id: SessionId('list-child'),
     meta: { cwd, createdAt: 4_000, parentSession: alpha.id, origin: 'subagent', delegationDepth: 1 },
   })
   // Matching cwd alone does not make this Session a member of the stored Workspace.
-  ctx.sessions.create(SessionId('list-unaffiliated'), { meta: { cwd, createdAt: 5_000 } })
+  await createLiveSession(ctx, { id: SessionId('list-unaffiliated'), meta: { cwd, createdAt: 5_000 } })
 
   const workspaceId = WorkspaceId('list-workspace')
   const emptyId = WorkspaceId('list-empty')

@@ -11,7 +11,7 @@ import type { SessionBinding } from '@knyazevai/dsh-api-session-controller/clien
 import type { InboxState } from '@knyazevai/dsh-agent/types'
 import type { ObservableSnapshot, SnapshotStore } from '@knyazevai/dsh-client-store'
 import type { Branded } from '@knyazevai/dsh-brand'
-import type { QuoteSummary } from '@knyazevai/dsh-client-ui-primitives'
+import type { QuoteSummary } from '@knyazevai/dsh-client-ui-primitives/client'
 import type { ArbitrateKey, ArbitrateOutcome, DraftQuote, Occurrence, ReferenceInsert, TokenSpan } from './draft-editor.ts'
 import type { InputSubmitMode, MessageSubmission } from './composer-submission.ts'
 

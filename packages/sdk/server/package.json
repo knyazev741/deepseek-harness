@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-sdk-jsonrpc-server",
   "description": "Stdio JSON-RPC server plugin for out-of-process DeepSeek Harness SDK clients",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -33,7 +33,8 @@
   "license": "MIT",
   "dependencies": {
     "@knyazevai/dsh-brand": "workspace:*",
-    "@deepseek-ai/schemastery": "workspace:~"
+    "@deepseek-ai/schemastery": "workspace:~",
+    "@knyazevai/dsh-timeout": "workspace:*"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "workspace:~",
@@ -51,8 +52,19 @@
     "@knyazevai/dsh-subagent": "workspace:*",
     "@knyazevai/dsh-user-approval": "workspace:*",
     "@knyazevai/dsh-user-questions": "workspace:*",
+    "@knyazevai/dsh-util-time": "workspace:*",
     "@knyazevai/dsh-working-directory": "workspace:*",
-    "@knyazevai/dsh-deepseek-auth": "workspace:*"
+    "@knyazevai/dsh-deepseek-auth": "workspace:*",
+    "@knyazevai/dsh-mcp-manager": "workspace:*",
+    "@knyazevai/dsh-agent-preset-registry": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@knyazevai/dsh-mcp-manager": {
+      "optional": true
+    },
+    "@knyazevai/dsh-agent-preset-registry": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "workspace:~",
@@ -77,6 +89,8 @@
     "@knyazevai/dsh-scope": "workspace:*",
     "@knyazevai/dsh-sdk-protocol": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*",
     "@knyazevai/dsh-session-persistence-jsonl": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
     "@knyazevai/dsh-shell": "workspace:*",
@@ -86,7 +100,10 @@
     "@knyazevai/dsh-tools": "workspace:*",
     "@knyazevai/dsh-user-approval": "workspace:*",
     "@knyazevai/dsh-user-questions": "workspace:*",
+    "@knyazevai/dsh-util-time": "workspace:*",
     "@knyazevai/dsh-working-directory": "workspace:*",
-    "@knyazevai/dsh-deepseek-auth": "workspace:*"
+    "@knyazevai/dsh-deepseek-auth": "workspace:*",
+    "@knyazevai/dsh-mcp-manager": "workspace:*",
+    "@knyazevai/dsh-agent-preset-registry": "workspace:*"
   }
 }

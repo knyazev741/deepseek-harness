@@ -1,11 +1,11 @@
 /** File association reads shared by mounted controls using the same reader and target. */
 import { useCallback, useSyncExternalStore } from 'react'
 import { createSnapshotStore, type SnapshotStore } from '@knyazevai/dsh-client-store'
-import type { SessionWorkspacePathApplication } from '@knyazevai/dsh-api-session-controller/types'
+import type { NativeFileApplication } from '@knyazevai/dsh-api-remotes/client'
 
-type Query = (target: string, signal: AbortSignal) => Promise<readonly SessionWorkspacePathApplication[] | null>
+type Query = (target: string, signal: AbortSignal) => Promise<readonly NativeFileApplication[] | null>
 interface Result {
-  apps: readonly SessionWorkspacePathApplication[]
+  apps: readonly NativeFileApplication[]
   loading: boolean
   failed: boolean
 }

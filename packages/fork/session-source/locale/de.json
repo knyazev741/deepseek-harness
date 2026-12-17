@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session source",
+    "description": "Zeichnet den Sitzungsquellenmarker von GitHub Actions auf und projiziert ihn."
+  }
+}

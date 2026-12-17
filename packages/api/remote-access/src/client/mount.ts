@@ -13,7 +13,7 @@ import {
   type ClientRemote,
 } from '@knyazevai/dsh-api-gateway/client'
 import type {} from '@knyazevai/dsh-api-remote-access/remote'
-import type { HostObservable, RootStandardSourceContribution } from '@knyazevai/dsh-client-ui-slots'
+import type { HostObservable, RootStandardSourceContribution } from '@knyazevai/dsh-client-ui-slots/client'
 // Type-only: the SlotRegistry (`ctx.slots`) merge.
 import type {} from '@knyazevai/dsh-client-ui-renderer/client'
 import type { TypertRemoteContribution, TypertRemoteMap, TypertResourceKind } from '@knyazevai/dsh-typert-protocol'
@@ -73,7 +73,7 @@ declare module '@deepseek-ai/cordis' {
   }
 }
 
-declare module '@knyazevai/dsh-client-ui-slots' {
+declare module '@knyazevai/dsh-client-ui-slots/client' {
   interface GlobalStandardProps {
     /** Whether the current Peer may call `action` on the global resource. */
     useRemoteAccess: (action: RemoteEndpoint) => boolean

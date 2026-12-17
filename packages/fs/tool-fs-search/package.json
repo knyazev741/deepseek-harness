@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-tool-fs-search",
   "description": "Model-facing filesystem discovery tools (glob, grep) backed by the packaged ripgrep binary (@vscode/ripgrep)",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -33,7 +33,8 @@
   "license": "MIT",
   "dependencies": {
     "@deepseek-ai/schemastery": "workspace:~",
-    "@knyazevai/dsh-util-ripgrep": "workspace:*"
+    "@knyazevai/dsh-util-ripgrep": "workspace:*",
+    "zod": "4.6.6"
   },
   "peerDependencies": {
     "@knyazevai/dsh-llm": "workspace:*",
@@ -58,13 +59,16 @@
     "@knyazevai/dsh-spill": "workspace:*",
     "@knyazevai/dsh-system-prompt": "workspace:*",
     "@knyazevai/dsh-timeout": "workspace:*",
-    "@knyazevai/dsh-tool-executor-native": "workspace:*",
+    "@knyazevai/dsh-tool-registry-native": "workspace:*",
     "@knyazevai/dsh-tool-testkit": "workspace:*",
     "@knyazevai/dsh-tools": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~",
     "@knyazevai/dsh-scope": "workspace:*",
     "@knyazevai/dsh-working-directory": "workspace:*",
     "@knyazevai/dsh-agent-loop-testkit": "workspace:*",
-    "@vscode/ripgrep": "^1.18.0"
+    "@vscode/ripgrep": "^1.18.0",
+    "@knyazevai/dsh-session-projection": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*",
+    "@knyazevai/dsh-exec-host": "workspace:*"
   }
 }

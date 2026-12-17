@@ -1,16 +1,21 @@
-import { memo, useEffect, useMemo, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { PendingSubmission } from '@knyazevai/dsh-api-session-controller/client'
-import type { PropsRenderFactories, PropsRenderSlots } from '@knyazevai/dsh-client-ui-slots'
+import type { InjectFace, PropsRenderFactories, PropsRenderSlots } from '@knyazevai/dsh-client-ui-slots/client'
 import type { UserTextFacts } from '@knyazevai/dsh-client-ui-conversation/client'
-import { IconBranchOutlineRegular, JsonBlock, StateDot, TextShimmer } from '@knyazevai/dsh-client-ui-primitives'
+import {
+  DisclosureRow, IconBranchOutlineRegular, IconWarningOutlineRegular, IconWifiOffOutlineRegular, IconWifiOutlineRegular,
+  InspectButton, JsonBlock, StateDot,
+} from '@knyazevai/dsh-client-ui-primitives/client'
 import type {
   ChatNodeOwnerProps, ChatNodeViewProps, ChatViewSlotProps, UserContentAttachment, UserContentData, UserContentInput,
 } from '../contract/slots.ts'
 import type { ModelRetryNode, TurnErrorNode, UserMessageNode } from '../contract/snapshot.ts'
-import { CompactionItem } from './CompactionItem.tsx'
+import { CommandStatusRow } from './CommandStatusRow.tsx'
+import { CompactionItem, type CompactionRowInjected } from './CompactionItem.tsx'
 import { ContextInjectionRow } from './ContextInjectionRow.tsx'
 import { MessageIconActions } from './MessageIconActions.tsx'
+import a11yCss from './accessibility.module.css'
 import css from './MessageItem.module.css'
 
 const EMPTY_TEXT_FACTS: Readonly<Partial<UserTextFacts>> = {}
@@ -60,11 +65,26 @@ function failureMessage(
   return code === 'AUTH' ? t('message.failure.auth') : message
 }
 
-function ModelRetryItem({ node, active, t }: {
+/** The retry glyph: an empty model answer is a warning; other failures read as connection trouble. */
+function retryIcon(node: ModelRetryNode, failed: boolean): ReactNode {
+  if (node.failure.code === 'EMPTY_RESPONSE') return <IconWarningOutlineRegular />
+  return failed ? <IconWifiOffOutlineRegular /> : <IconWifiOutlineRegular />
+}
+
+function ModelRetryItem({ node, active, inFlight, failed, grouped, inspect, t }: {
   node: ModelRetryNode
+  /** The retry is waiting out its delay; the countdown runs. */
   active: boolean
+  /** The retried request is in flight; the row still reads as retrying, without a countdown. */
+  inFlight: boolean
+  failed: boolean
+  /** Whether the row sits beside step-group headers and uses their type size. */
+  grouped: boolean
+  inspect: (() => void) | undefined
   t: ChatViewSlotProps['t']
 }) {
+  const [open, setOpen] = useState(false)
+  const toggle = useCallback(() => { setOpen(value => !value) }, [])
   // Anchor the host-scheduled delay to this browser's first render of the
   // retry node. Host event time and Date.now() may belong to different clocks.
   const deadline = useMemo(() => Date.now() + node.delayMs, [node.delayMs, node.seq])
@@ -96,7 +116,10 @@ function ModelRetryItem({ node, active, t }: {
     return () => { window.clearInterval(timer) }
   }, [active, deadline])
 
-  const label = active
+  // The row keeps one retrying state from the delay through the in-flight request, so the label and
+  // shimmer do not flip to the settled text for the frames between two attempts.
+  const retrying = active || inFlight
+  const label = retrying
     ? t('message.retry.active')
     : node.retryState === 'cancelled'
       ? t('message.retry.cancelled')
@@ -105,26 +128,33 @@ function ModelRetryItem({ node, active, t }: {
         : t('message.retry.scheduled')
   const seconds = active ? remainingSeconds : scheduledSeconds
 
+  const status = t('message.retry.status', { label, retry: node.retry, maximum, seconds })
+  const title = t('message.retry.title', { label, retry: node.retry, maximum })
+  const remaining = t('message.retry.countdown', { seconds })
   return (
-    <details className={css.retryRow} data-active={active || undefined}>
-      <summary className={css.retrySummary}>
-        <span className={css.retryText} role="status">
-          <TextShimmer active={active}>
-            {t('message.retry.status', { label, retry: node.retry, maximum, seconds })}
-          </TextShimmer>
-        </span>
-      </summary>
-      <div className={css.retryDetails}>
-        <div>
-          <span className={css.retryDetailLabel}>{t('message.retry.delay')}</span>
-          {t('duration.milliseconds', { milliseconds: Math.round(node.delayMs) })}
+    <div className={grouped ? css.retryBesideGroups : undefined} data-retry-row data-inspect-scope
+      data-active={retrying || undefined} data-failed={failed || undefined}>
+      <span className={a11yCss.visuallyHidden} role="status" aria-atomic="true">{status}</span>
+      <DisclosureRow icon={retryIcon(node, failed)} title={title}
+        rowClassName={css.retryRow} leadingClassName={css.retryLeading} titleClassName={css.retryTitle}
+        running={retrying} open={open} expandable expandOnRowClick keepContentWhenOpen onToggle={toggle}
+        collapsedContent={<>
+          <span className={css.retrySeparator} data-shimmer-decoration aria-hidden />
+          <span className={css.retryProgress}>{remaining}</span>
+        </>}>
+        <div className={css.retryDetails}>
+          <div>
+            <span className={css.retryDetailLabel}>{t('message.retry.delay')}</span>
+            {t('duration.milliseconds', { milliseconds: Math.round(node.delayMs) })}
+          </div>
+          <div>
+            <span className={css.retryDetailLabel}>{t('message.retry.failure')}</span>
+            {failureMessage(node.failure.message, node.failure.code, t)}
+          </div>
         </div>
-        <div>
-          <span className={css.retryDetailLabel}>{t('message.retry.failure')}</span>
-          {failureMessage(node.failure.message, node.failure.code, t)}
-        </div>
-      </div>
-    </details>
+        {inspect !== undefined && <InspectButton label={t('message.retry.inspect')} onClick={inspect} />}
+      </DisclosureRow>
+    </div>
   )
 }
 
@@ -246,6 +276,14 @@ export function PendingSteeringBubble({ content, loadImage, renderFactorySlot, t
   renderFactorySlot: PropsRenderFactories['renderFactorySlot']
   t: ChatViewSlotProps['t']
 } & Pick<ChatNodeOwnerProps, 'loadImage'>): ReactNode {
+  const renderActions = useCallback((text: string) => (
+    <MessageIconActions
+      text={text}
+      clock="start"
+      className={css.actions}
+      t={t}
+    />
+  ), [t])
   return (
     <UserStyleBubble
       node={UNDECORATED_ROW}
@@ -254,14 +292,7 @@ export function PendingSteeringBubble({ content, loadImage, renderFactorySlot, t
       renderFactorySlot={renderFactorySlot}
       loadImage={loadImage}
       pending
-      actions={text => (
-        <MessageIconActions
-          text={text}
-          clock="start"
-          className={css.actions}
-          t={t}
-        />
-      )}
+      actions={renderActions}
     />
   )
 }
@@ -299,6 +330,15 @@ export function PendingSubmissionBubble({ submission, loadImage, renderFactorySl
       : { type: 'file', file: attachment.value }),
     [submission.attachments],
   )
+  const renderActions = useCallback((text: string) => (
+    <MessageIconActions
+      text={text}
+      time={submission.time}
+      clock="start"
+      className={css.actions}
+      t={t}
+    />
+  ), [submission.time, t])
   return (
     <UserStyleBubble
       node={UNDECORATED_ROW}
@@ -309,15 +349,7 @@ export function PendingSubmissionBubble({ submission, loadImage, renderFactorySl
       loadImage={loadImage}
       pending={submission.placement === 'steering'}
       echo
-      actions={text => (
-        <MessageIconActions
-          text={text}
-          time={submission.time}
-          clock="start"
-          className={css.actions}
-          t={t}
-        />
-      )}
+      actions={renderActions}
     />
   )
 }
@@ -330,12 +362,28 @@ export function PendingSubmissionBubble({ submission, loadImage, renderFactorySl
  * bubble without asking for it.
  */
 export const UserMessageNodeView = memo(function UserMessageNodeView({
-  node, renderFactorySlot, loadImage, renderSlotChain, t,
+  node, renderFactorySlot, loadImage, renderSlotChain, renderSlot, t,
 }: ChatNodeViewProps<'user' | 'steering'> & {
   /** Bound by the `user` keyed registration, the only entry that declares the seat. */
   renderSlotChain: PropsRenderSlots<'conversation.chat.user.before'>['renderSlotChain']
+  /** Bound by the `user` keyed registration, the only entry that declares the action list. */
+  renderSlot: PropsRenderSlots<'conversation.chat.user-actions'>['renderSlot']
 }) {
   const data = node.data
+  // A steering row shares the renderer without the action list; a synthetic projection names no durable message.
+  const userActions = node.kind === 'user' && data.messageId !== undefined
+    ? renderSlot('conversation.chat.user-actions', { messageId: data.messageId })
+    : null
+  const renderActions = useCallback((text: string) => (
+    <MessageIconActions
+      text={text}
+      time={data.time}
+      clock="start"
+      className={css.actions}
+      extraActions={userActions}
+      t={t}
+    />
+  ), [data.time, t, userActions])
   return (
     <UserStyleBubble
       node={node}
@@ -347,15 +395,7 @@ export const UserMessageNodeView = memo(function UserMessageNodeView({
       batchStart={node.kind === 'steering' && node.data.batchStart === true}
       {...data.referenceLabels === undefined ? {} : { referenceLabels: data.referenceLabels }}
       {...data.skillNames === undefined ? {} : { skillNames: data.skillNames }}
-      actions={text => (
-        <MessageIconActions
-          text={text}
-          time={data.time}
-          clock="start"
-          className={css.actions}
-          t={t}
-        />
-      )}
+      actions={renderActions}
     />
   )
 })
@@ -375,12 +415,28 @@ export const ContextMessageNodeView = memo(function ContextMessageNodeView({ nod
 })
 
 /** Automatic compaction keyed Chat renderer. */
-export const CompactionNodeView = memo(function CompactionNodeView({ node, t }: ChatNodeViewProps<'compaction'>) {
-  return <CompactionItem node={node.data} t={t} />
+export const CompactionNodeView = memo(function CompactionNodeView({
+  node, openCompaction, useCompactionPreview, t,
+}: ChatNodeViewProps<'compaction'> & InjectFace<CompactionRowInjected>) {
+  const available = useCompactionPreview(value => value)
+  const data = node.data
+  if (data.kind === 'compaction-progress') {
+    const title = t('message.compaction.commandTitle')
+    if (data.status === 'running') return <CommandStatusRow title={title} state="running" summary={t('message.compaction.running')} body={null} t={t} />
+    const error = data.status === 'interrupted' ? t('message.taskStopped') : data.error
+    return <CommandStatusRow title={title} state={error === undefined ? 'ok' : 'error'} summary={error ?? t('command.done')}
+      body={error?.includes('\n') ? error : null} t={t} />
+  }
+  return <CompactionItem node={data} openCompaction={available ? openCompaction : undefined} t={t} />
 })
 
-/** Divider between a forked Session's inherited history and its own messages. */
-export const InheritedHistoryNodeView = memo(function InheritedHistoryNodeView({ t }: ChatNodeViewProps<'inherited-history'>) {
+/**
+ * Divider between a forked Session's inherited history and its own messages. A rewind child draws none: it
+ * takes its source's place, so the inherited history is this conversation's own.
+ */
+export const InheritedHistoryNodeView = memo(function InheritedHistoryNodeView({ sessionId, useSessions, t }: ChatNodeViewProps<'inherited-history'>) {
+  const origin = useSessions(s => s.byId[sessionId]?.origin)
+  if (origin === 'rewind') return null
   return (
     <div className={css.inheritedHistoryRow} role="separator" aria-label={t('message.inheritedHistory')}>
       <span className={css.inheritedHistoryLine} aria-hidden />
@@ -394,9 +450,12 @@ export const InheritedHistoryNodeView = memo(function InheritedHistoryNodeView({
 })
 
 /** Correlated retry-chain keyed Chat renderer. */
-export const RetryNodeView = memo(function RetryNodeView({ node, t }: ChatNodeViewProps<'model-retry'>) {
-  const data = node.data
-  return <ModelRetryItem node={data.current} active={data.current.retryState === 'scheduled'} t={t} />
+export const RetryNodeView = memo(function RetryNodeView({ node, inspectRequest, stepRunsGrouped, t }: ChatNodeViewProps<'model-retry'>) {
+  const { current, failed, inFlight } = node.data
+  const inspect = useMemo(() => inspectRequest === undefined
+    ? undefined
+    : () => { inspectRequest(current.turn, current.step) }, [inspectRequest, current.turn, current.step])
+  return <ModelRetryItem node={current} active={current.retryState === 'scheduled'} inFlight={inFlight} failed={failed} grouped={stepRunsGrouped === true} inspect={inspect} t={t} />
 })
 
 /** Terminal turn-error keyed Chat renderer. */
@@ -412,12 +471,13 @@ export const TurnMaxTokensNodeView = memo(function TurnMaxTokensNodeView({ t }: 
 /** Explicit unknown-surface keyed Chat renderer. */
 export const UnknownNodeView = memo(function UnknownNodeView({ node, t }: ChatNodeViewProps<'unknown'>) {
   const data = node.data
+  const truncatedLabel = useCallback((total: number) => t('json.truncated', { total }), [t])
   return (
     <div className={css.contextRow}>
       <JsonBlock
         label={t('message.unknownSurface', { type: data.type })}
         payload={data.data}
-        truncatedLabel={total => t('json.truncated', { total })}
+        truncatedLabel={truncatedLabel}
       />
     </div>
   )

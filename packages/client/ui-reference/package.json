@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-client-ui-reference",
   "description": "Unified Web @file and @session reference source",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -56,14 +56,17 @@
     "@knyazevai/dsh-api-session-controller": "workspace:*",
     "@knyazevai/dsh-client-connection": "workspace:*",
     "@knyazevai/dsh-client-locale": "workspace:*",
+    "@knyazevai/dsh-client-store": "workspace:*",
     "@knyazevai/dsh-client-test-runtime": "workspace:*",
     "@knyazevai/dsh-client-ui-conversation": "workspace:*",
-    "react": "^18.2.0",
+    "react": "^19.3.1",
     "@knyazevai/dsh-client-ui-input-trigger": "workspace:*",
     "@knyazevai/dsh-client-ui-primitives": "workspace:*",
     "@knyazevai/dsh-client-ui-renderer": "workspace:*",
     "@knyazevai/dsh-client-ui-slots": "workspace:*",
+    "@knyazevai/dsh-client-ui-workspace": "workspace:*",
     "@knyazevai/dsh-file-reference": "workspace:*",
+    "@knyazevai/dsh-session": "workspace:*",
     "@knyazevai/dsh-session-reference": "workspace:*",
     "@knyazevai/dsh-typert-protocol": "workspace:*",
     "@knyazevai/dsh-util-workspace-path": "workspace:*",

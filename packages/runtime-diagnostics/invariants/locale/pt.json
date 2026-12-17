@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Runtime invariants",
+    "description": "Registra verificações de invariantes de tempo de execução pertencentes aos pacotes."
+  }
+}

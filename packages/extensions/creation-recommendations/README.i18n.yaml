@@ -1,0 +1,49 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/extensions/creation-recommendations/README.md
+/:
+  en: dca7dd27c5f2c369
+  zh: 00d34e3837bed75a
+/knyazevai-dsh-creation-recommendations:
+  en: 2bdee342c5011c8e
+  zh: e421a96f1f6c2528
+/knyazevai-dsh-creation-recommendations/summary:
+  en: b5b132020dabe3d9
+  zh: 02bfe0e8a42d59e2
+/knyazevai-dsh-creation-recommendations/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: b00dddf4c88f0a45
+/knyazevai-dsh-creation-recommendations/use-this-package:
+  en: 60ad6612f9a46b62
+  zh: 1520da52068582fa
+/knyazevai-dsh-creation-recommendations/use-this-package/outcomes-and-recovery:
+  en: b982d1f06cea0fb2
+  zh: e25904efe51bbbd5
+/knyazevai-dsh-creation-recommendations/understand-the-implementation:
+  en: cf7bf9d999f6a473
+  zh: 93682281eb6eb154
+/knyazevai-dsh-creation-recommendations/further-exploration:
+  en: 94495134dbbae6cd
+  zh: 0a17befacd6098cf
+/knyazevai-dsh-creation-recommendations/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/knyazevai-dsh-creation-recommendations/model-experience/creation-recommendations:
+  en: b950fbe9f29693d4
+  zh: 2dd7edb2d1c72941
+/knyazevai-dsh-creation-recommendations/model-experience/creation-recommendations/what-the-model-sees:
+  en: 371e7ca4d68b8f2b
+  zh: c02fcc564baff7bb
+/knyazevai-dsh-creation-recommendations/model-experience/creation-recommendations/token-effect:
+  en: f8b7dbfe2f32ff25
+  zh: 98ff2b17758acc89
+/knyazevai-dsh-creation-recommendations/model-experience/creation-recommendations/kv-cache-effect:
+  en: 45f881f1ef4cf7f4
+  zh: 51367a5d9c6b1858
+/knyazevai-dsh-creation-recommendations/known-limitations-and-deferred-work:
+  en: 9f4e3f7abf4afe99
+  zh: 57414177870752f2
+/knyazevai-dsh-creation-recommendations/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 8ec3e73528ddb1a6

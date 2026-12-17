@@ -5,7 +5,8 @@ import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@knyazevai/dsh-agent'
 import AgentRegistry from '@knyazevai/dsh-agent'
-import SessionStore from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjections from '@knyazevai/dsh-session-projection'
 import * as JsonlSessionPersistence from '@knyazevai/dsh-session-persistence-jsonl'
 import FileSystem from '@knyazevai/dsh-fs-local'
@@ -37,6 +38,7 @@ export async function mountWorkflowRuntime(
   options: { cwd?: string; mode?: SandboxMode; runtimeConfig?: NodeRuntimeConfig } = {},
 ): Promise<NodePtcRuntime> {
   if (!ctx.get('sessions')) await ctx.plugin(SessionStore)
+  if (!ctx.get('sessionData')) await ctx.plugin(PersistedSessionDataService)
   if (!ctx.get('sessionProjections')) await ctx.plugin(SessionProjections)
   if (!ctx.get('agents')) await ctx.plugin(AgentRegistry)
   if (!ctx.get('fs')) await ctx.plugin(FileSystem)

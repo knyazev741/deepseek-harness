@@ -8,9 +8,11 @@ import Loader from '@deepseek-ai/cordis-plugin-loader'
 import Include from '@deepseek-ai/cordis-plugin-include'
 import type { Agent } from '@knyazevai/dsh-agent'
 import CommandRuntime from '@knyazevai/dsh-commands'
-import SessionStore, { type SessionId } from '@knyazevai/dsh-session'
+import { type SessionId } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
 import * as SessionLogDownload from '@knyazevai/dsh-session-log-export'
 import { brandString } from '@knyazevai/dsh-brand'
+import { createLiveSession, MemorySessionDataService } from '@knyazevai/dsh-agent-loop-testkit'
 
 let root: string | undefined
 let context: Context | undefined
@@ -27,7 +29,7 @@ describe('session-log-download real Loader composition', () => {
     root = await mkdtemp(join(tmpdir(), 'dsh-session-export-loader-'))
     const configPath = join(root, 'cordis.yml')
     await writeFile(configPath, [
-      "- name: '@knyazevai/dsh-session'",
+      "- name: '@knyazevai/dsh-session-store'",
       "- name: '@knyazevai/dsh-commands'",
       "- name: '@knyazevai/dsh-session-log-export'",
       '',
@@ -41,7 +43,7 @@ describe('session-log-download real Loader composition', () => {
     await context.plugin(Loader)
     context.loader.builtins.include = Include
     const modules = new Map<string, unknown>([
-      ['@knyazevai/dsh-session', SessionStore],
+      ['@knyazevai/dsh-session-store', SessionStore],
       ['@knyazevai/dsh-commands', CommandRuntime],
       ['@knyazevai/dsh-session-log-export', SessionLogDownload],
     ])
@@ -57,9 +59,12 @@ describe('session-log-download real Loader composition', () => {
       config: { path: pathToFileURL(configPath).href },
     })
     await context.loader.await()
+    await context.plugin(MemorySessionDataService)
 
-    const session = (context.get('sessions') as SessionStore)
-      .create(brandString<SessionId>('loader-session-export'), { meta: { createdAt: 1 } })
+    const session = await createLiveSession(context, {
+      id: brandString<SessionId>('loader-session-export'),
+      meta: { createdAt: 1 },
+    })
     const agent = { session, status: 'idle', options: {} } as unknown as Agent
     expect(context.commands.list(agent)).toContainEqual({
       definitionId: '@knyazevai/dsh-session-log-export',

@@ -1,5 +1,5 @@
 /* eslint-disable @stylistic/max-len */
-import type { HostObservable } from '@knyazevai/dsh-client-ui-slots'
+import type { HostObservable } from '@knyazevai/dsh-client-ui-slots/client'
 import type { SessionSummary } from '@knyazevai/dsh-api-session-controller/client'
 import type { WorkspaceView } from '@knyazevai/dsh-api-workspace-controller/client'
 /** Data shared by Workspace Session row contributions. */

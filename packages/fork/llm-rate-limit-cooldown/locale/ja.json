@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Rate-limit cooldown",
+    "description": "再試行予算を使い切った後、クールダウンを経てレート制限されたリクエストを再試行します。"
+  }
+}

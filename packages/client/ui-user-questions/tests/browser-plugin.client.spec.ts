@@ -1,6 +1,6 @@
 /** Scoped Remote Event wiring and projection publishing for the browser question consumer. */
 import { Context } from '@deepseek-ai/cordis'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { SlotRegistry } from '@knyazevai/dsh-client-ui-renderer/client'
 import { LocaleRuntime } from '@knyazevai/dsh-client-locale/client'
 import { createSnapshotStore } from '@knyazevai/dsh-client-store'
@@ -8,7 +8,7 @@ import type { InboxWireState } from '@knyazevai/dsh-agent/types'
 import type { SessionId } from '@knyazevai/dsh-session/types'
 import { brandString } from '@knyazevai/dsh-brand'
 import type { ToolCallId } from '@knyazevai/dsh-llm'
-import type { PendingUserQuestion, UserQuestionProjectionView } from '@knyazevai/dsh-user-questions/types'
+import type { PendingUserQuestion, QuestionTimeoutId, UserQuestionProjectionView } from '@knyazevai/dsh-user-questions/types'
 import { QuestionComposer } from '../src/client/QuestionComposer.tsx'
 import { PendingQuestion } from '../src/client/contract/slots.ts'
 import { createQuestionDraftStore } from '../src/client/draft-store.ts'
@@ -41,6 +41,7 @@ const queuedInbox = (callId: ToolCallId): InboxWireState => ({
 type QuestionRequest = {
   questions: PendingQuestion['questions']
   signal?: AbortSignal
+  timeout?: { id: QuestionTimeoutId }
   wait?: { callId: ToolCallId; timed?: boolean }
 }
 type QuestionAnswer = typeof ANSWER
@@ -82,9 +83,12 @@ async function bench(
   )[SESSION_SCOPE])
   const projection = createSnapshotStore<UserQuestionProjectionView | undefined>(durable === 'absent' ? undefined : view(durable))
   const inbox = createSnapshotStore<InboxWireState | undefined>(initialInbox)
+  const byId: Record<string, { id: SessionId; retainedBy?: { mainView?: number } }> = {
+    [SESSION_ID]: { id: SESSION_ID, retainedBy: {} },
+  }
   const list = createSnapshotStore({
     ids: [SESSION_ID],
-    byId: { [SESSION_ID]: { id: SESSION_ID } },
+    byId,
     phase: 'ready',
     subagentsByParent: {},
     jobsBySession: {},
@@ -112,7 +116,16 @@ async function bench(
     listener = value
     return () => { listener = undefined }
   })
+  const held = Promise.withResolvers<undefined>()
   const remoteQuestions = {
+    watchTimeout: vi.fn(async function* (_sessionId: SessionId, _id: QuestionTimeoutId, signal: AbortSignal) {
+      yield { remainingMs }
+      if (signal.aborted) return
+      signal.addEventListener('abort', () => { held.reject(new Error('observation aborted')) }, { once: true })
+      await held.promise
+      yield { held: true as const }
+    }),
+    holdTimeout: vi.fn(async (_sessionId: SessionId, _id: QuestionTimeoutId): Promise<RemoteBooleanResult> => ({ ok: true, value: true })),
     attachWait: vi.fn((_sessionId: SessionId, _callId: ToolCallId, signal: AbortSignal) => {
       const ended = Promise.withResolvers<IteratorResult<{ remainingMs: number }>>()
       const dispose = (): void => {
@@ -166,6 +179,10 @@ async function bench(
     projection,
     inbox,
     remoteQuestions,
+    held,
+    setVisible(visible: boolean) {
+      list.set({ ...list.getSnapshot(), byId: { [SESSION_ID]: { id: SESSION_ID, retainedBy: { mainView: Number(visible) } } } })
+    },
     invoke,
     async releasePending() {
       const delegates = [...pending.values()]
@@ -255,6 +272,38 @@ describe('apply', () => {
       await expect(result).resolves.toEqual(ANSWER)
     } finally {
       opening.resolve({ done: true, value: undefined })
+      await b.fiber.dispose()
+    }
+  })
+
+  it('marks a timed card withdrawn when the Host ends its wait before this Client settles it', async () => {
+    const b = await bench()
+    const ended = Promise.withResolvers<IteratorResult<{ remainingMs: number }>>()
+    b.remoteQuestions.attachWait.mockImplementationOnce(() => {
+      let reads = 0
+      return {
+        dispose: () => {}, send: () => {}, end: () => {},
+        [Symbol.asyncIterator]: () => ({
+          next: () => ++reads === 1
+            ? Promise.resolve({ done: false as const, value: { remainingMs: 60_000 } })
+            : ended.promise,
+        }),
+      }
+    })
+    try {
+      const result = b.invoke(b.agent, timed(), async () => ANSWER)
+      const card = b.pending.getSnapshot()[0]!
+      await vi.waitFor(() => { expect(card.snapshot().channel).toBe('waterfall') })
+
+      ended.resolve({ done: true, value: undefined })
+
+      await expect(result).rejects.toThrow('the foreground question wait ended')
+      expect(card.snapshot()).toMatchObject({ channel: 'none', closed: false })
+      expect(card.withdrawn()).toBe(true)
+      b.projection.set(view([]))
+      expect(card.snapshot().closed).toBe(true)
+      expect(card.withdrawn()).toBe(true)
+    } finally {
       await b.fiber.dispose()
     }
   })
@@ -372,7 +421,9 @@ describe('apply', () => {
     const store = entry.store as ReturnType<typeof createQuestionDraftStore>
     expect(store.create(SESSION_ID).getSnapshot()).toEqual({ progressByRequest: {} })
     const pending = b.pending.getSnapshot()[0]!
-    const face = (entry.inject as () => { keyedHooks: { questionCard: (key: string) => PendingQuestion | undefined } })()
+    const face = (entry.inject as (sessionId: SessionId) => {
+      keyedHooks: { questionCard: (key: string) => PendingQuestion | undefined }
+    })(SESSION_ID)
     expect(face.keyedHooks.questionCard(pending.key)).toBe(pending)
     expect(face.keyedHooks.questionCard('question:missing')).toBeUndefined()
     const select = entry.select as (
@@ -419,12 +470,33 @@ describe('apply', () => {
     const result = b.invoke(b.agent, { questions: QUESTIONS, signal: controller.signal }, async () => ANSWER)
     await Promise.resolve()
     expect(b.pending.getSnapshot()).toHaveLength(1)
+    const pending = b.pending.getSnapshot()[0]!
 
     controller.abort()
 
     await expect(result).rejects.toMatchObject({ code: 'ASK_ABORTED' })
     expect(b.pending.getSnapshot()).toEqual([])
+    expect(pending.snapshot()).toMatchObject({ channel: 'none', closed: true })
+    expect(pending.withdrawn()).toBe(true)
     expect(b.slots.entries('conversation.composer')).toHaveLength(1)
+  })
+
+  it('appends typed answers after the Session composer draft through its conversation input', async () => {
+    const b = await bench()
+    const requestDraftInitialization = vi.fn((_binding: unknown, _options: unknown) => 'applied')
+    const services: { conversation?: { input: { requestDraftInitialization: typeof requestDraftInitialization } } } = {}
+    const session = b.binding(SESSION_ID)!
+    const retained = { ...session, ctx: { get: (name: string) => name === 'conversation' ? services.conversation : undefined } }
+    b.binding.mockImplementation((sessionId: SessionId) => sessionId === SESSION_ID ? retained : undefined)
+    const entry = b.slots.entries('conversation.composer')[0]!
+    const appendToDraft = (sessionId: SessionId) =>
+      (entry.inject as (sessionId: SessionId) => { appendToDraft: (text: string) => void })(sessionId).appendToDraft
+
+    appendToDraft(SESSION_ID)('without a conversation service')
+    appendToDraft('session-released' as SessionId)('for a released Session')
+    services.conversation = { input: { requestDraftInitialization } }
+    appendToDraft(SESSION_ID)('kept answer')
+    expect(requestDraftInitialization).toHaveBeenCalledExactlyOnceWith(retained, { prompt: 'kept answer', whenDraftExists: 'append' })
   })
 
   it('delegates an active request when its interaction domain unloads, and settles the release only once the listener has handed it on', async () => {
@@ -765,5 +837,113 @@ describe('apply', () => {
 
     b.projection.set(view([CONTINUED, { callId: brandString<ToolCallId>('call-after-dispose'), questions: [...QUESTIONS], state: 'continued' }]))
     expect(b.pending.getSnapshot()).toEqual([])
+  })
+})
+
+describe('blocking deadline', () => {
+  const id = brandString<QuestionTimeoutId>('approval-timeout')
+  const request = { questions: QUESTIONS, timeout: { id } }
+
+  it('requests a hold on session entry even before the first frame, and stops watching after the broadcast', async () => {
+    const b = await bench()
+    onTestFinished(() => b.fiber.dispose())
+    const result = b.invoke(b.agent, request, async () => ANSWER)
+    const card = b.pending.getSnapshot()[0]!
+    expect(b.remoteQuestions.watchTimeout).toHaveBeenCalledWith(SESSION_ID, id, expect.any(AbortSignal))
+    expect(card.snapshot().autoReject).toBeUndefined()
+    b.setVisible(true)
+    expect(b.remoteQuestions.holdTimeout).toHaveBeenCalledWith(SESSION_ID, id)
+    await vi.waitFor(() => { expect(card.snapshot().autoReject).toBeDefined() })
+
+    b.held.resolve(undefined)
+    await vi.waitFor(() => { expect(card.snapshot().autoReject).toBeUndefined() })
+    b.setVisible(false)
+    b.setVisible(true)
+    expect(b.remoteQuestions.holdTimeout).toHaveBeenCalledOnce()
+    await card.answer(ANSWER)
+    await expect(result).resolves.toBe(ANSWER)
+  })
+
+  it('coalesces gestures and keeps counting through failed holds until the Host settles the request', async () => {
+    const b = await bench(true, [], 2_000)
+    onTestFinished(() => b.fiber.dispose())
+    b.setVisible(true)
+    vi.useFakeTimers()
+    try {
+      const controller = new AbortController()
+      const result = b.invoke(b.agent, { ...request, signal: controller.signal }, async () => ANSWER)
+      const card = b.pending.getSnapshot()[0]!
+      await vi.advanceTimersByTimeAsync(0)
+      b.setVisible(true)
+      expect(b.remoteQuestions.holdTimeout).not.toHaveBeenCalled()
+      const { hold, remainingMs } = card.snapshot().autoReject!
+      expect(remainingMs).toBe(2_000)
+      b.remoteQuestions.holdTimeout.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ ok: true, value: false })
+      hold()
+      hold()
+      expect(b.remoteQuestions.holdTimeout).toHaveBeenCalledOnce()
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(card.snapshot().autoReject?.remainingMs).toBe(1_000)
+      hold()
+      expect(b.remoteQuestions.holdTimeout).toHaveBeenCalledTimes(2)
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(card.snapshot().autoReject?.remainingMs).toBe(0)
+      expect(card.hasWaterfall()).toBe(true)
+
+      controller.abort()
+      await expect(result).rejects.toMatchObject({ code: 'ASK_ABORTED' })
+      expect(card.snapshot().autoReject).toBeUndefined()
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps counting after its stream fails until a hold RPC succeeds', async () => {
+    const b = await bench()
+    onTestFinished(() => b.fiber.dispose())
+    const warn = vi.spyOn(b.ctx.logger, 'warn').mockImplementation(() => {})
+    onTestFinished(() => { warn.mockRestore() })
+    const result = b.invoke(b.agent, request, async () => ANSWER)
+    const card = b.pending.getSnapshot()[0]!
+    await vi.waitFor(() => { expect(card.snapshot().autoReject).toBeDefined() })
+    const error = new Error('stream interrupted')
+    b.held.reject(error)
+    await vi.waitFor(() => { expect(warn).toHaveBeenCalledWith(expect.any(String), error) })
+    b.remoteQuestions.holdTimeout.mockResolvedValueOnce({ ok: true, value: false })
+    card.snapshot().autoReject!.hold()
+    await vi.waitFor(() => { expect(b.remoteQuestions.holdTimeout.mock.settledResults).toHaveLength(1) })
+    expect(card.snapshot().autoReject).toBeDefined()
+    card.snapshot().autoReject!.hold()
+    await vi.waitFor(() => { expect(card.snapshot().autoReject).toBeUndefined() })
+    expect(b.remoteQuestions.holdTimeout).toHaveBeenCalledTimes(2)
+    await card.answer(ANSWER)
+    await expect(result).resolves.toBe(ANSWER)
+  })
+
+  it('drops a failed countdown with its request, then reconnects to an already held request', async () => {
+    const b = await bench()
+    onTestFinished(() => b.fiber.dispose())
+    const warn = vi.spyOn(b.ctx.logger, 'warn').mockImplementation(() => {})
+    onTestFinished(() => { warn.mockRestore() })
+    const result = b.invoke(b.agent, request, async () => ANSWER)
+    const card = b.pending.getSnapshot()[0]!
+    await vi.waitFor(() => { expect(card.snapshot().autoReject).toBeDefined() })
+    const error = new Error('stream interrupted')
+    b.held.reject(error)
+    await vi.waitFor(() => { expect(warn).toHaveBeenCalledWith(expect.any(String), error) })
+    expect(card.snapshot().autoReject).toBeDefined()
+    await b.releasePending()
+    await expect(result).resolves.toBe(ANSWER)
+    expect(card.snapshot().autoReject).toBeUndefined()
+    expect(b.remoteQuestions.watchTimeout.mock.calls[0]![2].aborted).toBe(true)
+
+    b.remoteQuestions.watchTimeout.mockImplementationOnce(async function* () { yield { held: true as const } })
+    const next = b.invoke(b.agent, request, async () => ANSWER)
+    const reconnected = b.pending.getSnapshot()[0]!
+    await reconnected.answer(ANSWER)
+    await expect(next).resolves.toBe(ANSWER)
+    expect(reconnected.snapshot().autoReject).toBeUndefined()
+    expect(b.remoteQuestions.holdTimeout).not.toHaveBeenCalled()
   })
 })

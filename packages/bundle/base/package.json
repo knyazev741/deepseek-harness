@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-base",
   "description": "The shared dsh core as a profile bundle: the first patch layer of base-backed profiles, inserting core rows over the empty profile root",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -42,6 +42,7 @@
     "@knyazevai/dsh-agent-default-model": "workspace:*",
     "@knyazevai/dsh-agent-instructions": "workspace:*",
     "@knyazevai/dsh-agent-loop": "workspace:*",
+    "@knyazevai/dsh-agent-preset-registry": "workspace:*",
     "@knyazevai/dsh-agent-team": "workspace:*",
     "@knyazevai/dsh-api-gateway": "workspace:*",
     "@knyazevai/dsh-api-remote-access": "workspace:*",
@@ -84,13 +85,14 @@
     "@knyazevai/dsh-repeat-tool-reminder": "workspace:*",
     "@knyazevai/dsh-sandbox-local": "workspace:*",
     "@knyazevai/dsh-sandbox-policy": "workspace:*",
-    "@knyazevai/dsh-session": "workspace:*",
     "@knyazevai/dsh-session-checkpoint-policy": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*",
     "@knyazevai/dsh-session-log-deepseek": "workspace:*",
     "@knyazevai/dsh-session-persistence-jsonl": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
     "@knyazevai/dsh-session-projection-cache": "workspace:*",
     "@knyazevai/dsh-session-query-sqlite": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-session-telemetry-otel": "workspace:*",
     "@knyazevai/dsh-session-title": "workspace:*",
     "@knyazevai/dsh-session-title-first-prompt-llm": "workspace:*",
@@ -112,8 +114,8 @@
     "@knyazevai/dsh-tool-agent-team": "workspace:*",
     "@knyazevai/dsh-tool-bash": "workspace:*",
     "@knyazevai/dsh-tool-call-timeout-policy": "workspace:*",
-    "@knyazevai/dsh-tool-executor-native": "workspace:*",
-    "@knyazevai/dsh-tool-executor-ptc": "workspace:*",
+    "@knyazevai/dsh-tool-registry-native": "workspace:*",
+    "@knyazevai/dsh-tool-registry-ptc": "workspace:*",
     "@knyazevai/dsh-tool-fs": "workspace:*",
     "@knyazevai/dsh-tool-fs-search": "workspace:*",
     "@knyazevai/dsh-tool-goal": "workspace:*",
@@ -137,7 +139,8 @@
     "@knyazevai/dsh-web-fetch-http": "workspace:*",
     "@knyazevai/dsh-web-search-deepseek": "workspace:*",
     "@knyazevai/dsh-workflow-ptc": "workspace:*",
-    "@knyazevai/dsh-working-directory": "workspace:*"
+    "@knyazevai/dsh-working-directory": "workspace:*",
+    "@knyazevai/dsh-working-directory-context": "workspace:*"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "workspace:~"

@@ -4,7 +4,7 @@ import type { SnapshotStore } from '@knyazevai/dsh-client-store'
 import {
   SettingsFormModel, settingsNumberField,
   type SettingsFieldSpec, type SettingsFieldState, type SettingsFormActions, type SettingsFormScope, type SettingsFormShell,
-} from '@knyazevai/dsh-client-ui-primitives'
+} from '@knyazevai/dsh-client-ui-primitives/client'
 
 /** Host-owned delegation defaults and live capacity. */
 export interface SubagentLimitsSettings {

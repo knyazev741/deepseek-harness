@@ -1,7 +1,7 @@
 /** Carrier-independent tab commands and renderer-facing state. */
 import { createSnapshotStore, type BoundActions, type SnapshotStore } from '@knyazevai/dsh-client-store'
-import type { TabId } from '@knyazevai/dsh-client-ui-dockkit'
-import type { HostObservable } from '@knyazevai/dsh-client-ui-slots'
+import type { TabId } from '@knyazevai/dsh-client-ui-dockkit/client'
+import type { HostObservable } from '@knyazevai/dsh-client-ui-slots/client'
 import type { BrowserFrameState } from './BrowserFrame.ts'
 import type { BrowserPage, BrowserPageFactory } from './BrowserPage.ts'
 import { currentBrowserTarget, type BrowserTabState } from './BrowserPersistence.ts'

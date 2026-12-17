@@ -5,10 +5,13 @@
  * postmortem 0001.
  */
 
-import * as NativeToolExecutor from '@knyazevai/dsh-tool-executor-native'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
+import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
+import * as NativeToolRegistry from '@knyazevai/dsh-tool-registry-native'
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
+import AgentRegistry from '@knyazevai/dsh-agent'
 import SystemPrompt from '@knyazevai/dsh-system-prompt'
 import ToolRuntime from '@knyazevai/dsh-tools'
 import WebRuntime from '@knyazevai/dsh-web'
@@ -22,22 +25,25 @@ describe('dsh-tool-web real-load-path guard', () => {
     const unwrapped = loader.unwrapExports(toolWeb) as Record<string, unknown>
     expect(unwrapped).toBe(toolWeb)
     expect(unwrapped.name).toBe('tool-web')
-    expect(unwrapped.inject).toEqual(['tools', 'web', 'systemPrompt'])
+    expect(unwrapped.inject).toEqual(['tools', 'web', 'systemPrompt', 'agents'])
     expect(typeof unwrapped.apply).toBe('function')
   })
 
   it('boots over ctx.web through the unwrapped module without an inject error', async () => {
     const ctx = new Context()
+    await ctx.plugin(PersistedSessionDataService)
+    await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeToolExecutor)
+    await ctx.plugin(NativeToolRegistry)
+    await ctx.plugin(AgentRegistry)
     await ctx.plugin(WebRuntime, {})
 
     const loader = Object.create(Loader.prototype) as Loader
     const unwrapped = loader.unwrapExports(toolWeb) as Parameters<Context['plugin']>[0]
     // Mounting the collapsed shape would throw for missing injection here.
     const fiber = await ctx.plugin(unwrapped)
-    expect(ctx.tools.schemas().map(s => s.name)).toEqual(expect.arrayContaining(['web_search', 'web_fetch']))
+    expect(ctx.tools.getAll().map(s => s.name)).toEqual(expect.arrayContaining(['web_search', 'web_fetch']))
     await fiber.dispose()
   })
 })

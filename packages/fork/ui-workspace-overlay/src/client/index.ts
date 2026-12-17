@@ -12,13 +12,13 @@ import type { WorkspaceSessionRowContext } from '@knyazevai/dsh-client-ui-worksp
 import { WorkspaceRowActions, type WorkspaceRowActionsInjected } from './WorkspaceRowActions.tsx'
 import { WorkspaceRowStatus } from './WorkspaceRowStatus.tsx'
 import { WorkspaceRowBadges } from './WorkspaceRowBadges.tsx'
-import { en, NS, zh, type WorkspaceOverlayLocaleKey } from './locales.ts'
+import { de, en, es, fr, ja, NS, pt, ru, zh, type WorkspaceOverlayLocaleKey } from './locales.ts'
 import { createWorkspaceOverlayStore } from './store.ts'
 
 export { NS }
 export type { WorkspaceOverlayLocaleKey } from './locales.ts'
 
-declare module '@knyazevai/dsh-client-ui-slots' {
+declare module '@knyazevai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** Fork-owned Workspace overlay copy. */
     [NS]: WorkspaceOverlayLocaleKey
@@ -43,7 +43,7 @@ export function apply(ctx: ClientContext): void {
   const contributions = ctx.workspaceContributions
   const lifecycle = { disposed: false }
 
-  ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'fork-ui-workspace-overlay: dictionaries')
+  ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'fork-ui-workspace-overlay: dictionaries')
 
   // The server snapshot is authoritative. Initial loading and conflict refresh
   // update this separate pin compartment; no browser-local write is involved.

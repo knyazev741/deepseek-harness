@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import type { SandboxPolicy } from '@knyazevai/dsh-sandbox'
 import { LocalSandboxProvider } from '@knyazevai/dsh-sandbox-local'
-import { bwrapProfileArgs } from '../src/profiles.ts'
+import { bwrapProfileArgs } from '@knyazevai/dsh-util-bwrap'
 import { checkExtraWrites, checkRedirectedRoot } from './extra-roots.ts'
 
 /**

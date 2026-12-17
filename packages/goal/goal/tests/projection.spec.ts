@@ -14,14 +14,15 @@ import AgentRegistry, { agentEvents } from '@knyazevai/dsh-agent'
 import type { Agent, AgentStatus } from '@knyazevai/dsh-agent'
 import { createUserMessage } from '@knyazevai/dsh-llm'
 import type { ContextFormed } from '@knyazevai/dsh-llm'
-import SessionStore from '@knyazevai/dsh-session'
-import type { Session } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
+import type { Session, SessionId } from '@knyazevai/dsh-session'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import { brandString } from '@knyazevai/dsh-brand'
 import type { GoalId } from '@knyazevai/dsh-goal/types'
 import GoalService, { applyGoalProjection, foldGoal, goalProjectionDefinition } from '@knyazevai/dsh-goal'
 import type { GoalProjection, GoalProjectionState, GoalRef } from '@knyazevai/dsh-goal'
-import { unsupportedModel, unsupportedInbox } from '@knyazevai/dsh-agent-loop-testkit'
+import { createLiveSession, unsupportedModel, unsupportedInbox, registerTestAgent } from '@knyazevai/dsh-agent-loop-testkit'
 
 declare module '@knyazevai/dsh-llm' {
   interface MessageSourceMap {
@@ -56,24 +57,25 @@ async function liveAgent(ctx: Context, session: Session): Promise<Agent> {
     runMaintenance: task => task(new AbortController().signal),
     whenIdle() { return Promise.resolve() },
   }
-  await ctx.agents.register(agent)
+  await registerTestAgent(ctx, agent)
   return agent
 }
 
 async function harness(withGoal: boolean): Promise<Bench> {
   const ctx = new Context()
   await ctx.plugin(SessionStore)
+  await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
   if (withGoal) await ctx.plugin(GoalService)
-  const session = ctx.sessions.create()
+  const session = await createLiveSession(ctx, { id: brandString<SessionId>('goal-projection-harness') })
   const agent = await liveAgent(ctx, session)
   return {
     ctx,
     session,
     agent,
-    tailValues: () => ctx.sessionProjections.snapshot(session).values,
-    tailAsOfSeq: () => ctx.sessionProjections.snapshot(session).asOfSeq,
+    tailValues: () => ctx.sessionProjections.getProjections(session).values,
+    tailAsOfSeq: () => ctx.sessionProjections.getProjections(session).asOfSeq,
   }
 }
 

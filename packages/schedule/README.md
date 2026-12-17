@@ -30,6 +30,8 @@ Choose this package for persistent scheduled task management.
 | [`tool-schedule/`](tool-schedule/README.md) | Preset-scoped `schedule_create`, `schedule_list`, `schedule_view`, and `schedule_edit` tools over the Host `ctx.schedule` service |
 | [`wake-scheduler/`](wake-scheduler/README.md) | Agent-set durable wake-up schedules: `wake_schedule_set`, `wake_schedule_status`, and `wake_schedule_cancel` put the calling session on a timer, with an optional profile-configured fallback; delivery is session-local and survives restarts |
 
+Plugins can submit observations from ordinary Source instances through the [Schedule service](schedule/README.md#source-delivery).
+
 -----
 
 <a id="related-documentation"></a>

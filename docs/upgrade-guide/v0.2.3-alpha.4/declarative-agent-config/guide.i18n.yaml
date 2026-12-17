@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for guide.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.2.3-alpha.4/declarative-agent-config/guide.md
+/:
+  en: d7383afaaefc37da
+  zh: a993ba413ca9c5a1
+/declarative-agent-config-is-removed-from-dsh-agent-loop:
+  en: dfe2c7b3b14fc159
+  zh: e10161e17252efdf
+/declarative-agent-config-is-removed-from-dsh-agent-loop/change:
+  en: 5c73333cb45ab9ce
+  zh: f13a8bf66517addd
+/declarative-agent-config-is-removed-from-dsh-agent-loop/migration:
+  en: b5253e0814efd94b
+  zh: 65764c9df1c3a92a

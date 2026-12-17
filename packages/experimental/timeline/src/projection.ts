@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { ProjectionDefinition } from '@knyazevai/dsh-session-projection'
 import type { Context } from '@deepseek-ai/cordis'
-import { pluginRecordOf } from '@knyazevai/dsh-session'
+import { pluginRecordOf } from '@knyazevai/dsh-session-store'
 import type { Session } from '@knyazevai/dsh-session'
 import {
   activitySchema,

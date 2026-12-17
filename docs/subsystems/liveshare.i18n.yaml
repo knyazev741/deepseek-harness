@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/subsystems/liveshare.md
 /liveshare:
-  en: 1393aecf9c0798a6
-  zh: e2ecec55d0615b21
+  en: 33f4950deb67eed7
+  zh: 1aff5aa75833d44e
 /liveshare/enabling-and-visibility:
   en: f6144f8e81359a9c
   zh: 1924869ac7475b59

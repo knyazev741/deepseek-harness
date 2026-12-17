@@ -1,0 +1,41 @@
+# Agent preset chat: one `@knyazevai/dsh-agent-preset` declaration inserted
+# after the web patch. Edits saved from the Web editor override this row's
+# `config.plugins` by id from the profile patch.
+- insert:
+    - id: preset-chat
+      name: '@knyazevai/dsh-agent-preset'
+      config:
+        id: chat
+        order: 2
+        plugins:
+          - id: persona
+            name: '@knyazevai/dsh-persona'
+            config:
+              prefix: 该助手为DeepSeek，由深度求索公司创造。
+              complete: true
+              includeRuntimeContext: false
+          - id: optional-working-directory-context
+            name: '@knyazevai/dsh-working-directory-context'
+            config:
+              required: false
+          - id: latest-reminder
+            name: '@knyazevai/dsh-latest-reminder'
+          - id: tool-registry-native
+            name: '@knyazevai/dsh-tool-registry-native'
+            config:
+              allow: [web_search, web_fetch]
+          - id: tool-web
+            name: '@knyazevai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+            config:
+              - id: compaction-basic
+                name: '@knyazevai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@knyazevai/dsh-command-compact'

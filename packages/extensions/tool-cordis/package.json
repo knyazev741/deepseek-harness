@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-tool-cordis",
   "description": "Read-only runtime API inspection for Harness plugin development",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -18,20 +18,13 @@
       "types": "./lib/types/index.d.ts",
       "default": "./lib/index.js"
     },
-    "./host": {
-      "types": "./lib/types/host.d.ts",
-      "default": "./lib/types/host.js"
-    },
     "./src/*": "./src/*",
     "./package.json": "./package.json",
-    "./host/locale/*.json": "./locale/host/*.json",
     "./locale/*.json": "./locale/*.json"
   },
   "files": [
     "locale/*.json",
-    "locale/host/*.json",
     "lib/index.js",
-    "lib/types/**/*.js",
     "lib/types/**/*.d.ts",
     "lib/types/**/*.d.ts.map",
     "lib/**/*.js.map",
@@ -40,22 +33,17 @@
   "license": "MIT",
   "peerDependencies": {
     "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/cordis-plugin-loader": "workspace:~",
     "@knyazevai/dsh-agent": "workspace:*",
-    "@knyazevai/dsh-app-boot": "workspace:*",
     "@knyazevai/dsh-cordis-host-runner": "workspace:*",
     "@knyazevai/dsh-tools": "workspace:*"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/cordis-plugin-group": "workspace:~",
-    "@deepseek-ai/cordis-plugin-loader": "workspace:~",
     "@knyazevai/dsh-agent": "workspace:*",
-    "@knyazevai/dsh-app-boot": "workspace:*",
     "@knyazevai/dsh-cordis-host-runner": "workspace:*",
     "@knyazevai/dsh-system-prompt": "workspace:*",
-    "@knyazevai/dsh-tool-executor-native": "workspace:*",
     "@knyazevai/dsh-tools": "workspace:*",
-    "@deepseek-ai/schemastery": "workspace:~"
+    "@knyazevai/dsh-session-projection": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*"
   }
 }

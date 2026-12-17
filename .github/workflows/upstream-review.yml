@@ -25,6 +25,9 @@ on:
     branches: [master]
     types: [opened, synchronize, reopened]
 
+env:
+  DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER: ${{ vars.DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER }}
+
 permissions:
   contents: write
   pull-requests: write

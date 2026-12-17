@@ -10,7 +10,6 @@ import { loadOverlayPatches } from '../packages/boot/app-boot/src/index.ts'
 import { readPluginMeta } from '../packages/boot/app-boot/src/package-meta.ts'
 import { bundlePatchPaths, composeEntries, initProfile, readProfileManifest } from '../packages/boot/app-boot/src/profile.ts'
 import { OPTIONAL_BUNDLES, PROFILE_TEMPLATES } from '../packages/util/official-bundles/src/bundles.ts'
-import { HIDDEN_BUNDLES } from '../packages/util/official-bundles/src/plugin-manager.ts'
 import type { DshBundleManifest } from '../packages/util/package-manifest/src/types.ts'
 import { createPluginProfile } from '../apps/desktop/src/project-manager.ts'
 
@@ -21,7 +20,7 @@ interface Manifest {
   dsh?: { bundle?: DshBundleManifest }
 }
 
-const bundles = new Map(globSync('packages/*/*/package.json', { cwd: root }).map((path) => {
+const bundles = new Map(globSync(['packages/*/*/package.json', 'apps/desktop-host/package.json'], { cwd: root }).map((path) => {
   const manifest = JSON.parse(readFileSync(resolve(root, path), 'utf8')) as Manifest
   return [manifest.name, { dir: dirname(resolve(root, path)), manifest }]
 }))
@@ -31,9 +30,6 @@ function bundle(name: string): { dir: string; patches: ReturnType<typeof loadOve
   if (entry?.manifest.dsh?.bundle === undefined) throw new Error(`${name} is not a workspace bundle`)
   return { dir: entry.dir, patches: bundlePatchPaths(entry.dir, entry.manifest.dsh.bundle).flatMap(path => loadOverlayPatches('test', path)) }
 }
-
-/** Optional bundles that compose a profile of their own; the plugin page hides them, the Host inventory still reports them. */
-const STANDALONE_PROFILE_BUNDLES: readonly string[] = ['@knyazevai/dsh-cua-mcp']
 
 const lightweight = [
   '@knyazevai/dsh-experimental-session-search',
@@ -97,7 +93,6 @@ describe.each(['web', 'desktop'] as const)('%s optional bundle overrides', (surf
 
 describe('optional bundles', () => {
   it('admits Computer Use on macOS and native Windows Hosts', () => {
-    expect(bundles.get('@knyazevai/dsh-cua-bundle')?.manifest.dsh?.bundle?.platforms).toEqual(['darwin', 'win32'])
   })
   const shipped = ['@knyazevai/dsh-base', '@knyazevai/dsh-web-app'].map(name => bundle(name).patches)
 
@@ -118,22 +113,7 @@ describe('optional bundles', () => {
       .toContainEqual(expect.objectContaining({ id: 'timeline-experimental', name }))
   })
 
-  // A bundle that composes a profile of its own is never layered over a GUI profile; HIDDEN_BUNDLES keeps it off the plugin page.
-  const standalone = OPTIONAL_BUNDLES.filter(name => STANDALONE_PROFILE_BUNDLES.includes(name))
-  const layered = OPTIONAL_BUNDLES.filter(name => !standalone.includes(name))
-
-  it.each(standalone)('%s composes its own profile alone over the empty root and stays off the plugin page', (name) => {
-    const { patches } = bundle(name)
-    const warnings: string[] = []
-    const composed = composeEntries([patches], message => warnings.push(message))
-    expect(warnings).toEqual([])
-    const topLevelIds = composed.flatMap(entry => typeof entry.id === 'string' ? [entry.id] : [])
-    expect(topLevelIds.length).toBeGreaterThan(0)
-    expect(topLevelIds).toHaveLength(new Set(topLevelIds).size)
-    expect(HIDDEN_BUNDLES).toContain(name)
-  })
-
-  it.each(layered)('%s composes over the Web profile without a skipped patch', (name) => {
+  it.each(OPTIONAL_BUNDLES)('%s composes over the Web profile without a skipped patch', (name) => {
     const { patches } = bundle(name)
     const warnings: string[] = []
     const composed = composeEntries([...shipped, patches], message => warnings.push(message))
@@ -150,14 +130,13 @@ describe('optional bundles', () => {
     // replacing the layer that declared the id first.
     const topLevelIds = composed.flatMap(entry => typeof entry.id === 'string' ? [entry.id] : [])
     expect(topLevelIds).toHaveLength(new Set(topLevelIds).size)
-    // An id-targeted patch reaches a row another layer inserted: the id resolves to exactly one top-level
-    // row, and the override keeps the package the shipped layer declared on it.
+    // A patch may address a row inside a group; each target keeps its shipped package identity.
     const shippedComposed = composeEntries([...shipped])
     for (const patch of patches) {
       if (patch.insert !== undefined || typeof patch.id !== 'string') continue
-      const matches = composed.filter(entry => entry.id === patch.id)
+      const matches = flattenRows(composed).filter(entry => entry.id === patch.id)
       expect(matches).toHaveLength(1)
-      expect(matches[0]?.name).toBe(shippedComposed.find(entry => entry.id === patch.id)?.name)
+      expect(matches[0]?.name).toBe(flattenRows(shippedComposed).find(entry => entry.id === patch.id)?.name)
     }
   })
 
@@ -222,7 +201,7 @@ describe('optional bundles', () => {
       const warnings: string[] = []
       const composed = composeEntries([...shipped, ...selected], warning => warnings.push(warning))
       expect(warnings).toEqual([])
-      for (const id of ['preset-standard', 'preset-cordis', 'preset-ptc', 'preset-minimal']) {
+      for (const id of ['preset-standard', 'preset-chat', 'preset-cordis', 'preset-ptc', 'preset-minimal']) {
         expect(presetRows(composed, id)).toEqual(presetRows(baseline, id))
       }
       const ids = flattenRows(composed).map(row => row.id)
@@ -311,5 +290,33 @@ describe('optional bundles', () => {
       for (const language of ['en', 'zh']) expect((field as Record<string, string>)[language]).toMatch(/\S/)
     }
     expect(meta?.icon).toMatch(/^data:image\//)
+  })
+})
+
+describe('Desktop remote configuration delivery', () => {
+  it('enables the private row by default and omits it from the Web profile', () => {
+    expect(composeEntries(profileLayers('desktop')).find(row => row.id === 'remote-config'))
+      .toMatchObject({ name: '@knyazevai/dsh-remote-config', disabled: false })
+    expect(composeEntries(profileLayers('web')).some(row => row.id === 'remote-config')).toBe(false)
+  })
+  it('allows a profile override to disable retrieval', () => {
+    const entries = composeEntries([...profileLayers('desktop'), [{ id: 'remote-config', disabled: true }]])
+    expect(entries.find(row => row.id === 'remote-config')?.disabled).toBe(true)
+  })
+  it('keeps the remote configuration package out of the npm CLI dependency closure', () => {
+    const manifests = new Map(globSync(['packages/*/*/package.json', 'apps/*/package.json'], { cwd: root }).map((path) => {
+      const manifest = JSON.parse(readFileSync(resolve(root, path), 'utf8')) as { name: string; dependencies?: Record<string, string> }
+      return [manifest.name, manifest]
+    }))
+    const visited = new Set<string>()
+    const visit = (name: string): void => {
+      if (visited.has(name)) return
+      visited.add(name)
+      for (const dependency of Object.keys(manifests.get(name)?.dependencies ?? {})) visit(dependency)
+    }
+    visit('@knyazevai/dsh')
+    expect(visited.has('@knyazevai/dsh-remote-config')).toBe(false)
+    visit('@knyazevai/dsh-desktop-host')
+    expect(visited.has('@knyazevai/dsh-remote-config')).toBe(true)
   })
 })

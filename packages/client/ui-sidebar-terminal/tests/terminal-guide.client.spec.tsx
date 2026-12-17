@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
-import { contextMenuHook } from '@knyazevai/dsh-client-test-runtime'
+import { contextMenuHook, responsiveHooks, themeHooks } from '@knyazevai/dsh-client-test-runtime'
 /** Guide shell discovery, direct launch and cancellation stay within the entry lifetime. */
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { allowAllAccess, makeTranslate } from '@knyazevai/dsh-client-test-runtime'
 import type { TerminalLaunchShells } from '@knyazevai/dsh-api-terminal-controller/client'
-import type { GlobalStandardProps, SessionStandardProps } from '@knyazevai/dsh-client-ui-slots'
+import type { GlobalStandardProps, SessionStandardProps } from '@knyazevai/dsh-client-ui-slots/client'
 import type { SessionId } from '@knyazevai/dsh-session/types'
-import type { PaneId, TabId } from '@knyazevai/dsh-client-ui-dockkit'
+import type { PaneId, TabId } from '@knyazevai/dsh-client-ui-dockkit/client'
 import type { ShortcutCommandId, ShortcutCatalogEntry } from '@knyazevai/dsh-client-shortcuts/client'
 import { TerminalGuide, type TerminalGuideProps } from '../src/client/TerminalGuide.tsx'
 import { en } from '../src/client/locales.ts'
@@ -25,6 +25,7 @@ const standard: GlobalStandardProps & SessionStandardProps = {
   useSessionRetainInfo: unused, useResource: unused, useWorkspaces: unused,
   ...allowAllAccess,
   useContextMenu: contextMenuHook(),
+  ...responsiveHooks(), ...themeHooks(),
   inputActions: { insertQuote: () => false, captureInsertion: unused, insertText: unused, setDraft: unused, persistDraft: unused,
     addAttachments: unused, removeAttachment: unused, pruneAttachments: unused, submit: unused },
 }

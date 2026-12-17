@@ -2,25 +2,36 @@ import { executeToolFixture } from '@knyazevai/dsh-tool-testkit'
 // Proves `allowParallelInProgress` is real configurability and not a constant:
 // the flag is set in a cordis.yml booted through the real Loader, and both faces
 // it controls — the model-facing description and the accepted input — follow it.
-import * as NativeToolExecutor from '@knyazevai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@knyazevai/dsh-tool-registry-native'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import Include from '@deepseek-ai/cordis-plugin-include'
 import { brandString } from '@knyazevai/dsh-brand'
 import type { ToolCallId } from '@knyazevai/dsh-llm/types'
-import { Session, type SessionId } from '@knyazevai/dsh-session'
+import { type SessionId } from '@knyazevai/dsh-session'
 import AgentRegistry from '@knyazevai/dsh-agent'
+import { agentEvents } from '@knyazevai/dsh-agent'
 import type { Agent } from '@knyazevai/dsh-agent'
 import SystemPrompt from '@knyazevai/dsh-system-prompt'
 import ToolRuntime from '@knyazevai/dsh-tools'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
+import { createAssistantMessage } from '@knyazevai/dsh-llm'
 import * as ToolTodo from '@knyazevai/dsh-tool-todo'
-import { unsupportedModel, unsupportedInbox } from '@knyazevai/dsh-agent-loop-testkit'
+import { createUnpublishedSession, MemorySessionDataService, unsupportedModel, unsupportedInbox, registerTestAgent } from '@knyazevai/dsh-agent-loop-testkit'
+
+/** A fresh Memory-backed provider owned by the calling test. */
+async function memoryFixtureContext(): Promise<Context> {
+  const fixtureCtx = new Context()
+  onTestFinished(() => fixtureCtx.fiber.dispose())
+  await fixtureCtx.plugin(MemorySessionDataService)
+  return fixtureCtx
+}
 
 let root: string | undefined
 let context: Context | undefined
@@ -35,7 +46,7 @@ afterEach(async () => {
 async function agent(ctx: Context): Promise<Agent> {
   const scope = ctx.plugin(() => {})
   const id = brandString<SessionId>('todo-loader-agent')
-  const session = Session.create(id)
+  const session = await createUnpublishedSession(await memoryFixtureContext(), { id })
   const value: Agent = {
     id, options: {}, session, model: unsupportedModel(),
     inbox: unsupportedInbox(),
@@ -44,7 +55,7 @@ async function agent(ctx: Context): Promise<Agent> {
     runMaintenance: task => task(new AbortController().signal),
     whenIdle: () => Promise.resolve(),
   }
-  await ctx.agents.register(value)
+  await registerTestAgent(ctx, value)
   return value
 }
 
@@ -64,7 +75,8 @@ async function boot(configLines: readonly string[]): Promise<Context> {
     "- name: '@knyazevai/dsh-agent'",
     "- name: '@knyazevai/dsh-system-prompt'",
     "- name: '@knyazevai/dsh-tools'",
-    "- name: '@knyazevai/dsh-tool-executor-native'",
+    "- name: '@knyazevai/dsh-tool-registry-native'",
+    "- name: '@knyazevai/dsh-session-data-persisted'",
     "- name: '@knyazevai/dsh-session-projection'",
     "- name: '@knyazevai/dsh-tool-todo'",
     ...configLines.length > 0 ? ['  config:', ...configLines] : [],
@@ -80,7 +92,8 @@ async function boot(configLines: readonly string[]): Promise<Context> {
     ['@knyazevai/dsh-agent', AgentRegistry],
     ['@knyazevai/dsh-system-prompt', SystemPrompt],
     ['@knyazevai/dsh-tools', ToolRuntime],
-    ['@knyazevai/dsh-tool-executor-native', NativeToolExecutor],
+    ['@knyazevai/dsh-tool-registry-native', NativeToolRegistry],
+    ['@knyazevai/dsh-session-data-persisted', PersistedSessionDataService],
     ['@knyazevai/dsh-session-projection', SessionProjectionRegistry],
     ['@knyazevai/dsh-tool-todo', ToolTodo],
   ])
@@ -105,7 +118,7 @@ const PARALLEL_TODOS = [
 describe('tool-todo real Loader composition through cordis.yml', () => {
   it('allowParallelInProgress: false narrows the description and rejects a parallel write', async () => {
     const ctx = await boot(['    allowParallelInProgress: false'])
-    const description = ctx.tools.schemas().find(s => s.name === 'todo_write')?.description ?? ''
+    const description = ctx.tools.getAll().find(s => s.name === 'todo_write')?.description ?? ''
     expect(description).toContain('keep exactly one todo `in_progress`')
     expect(description).not.toContain('several only')
 
@@ -125,7 +138,7 @@ describe('tool-todo real Loader composition through cordis.yml', () => {
 
   it('allowParallelInProgress: true permits a parallel write end to end', async () => {
     const ctx = await boot(['    allowParallelInProgress: true'])
-    const description = ctx.tools.schemas().find(s => s.name === 'todo_write')?.description ?? ''
+    const description = ctx.tools.getAll().find(s => s.name === 'todo_write')?.description ?? ''
     expect(description).toContain('several only when work runs in parallel')
 
     const owner = await agent(ctx)
@@ -147,5 +160,50 @@ describe('tool-todo real Loader composition through cordis.yml', () => {
     // The policy is self-contained, so misconfiguration fails at load: the
     // entry's apply rejects and boot never reaches a running tool.
     await expect(boot(configLines)).rejects.toThrow(failure)
+  }, 30_000)
+
+  it('activates stale-list reminders when reminder.enabled is true', async () => {
+    const ctx = await boot([
+      '    allowParallelInProgress: true',
+      '    reminder:',
+      '      enabled: true',
+      '      intervalSteps: 1',
+    ])
+    const owner = await agent(ctx)
+    owner.session.append('todo/write', { todos: [{ content: 'Follow up', status: 'in_progress' }] })
+    owner.session.append('assistant/message', {
+      turn: 1,
+      step: 1,
+      message: createAssistantMessage({
+        content: [{ type: 'text', text: 'working' }],
+        source: { provider: 'mock', model: 'mock' },
+      }),
+      stream: [],
+    }, { surfaceOp: 'append' })
+
+    const decision = await agentEvents(ctx, owner).waterfall(
+      'agent/pre-step',
+      {
+        modelSelection: { provider: 'mock', model: 'mock' },
+        messages: [],
+        turn: 1,
+        step: 2,
+        signal: new AbortController().signal,
+      },
+      () => Promise.resolve({ kind: 'enter' as const, messages: [] }),
+    )
+    expect(decision.kind).toBe('enter')
+    if (decision.kind !== 'enter') throw new Error('expected an entered step')
+    expect(decision.messages).toHaveLength(1)
+    expect(decision.messages[0]?.source.kind).toBe('todo-reminder')
+  }, 30_000)
+
+  it('rejects a zero reminder interval when loading tool-todo', async () => {
+    await expect(boot([
+      '    allowParallelInProgress: true',
+      '    reminder:',
+      '      enabled: true',
+      '      intervalSteps: 0',
+    ])).rejects.toThrow('$.reminder.intervalSteps')
   }, 30_000)
 })

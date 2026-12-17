@@ -2,8 +2,9 @@
 import { z } from 'zod'
 import { assembleAssistantStream } from '@knyazevai/dsh-llm'
 import type { TokenUsage } from '@knyazevai/dsh-llm'
-import { canonicalHeader, deriveEventMessage, SessionSeq } from '@knyazevai/dsh-session'
+import { deriveEventMessage, SessionSeq } from '@knyazevai/dsh-session'
 import type { SessionEvent } from '@knyazevai/dsh-session'
+import { canonicalHeader } from '@knyazevai/dsh-session-store'
 import type { ProjectionDefinition } from '@knyazevai/dsh-session-projection'
 import { estimateContent, estimateMessage, ROLE_OVERHEAD } from './estimate.ts'
 

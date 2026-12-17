@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { bindSnapshotSelector } from '@knyazevai/dsh-client-test-runtime'
 import { createSnapshotStore } from '@knyazevai/dsh-client-store'
-import type { SettingsFieldState, SettingsFormShell } from '@knyazevai/dsh-client-ui-primitives'
+import type { SettingsFieldState, SettingsFormShell } from '@knyazevai/dsh-client-ui-primitives/client'
 import { WebSearchCard, type WebSearchCardProps } from '../src/client/WebSearchCard.tsx'
 import type { WebProviderOption, WebSearchCardState } from '../src/client/web-search-card-controller.ts'
 import { en, zh } from '../src/client/locales.ts'

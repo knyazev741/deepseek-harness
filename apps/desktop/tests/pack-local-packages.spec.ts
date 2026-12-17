@@ -36,6 +36,7 @@ function fixture(profile: 'local' | 'official' = 'local'): string {
   write(root, 'packages/client/probe/lib/index.js', 'export const probe = true\n')
   write(root, 'packages/client/probe/lib/client.js', 'export const client = true\n')
   write(root, 'apps/web/dist/index.html', '<title>DSH Local Build</title>\n')
+  write(root, 'apps/web/dist/theme.css', ':root { --dsw-font-family: sans-serif; }\n')
   writeClientBuildRecord(root, resolveClientBuildEnvironment(metadata, profile))
   return root
 }
@@ -76,8 +77,8 @@ it('packs local client artifacts without a release publication record', async ()
   const root = fixture()
   const result = await pack(root)
   expect(result.code, result.output).toBe(0)
-  expect(readdirSync(join(root, 'packed'))).toEqual(['deepseek-ai-dsh-probe-1.2.3.tgz'])
-  expect(packedIdentity(join(root, 'packed/deepseek-ai-dsh-probe-1.2.3.tgz')))
+  expect(readdirSync(join(root, 'packed'))).toEqual(['knyazevai-dsh-probe-1.2.3.tgz'])
+  expect(packedIdentity(join(root, 'packed/knyazevai-dsh-probe-1.2.3.tgz')))
     .toEqual({ name: '@knyazevai/dsh-probe', version: '1.2.3' })
   expect(existsSync(join(root, 'packed', PUBLISH_ORDER_FILE))).toBe(false)
 }, testTimeout)
@@ -113,7 +114,8 @@ it('validates local tarball contents before reporting success', async () => {
   }
   const result = await pack(root)
   expect(result.code).not.toBe(0)
-  expect(result.output).toContain('@knyazevai/dsh packed no documentation')
+  expect(result.output).toContain('no build staged it into')
+  expect(result.output).toContain('run pnpm run build:official (or pnpm run build), then pack again')
 }, testTimeout)
 
 it('rejects an invalid local pack concurrency before replacing packages', async () => {

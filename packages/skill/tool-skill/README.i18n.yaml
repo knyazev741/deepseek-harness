@@ -9,26 +9,26 @@
   en: 510dba3ffab4b3e4
   zh: d22377d4b03c05d5
 /knyazevai-dsh-tool-skill/summary:
-  en: b4180d01149b73ff
-  zh: 49da5065078a1407
+  en: 5deaf8229c364c06
+  zh: eda8566ec1758f2c
 /knyazevai-dsh-tool-skill/table-of-contents:
   en: d152484eb41ac6b4
   zh: 09388d293f9be9cb
 /knyazevai-dsh-tool-skill/use-this-package:
-  en: 633cb494ab14a7ce
-  zh: 8647ccca09bf3e0a
+  en: 30e17ed88ff3bbc0
+  zh: 46c9637849d14a7c
 /knyazevai-dsh-tool-skill/use-this-package/when-to-choose-it:
   en: b7d33bd969826ee3
   zh: 4e155a0f14b41541
 /knyazevai-dsh-tool-skill/use-this-package/mount-and-configure:
-  en: 7bb7545dc5f05d0b
-  zh: 35a8a1dd3f8a9009
+  en: 9e37e9521010de09
+  zh: 172ebbc949cfc923
 /knyazevai-dsh-tool-skill/use-this-package/what-the-model-gets:
-  en: 30977f5aac156d02
-  zh: 6641d32f1d6033ea
+  en: b7635bf2c90eb972
+  zh: 2088a32dc1f0ade0
 /knyazevai-dsh-tool-skill/use-this-package/observable-success-and-failures:
-  en: 22378da498c4a8db
-  zh: 821d021a0fc1eff5
+  en: a943cfead31cd26a
+  zh: 33fa031b58626977
 /knyazevai-dsh-tool-skill/understand-the-implementation:
   en: 1aa627255c35178f
   zh: 44d8633ea56765d3
@@ -39,8 +39,8 @@
   en: 509699e3a467df41
   zh: ff7fc30ec4998e5a
 /knyazevai-dsh-tool-skill/understand-the-implementation/catalog-lifecycle:
-  en: c5a79c840eec02dc
-  zh: 724d52ed923b9285
+  en: 90973f758a772373
+  zh: 5abfe1a55c0f1ea9
 /knyazevai-dsh-tool-skill/understand-the-implementation/invocation-boundary:
   en: bb8543ea29cbc451
   zh: b1124fa489bf9ea4
@@ -54,8 +54,8 @@
   en: ed929c61dd301a56
   zh: 376c8d69b6fa7df6
 /knyazevai-dsh-tool-skill/model-experience/session-catalog/what-the-model-sees:
-  en: 8e2f68fb20c4945a
-  zh: 5e1e51d0190dfc53
+  en: d74a289f6f32a006
+  zh: 45d7174ffc96bf6b
 /knyazevai-dsh-tool-skill/model-experience/session-catalog/what-the-model-sees/incomplete-discovery-notice:
   en: 30bbdd5d61a9e8c3
   zh: 28f02400b5643331
@@ -69,8 +69,8 @@
   en: 8ca9241e26124ce3
   zh: d083f87eaae40e15
 /knyazevai-dsh-tool-skill/model-experience/session-catalog/token-effect:
-  en: 223a393b4d0d67d9
-  zh: d3dc5d22337abecb
+  en: 1e5228eeaf06d212
+  zh: e051c4aab7632bf2
 /knyazevai-dsh-tool-skill/model-experience/session-catalog/kv-cache-effect:
   en: e6e6758c96527e19
   zh: 8f95e36da658c95a
@@ -90,8 +90,8 @@
   en: f8ffc2b983f05ffc
   zh: 8573891441963be4
 /knyazevai-dsh-tool-skill/model-experience/tool-result/what-the-model-sees:
-  en: a1bc95abf3a7493c
-  zh: e3d200040493c0a7
+  en: cdfcde6f1d35e834
+  zh: cc7c3cb92a351d7d
 /knyazevai-dsh-tool-skill/model-experience/tool-result/what-the-model-sees/skill-result-template:
   en: 66220f8d7628e5cc
   zh: d8469e173485a5ca
@@ -138,8 +138,8 @@
   en: 127c0139472bfaab
   zh: 805dc2f730c47f40
 /knyazevai-dsh-tool-skill/known-limitations-and-deferred-work:
-  en: 6017a1dc04618288
-  zh: d613164f0e9258f9
+  en: f7bc871760730d9a
+  zh: cc5b2e201250568e
 /knyazevai-dsh-tool-skill/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: 3bb0c20c93f16f98

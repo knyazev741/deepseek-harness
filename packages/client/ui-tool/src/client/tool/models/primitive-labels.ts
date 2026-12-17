@@ -7,8 +7,8 @@ import type {
   ReadBlockLabels,
   SearchBlockLabels,
   WebBlockLabels,
-} from '@knyazevai/dsh-client-ui-primitives'
-import type { TranslateNS } from '@knyazevai/dsh-client-ui-slots'
+} from '@knyazevai/dsh-client-ui-primitives/client'
+import type { TranslateNS } from '@knyazevai/dsh-client-ui-slots/client'
 
 type T = TranslateNS<'conversation'>
 

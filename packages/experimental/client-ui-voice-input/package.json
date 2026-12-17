@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-experimental-client-ui-voice-input",
   "description": "Record speech and insert editable text into the conversation draft",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -55,12 +55,13 @@
     "@knyazevai/dsh-experimental-api-speech-to-text": "workspace:*",
     "@knyazevai/dsh-experimental-speech-to-text": "workspace:*",
     "@knyazevai/dsh-client-test-runtime": "workspace:*",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "@testing-library/react": "^16.3.3",
     "@knyazevai/dsh-api-gateway": "workspace:*",
     "@knyazevai/dsh-client-store": "workspace:*",
-    "@knyazevai/dsh-client-ui-plugin-manager": "workspace:*"
+    "@knyazevai/dsh-client-ui-plugin-manager": "workspace:*",
+    "@knyazevai/dsh-client-ui-settings-account": "workspace:*"
   },
   "dsh": {
     "client": {
@@ -71,7 +72,8 @@
         "@knyazevai/dsh-client-ui-conversation",
         "@knyazevai/dsh-client-ui-primitives",
         "@knyazevai/dsh-api-gateway",
-        "@knyazevai/dsh-client-ui-plugin-manager"
+        "@knyazevai/dsh-client-ui-plugin-manager",
+        "@knyazevai/dsh-client-ui-settings-account"
       ],
       "platform": "web",
       "external": [

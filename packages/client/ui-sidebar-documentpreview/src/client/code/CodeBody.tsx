@@ -1,7 +1,7 @@
 /** Incrementally highlighted source; the document owner supplies the accumulated text and wrap preference. */
 import type { ReactNode } from 'react'
-import type { PropsLocale } from '@knyazevai/dsh-client-ui-slots'
-import { CodeBlock, languageForPath } from '@knyazevai/dsh-client-ui-primitives'
+import type { PropsLocale } from '@knyazevai/dsh-client-ui-slots/client'
+import { CodeBlock, languageForPath } from '@knyazevai/dsh-client-ui-primitives/client'
 import { parseFileAddress } from '@knyazevai/dsh-util-workspace-path'
 import type { DocumentPreviewProps } from '../document/contract.ts'
 import type {} from './locales.ts'

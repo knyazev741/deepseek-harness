@@ -1,0 +1,67 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/context/latest-reminder/README.md
+/:
+  en: 0404ca6e23be1975
+  zh: 302672f82ccb0ed8
+/knyazevai-dsh-latest-reminder:
+  en: f55863c7aeab6f98
+  zh: f417bc7734062406
+/knyazevai-dsh-latest-reminder/summary:
+  en: 4d16f1a596d7cd65
+  zh: d1c9b3e46151342a
+/knyazevai-dsh-latest-reminder/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 09388d293f9be9cb
+/knyazevai-dsh-latest-reminder/use-this-package:
+  en: c438056de1179f55
+  zh: b95ece41809f318e
+/knyazevai-dsh-latest-reminder/use-this-package/what-the-model-gets:
+  en: 01ea12373031b619
+  zh: 3553f35463219887
+/knyazevai-dsh-latest-reminder/use-this-package/configuration:
+  en: efc43e2e0cb5a061
+  zh: 3676f6f59f3ad896
+/knyazevai-dsh-latest-reminder/use-this-package/choosing-the-date-and-language:
+  en: 139b302efd550a51
+  zh: a97e1b86a23aa812
+/knyazevai-dsh-latest-reminder/understand-the-implementation:
+  en: 2d21fa2aad5a729d
+  zh: 3905ef381e8261ae
+/knyazevai-dsh-latest-reminder/understand-the-implementation/design-concept:
+  en: 5a75f625583f55ba
+  zh: 5178dee5a77519c7
+/knyazevai-dsh-latest-reminder/understand-the-implementation/source-map:
+  en: 525ef78a71daf8a3
+  zh: 56072b3811a94052
+/knyazevai-dsh-latest-reminder/understand-the-implementation/main-flow:
+  en: ec8598c583b98258
+  zh: 9e9caa46b93209e9
+/knyazevai-dsh-latest-reminder/further-exploration:
+  en: 6724172bd736d42f
+  zh: b54b19287aab8363
+/knyazevai-dsh-latest-reminder/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/knyazevai-dsh-latest-reminder/model-experience/per-turn-user-metadata:
+  en: 0f41bc7fdbad2ca6
+  zh: d1ac3cdaf9328c62
+/knyazevai-dsh-latest-reminder/model-experience/per-turn-user-metadata/what-the-model-sees:
+  en: c0f5aa6405a89fb3
+  zh: 27d333650e2275af
+/knyazevai-dsh-latest-reminder/model-experience/per-turn-user-metadata/what-the-model-sees/reminder-line:
+  en: 34552b4bbfbe5174
+  zh: 1f73146c533bfa87
+/knyazevai-dsh-latest-reminder/model-experience/per-turn-user-metadata/token-effect:
+  en: 28bd4f49891da629
+  zh: af6adcf320397459
+/knyazevai-dsh-latest-reminder/model-experience/per-turn-user-metadata/kv-cache-effect:
+  en: 2fbf2175168e8244
+  zh: e698eae02601afee
+/knyazevai-dsh-latest-reminder/known-limitations-and-deferred-work:
+  en: ecf7f55864474a13
+  zh: 89aff35920b34dd8
+/knyazevai-dsh-latest-reminder/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 3bb0c20c93f16f98

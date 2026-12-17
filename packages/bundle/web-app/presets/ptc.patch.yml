@@ -6,7 +6,7 @@
       name: '@knyazevai/dsh-agent-preset'
       config:
         id: ptc
-        order: 2
+        order: 3
         plugins:
           - id: persona
             name: '@knyazevai/dsh-persona'
@@ -26,9 +26,6 @@
             disabled: !!js process.platform !== 'win32'
           - id: tool-fs
             name: '@knyazevai/dsh-tool-fs'
-            config:
-              # Set true to add the apply_patch tool beside edit.
-              applyPatch: false
           - id: tool-fs-search
             name: '@knyazevai/dsh-tool-fs-search'
             config:
@@ -39,6 +36,9 @@
             name: '@knyazevai/dsh-tool-schedule'
           - id: skill-filesystem
             name: '@knyazevai/dsh-skill-filesystem'
+            config:
+              customSkillDirs:
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@knyazevai/dsh-agent-preset/package.json')), 'skills')
           - id: tool-skill
             name: '@knyazevai/dsh-tool-skill'
           - id: command-goal
@@ -146,15 +146,15 @@
             config:
               fetch: true
               searchTimeoutMs: 60000
-          - id: tool-executor-ptc
-            name: '@knyazevai/dsh-tool-executor-ptc'
+          - id: tool-registry-ptc
+            name: '@knyazevai/dsh-tool-registry-ptc'
           - id: present
             name: '@knyazevai/dsh-tool-present'
-          - id: tool-office
-            name: '@knyazevai/dsh-tool-office'
+          - id: tool-document
+            name: '@knyazevai/dsh-tool-document'
           - id: tool-plugin-manager
             name: '@knyazevai/dsh-plugin-manager/tools'
-            disabled: true
+            disabled: !!js "!ctx.get('profileContext')"
           - id: tool-plugin-market
             name: '@knyazevai/dsh-plugin-market/tools'
             disabled: true

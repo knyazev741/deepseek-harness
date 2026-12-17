@@ -6,6 +6,7 @@
   "type": "module",
   "devDependencies": {
     "playwright": "^1.49.0",
+    "@jridgewell/trace-mapping": "^0.3.31",
     "@xterm/headless": "^6.0.0",
     "@knyazevai/dsh-terminal": "workspace:*",
     "@knyazevai/dsh-subprocess": "workspace:*",
@@ -24,8 +25,11 @@
     "@knyazevai/dsh-deque": "workspace:*",
     "@knyazevai/dsh-lazy-require": "workspace:*",
     "@knyazevai/dsh-llm": "workspace:*",
+    "@knyazevai/dsh-llm-mock-server": "workspace:*",
     "@knyazevai/dsh-sdk-client": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*",
     "@knyazevai/dsh-session-format": "workspace:*",
     "@knyazevai/dsh-session-format-catalog": "workspace:*",
     "@knyazevai/dsh-session-format-v3-to-v4": "workspace:*",
@@ -46,7 +50,9 @@
     "@knyazevai/dsh-tools": "workspace:*",
     "@knyazevai/dsh-token-meter": "workspace:*",
     "@knyazevai/dsh-typert-protocol": "workspace:*",
+    "@knyazevai/dsh-util-crypto": "workspace:*",
     "@knyazevai/dsh-util-values": "workspace:*",
+    "@knyazevai/dsh-workspace": "workspace:*",
     "zod": "4.6.6"
   },
   "peerDependencies": {

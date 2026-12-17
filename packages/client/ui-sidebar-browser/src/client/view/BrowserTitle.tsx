@@ -1,7 +1,7 @@
 /** Live Browser tab title from the Browser store. */
 import type { ReactNode } from 'react'
-import { IconGlobeOutlineRegular } from '@knyazevai/dsh-client-ui-primitives'
-import type { PropsRuntime, PropsStore } from '@knyazevai/dsh-client-ui-slots'
+import { IconGlobeOutlineRegular } from '@knyazevai/dsh-client-ui-primitives/client'
+import type { PropsRuntime, PropsStore } from '@knyazevai/dsh-client-ui-slots/client'
 import { currentBrowserTarget } from '../browser/BrowserPersistence.ts'
 import type { BrowserStore } from '../browser/store.ts'
 import css from './Browser.module.css'

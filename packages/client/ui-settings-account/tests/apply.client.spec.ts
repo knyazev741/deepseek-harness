@@ -9,7 +9,7 @@ import type {
 } from '@knyazevai/dsh-deepseek-account/types'
 import type { QuotaNoticeOwnerProps } from '@knyazevai/dsh-client-ui-chat/client'
 import type { ThemeRuntime } from '@knyazevai/dsh-client-ui-theme/client'
-import { resolveSlotLabel } from '@knyazevai/dsh-client-ui-slots'
+import { resolveSlotLabel } from '@knyazevai/dsh-client-ui-slots/client'
 import type { JsonValue } from '@knyazevai/dsh-util-values'
 import { Config as OnboardingConfig } from '../src/index.ts'
 import { ChatSettingsSchema as ChatConfig } from '../../ui-chat/src/chat-settings.ts'
@@ -21,6 +21,8 @@ import { AccountPlatformHost } from '../src/client/AccountPlatformHost.tsx'
 import type { AccountPlatformHostInjected } from '../src/client/AccountPlatformHost.tsx'
 import { AccountQuotaNotice } from '../src/client/AccountQuotaNotice.tsx'
 import type { AccountQuotaNoticeInjected } from '../src/client/AccountQuotaNotice.tsx'
+import { HeroGreeting } from '../src/client/HeroGreeting.tsx'
+import type { HeroGreetingInjected } from '../src/client/HeroGreeting.tsx'
 
 const it = createClientTest({ roster: webApp })
 const withoutAccountAccess = createClientTest({ roster: webApp }, { access: action => action !== 'account/watch' })
@@ -38,6 +40,10 @@ function operations(c: TestClient): AccountSectionInjected {
 /** The account take-over registered into the Chat-owned frame-wide quota notice chain. */
 function quotaNoticeEntry(c: TestClient) {
   return c.ctx.slots.entries('shell.quota-notice').find(entry => entry.component === AccountQuotaNotice)
+}
+/** The account greeting layer registered into the Conversation-owned blank-home headline. */
+function greetingEntry(c: TestClient) {
+  return c.ctx.slots.entries('conversation.hero.headline').find(entry => entry.component === HeroGreeting)
 }
 /** The account feature's one shared native Platform page host. */
 function platformHostEntry(c: TestClient) {
@@ -63,6 +69,7 @@ it('registers account sign-in in a plain browser without the Desktop-only surfac
     expect(c.ctx.slots.entries('settings.launcher')).toHaveLength(1)
     expect(c.ctx.slots.entries('settings.models.sign-in')).toHaveLength(1)
     expect(quotaNoticeEntry(c)).toBeDefined()
+    expect(greetingEntry(c)).toBeDefined()
     expect(platformHostEntry(c)).toBeUndefined()
     expect(c.ctx.slots.entries('shell.overlay').some(entry => entry.options.id === 'desktop-onboarding')).toBe(false)
     expect(operations(c).hooks.account.getSnapshot().desktopOnboardingVisible).toBe(false)
@@ -74,8 +81,33 @@ withoutAccountAccess('opens no account stream and registers no account surface w
   expect(c.mock.streams.end('account/watch')).toBe(0)
   expect(c.ctx.slots.entries('settings.launcher')).toHaveLength(0)
   expect(quotaNoticeEntry(c)).toBeUndefined()
+  expect(greetingEntry(c)).toBeUndefined()
   expect(c.ctx.slots.entries('settings.models.sign-in')).toHaveLength(0)
   expect(c.ctx.slots.entries('settings.section').some(entry => entry.options.id === 'account')).toBe(false)
+  expect(c.ctx.get('accountSignIn')).toBeUndefined()
+}, 60_000)
+
+it('lets other plugins open sign-in from a click and withdraws the entry on unload', async ({ start, mock }) => {
+  const open = vi.spyOn(window, 'open').mockReturnValue(null)
+  const c = await start()
+  mock.remote.account.startSignIn.mockResolvedValueOnce({ ok: false, error: new RemoteError('gateway/internal', 'offline', {}) })
+  c.ctx.get('accountSignIn')!.open()
+  // The tab preopens synchronously inside the caller's click, before the Host responds.
+  expect(open).toHaveBeenCalledOnce()
+  expect(operations(c).hooks.account.getSnapshot()).toMatchObject({ loginVisible: true })
+  await vi.waitFor(() => { expect(operations(c).hooks.account.getSnapshot()).toMatchObject({ loginFailed: true }) })
+  await c.unload(SELF)
+  expect(c.ctx.get('accountSignIn')).toBeUndefined()
+}, 60_000)
+
+it('gives the home greeting the shared account state, and withdraws the layer on unload', async ({ start }) => {
+  const c = await start()
+  const entry = greetingEntry(c)
+  expect(entry?.options.id).toBe('account-greeting')
+  const injected = injectedOf(entry!) as HeroGreetingInjected
+  expect(injected.hooks.account).toBe(operations(c).hooks.account)
+  await c.unload(SELF)
+  expect(greetingEntry(c)).toBeUndefined()
 }, 60_000)
 
 it('claims account balance notices from the frame-wide quota chain and declines generic quota', async ({ start }) => {
@@ -98,16 +130,8 @@ it('shares account actions across seats, publishes dialog ownership, and opens c
   const c = await start()
   const actions = operations(c)
   expect(c.ctx.slots.entries('settings.models.sign-in')[0]!.inject!()).toBe(actions)
-  // The account UI follows the live theme service through the framework hook channel.
-  const theme = c.ctx.get('theme') as ThemeRuntime
-  const onTheme = vi.fn()
-  const offTheme = actions.hooks.theme.subscribe(onTheme)
-  expect(actions.hooks.theme.getSnapshot()).toBe(theme.getTheme())
-  const probe = theme.register({ id: 'probe', colorScheme: 'dark', tokens: {} })
-  expect(onTheme).toHaveBeenCalledOnce()
-  probe()
-  offTheme()
-  expect(theme.getTheme().themes.map(candidate => candidate.id)).toEqual(['light', 'dark'])
+  // The account UI reads the theme through the global `useTheme` standard prop, not an injected source.
+  expect(actions.hooks).not.toHaveProperty('theme')
   await actions.refreshAccount()
   expect(c.mock.remote.account.getProfile).not.toHaveBeenCalled()
   const listener = vi.fn()
@@ -436,8 +460,7 @@ it('re-reads profile and balance but no bonus for the onboarding recharge return
   vi.stubGlobal('dshPlatform', { open: vi.fn(), setBounds: vi.fn(), close: vi.fn() })
   await c.reload(SELF)
   const actions = operations(c)
-  const track = vi.fn()
-  c.ctx.provide('productAnalytics', { track } as never)
+  const track = vi.spyOn(c.ctx.productAnalytics, 'track')
   expect(actions).not.toHaveProperty('track')
   const onboarding = injectedOf(c.ctx.slots.entries('shell.overlay')
     .find(entry => entry.options.id === 'desktop-onboarding')!) as DesktopOnboardingInjected

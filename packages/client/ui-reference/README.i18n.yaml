@@ -9,8 +9,8 @@
   en: a40344383d504723
   zh: 11550383948b5309
 /knyazevai-dsh-client-ui-reference/summary:
-  en: 35c991a0c12bf1ad
-  zh: 3c8a45303617cb14
+  en: b432736e4f5e0cdc
+  zh: a659230dc780c1b6
 /knyazevai-dsh-client-ui-reference/table-of-contents:
   en: d152484eb41ac6b4
   zh: 09388d293f9be9cb
@@ -18,8 +18,11 @@
   en: 779a9a534eaad38b
   zh: 3dd159a2c35702d6
 /knyazevai-dsh-client-ui-reference/use-this-package/what-a-pick-inserts:
-  en: 43b5324fb871a3d1
-  zh: 3d101edc38b60d39
+  en: 6134a6ebdbc38e67
+  zh: f62c26d285b67811
+/knyazevai-dsh-client-ui-reference/use-this-package/drag-a-session-onto-the-composer:
+  en: 54a618ffb5597cad
+  zh: 8c97888b3b32778d
 /knyazevai-dsh-client-ui-reference/use-this-package/sent-file-and-folder-mentions:
   en: 87c27115eae5a660
   zh: a9a20431928072ec
@@ -32,9 +35,12 @@
 /knyazevai-dsh-client-ui-reference/understand-the-implementation/candidate-flow:
   en: 6c77da1e946f72e1
   zh: b7b8e1e1d4f5a102
+/knyazevai-dsh-client-ui-reference/understand-the-implementation/session-drops:
+  en: 62f19c5ffd09bb0a
+  zh: 000a7fb60fd32921
 /knyazevai-dsh-client-ui-reference/understand-the-implementation/serialization:
-  en: 1126dd5a1189cde8
-  zh: 87866765edd7e343
+  en: 6cc38e41e5eca719
+  zh: 4a1e58a57f216d23
 /knyazevai-dsh-client-ui-reference/further-exploration:
   en: 157b1bcf84b5c11b
   zh: 6b7e4f3326b19036
@@ -45,8 +51,8 @@
   en: ff23f8026f7c6050
   zh: 6b0841800076bcd2
 /knyazevai-dsh-client-ui-reference/known-limitations-and-deferred-work:
-  en: f51b285964650dd2
-  zh: 5a237964dff7f98a
+  en: ab0f80bd50bc1f3a
+  zh: d44efb6da10cc59b
 /knyazevai-dsh-client-ui-reference/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: 3bb0c20c93f16f98

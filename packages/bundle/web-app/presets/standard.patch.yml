@@ -12,6 +12,8 @@
             name: '@knyazevai/dsh-persona'
             config:
               prefix: You are a coding agent powered by the {{model}} model.
+          - id: progress-updates
+            name: '@knyazevai/dsh-progress-updates'
           - id: agent-instructions
             name: '@knyazevai/dsh-agent-instructions'
             config:
@@ -26,9 +28,6 @@
             disabled: !!js process.platform !== 'win32'
           - id: tool-fs
             name: '@knyazevai/dsh-tool-fs'
-            config:
-              # Set false to drop the apply_patch tool beside edit.
-              applyPatch: false
           - id: tool-fs-search
             name: '@knyazevai/dsh-tool-fs-search'
             config:
@@ -151,8 +150,8 @@
             name: '@knyazevai/dsh-tool-cordis'
           - id: present
             name: '@knyazevai/dsh-tool-present'
-          - id: tool-office
-            name: '@knyazevai/dsh-tool-office'
+          - id: tool-document
+            name: '@knyazevai/dsh-tool-document'
           - id: tool-plugin-manager
             name: '@knyazevai/dsh-plugin-manager/tools'
             disabled: !!js "!ctx.get('profileContext')"

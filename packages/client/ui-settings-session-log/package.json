@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-client-ui-settings-session-log",
   "description": "General settings control for Session-log upload with DeepSeek API requests",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -54,9 +54,9 @@
     "@knyazevai/dsh-client-ui-renderer": "workspace:*",
     "@knyazevai/dsh-client-ui-settings": "workspace:*",
     "@knyazevai/dsh-client-ui-slots": "workspace:*",
-    "react": "^18.2.0",
+    "react": "^19.3.1",
     "@knyazevai/dsh-client-ui-layout": "workspace:*",
-    "react-dom": "^18.2.0"
+    "react-dom": "^19.3.1"
   },
   "files": [
     "locale/*.json",

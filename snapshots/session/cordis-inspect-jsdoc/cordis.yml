@@ -16,10 +16,10 @@
   config:
     maxBytes: 65536
 
-- id: tool-executor-native
+- id: tool-registry-native
   disabled: false
 
-- id: tool-executor-ptc
+- id: tool-registry-ptc
   disabled: true
 
 - id: system-prompt
@@ -33,7 +33,5 @@
 - insert:
     - id: cordis-host-runner
       name: '@knyazevai/dsh-cordis-host-runner'
-    - id: cordis-inspect-providers
-      name: '@knyazevai/dsh-tool-cordis/host'
     - id: tool-cordis
       name: '@knyazevai/dsh-tool-cordis'

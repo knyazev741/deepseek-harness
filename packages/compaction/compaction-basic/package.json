@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-compaction-basic",
   "description": "Token-meter-driven compaction policy and LLM summarization backend for the DeepSeek Harness",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -67,11 +67,13 @@
     "@knyazevai/dsh-llm": "workspace:*",
     "@knyazevai/dsh-llm-retry": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
     "@knyazevai/dsh-token-meter": "workspace:*",
     "@knyazevai/dsh-tool-testkit": "workspace:*",
     "@knyazevai/dsh-tools": "workspace:*",
     "@knyazevai/dsh-compaction-image-offload": "workspace:*",
-    "@knyazevai/dsh-timeout": "workspace:*"
+    "@knyazevai/dsh-timeout": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*"
   }
 }

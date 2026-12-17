@@ -6,7 +6,8 @@ import { Context } from '@deepseek-ai/cordis'
 import { createUserMessage, isAgentLoopRequest, LlmAdapter, ToolCallId } from '@knyazevai/dsh-llm'
 import type { LlmModelReasoningInfo } from '@knyazevai/dsh-llm'
 import type { GenerateOptions, StreamChunk } from '@knyazevai/dsh-llm'
-import { pluginRecordOf, SessionId } from '@knyazevai/dsh-session'
+import { SessionId } from '@knyazevai/dsh-session'
+import { pluginRecordOf } from '@knyazevai/dsh-session-store'
 import type { SessionEvent } from '@knyazevai/dsh-session'
 import { defineTool } from '@knyazevai/dsh-tools'
 import {
@@ -163,6 +164,11 @@ export async function setup(
     throw error
   }
   const agent = lifecycle.agent
+  let mainRequestSignal: AbortSignal | undefined
+  ctx.on('agent/request', ({ agent: subject, signal }, next) => {
+    if (subject === agent) mainRequestSignal = signal
+    return next()
+  }, { global: true })
   const handle = await ctx.sessionPersistence.open(agent.session.id, 'read')
   const events: SessionEvent[] = []
   const records = agent.session.snapshotEvents().flatMap((event) => {
@@ -226,6 +232,7 @@ export async function setup(
     harness,
     waitRecords,
     disposeAgent: () => lifecycle.dispose(),
+    mainRequestSignal: () => mainRequestSignal,
   }
 }
 export async function settle(): Promise<void> {

@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-experimental-webworker-runtime",
   "description": "Browser-only harness runtime: in-memory VFS, module transform and loader, postMessage tunnel, and the dedicated Web Worker assembly, with the Node-compatibility layer that lets the host tree run unchanged",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -51,6 +51,7 @@
     "@knyazevai/dsh-brand": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~",
     "@deepseek-ai/cordis-plugin-loader": "workspace:~",
+    "@knyazevai/dsh-agent-loop-testkit": "workspace:*",
     "@knyazevai/dsh-api-gateway": "workspace:*",
     "@knyazevai/dsh-app-boot": "workspace:*",
     "@knyazevai/dsh-bash-sandbox": "workspace:*",
@@ -61,6 +62,7 @@
     "@knyazevai/dsh-sandbox-local": "workspace:*",
     "@knyazevai/dsh-sandbox-policy": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
     "@knyazevai/dsh-session-persistence-jsonl": "workspace:*",
     "@knyazevai/dsh-subagent": "workspace:*",
@@ -69,7 +71,8 @@
     "@types/estree": "^1.0.9",
     "@types/picomatch": "^4.0.3",
     "@types/readable-stream": "^4.0.24",
-    "chokidar": "5.0.0"
+    "chokidar": "5.0.0",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*"
   },
   "files": [
     "lib/index.js",

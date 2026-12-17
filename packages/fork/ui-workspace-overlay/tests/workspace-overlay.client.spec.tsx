@@ -10,7 +10,7 @@ import type { SessionId } from '@knyazevai/dsh-session/types'
 import type { SessionSummary, SessionReference } from '@knyazevai/dsh-api-session-controller/client'
 import type { WorkspaceId, WorkspaceView } from '@knyazevai/dsh-api-workspace-controller/client'
 import { SlotTestRuntime } from '@knyazevai/dsh-client-test-runtime'
-import type { HostObservable } from '@knyazevai/dsh-client-ui-slots'
+import type { HostObservable } from '@knyazevai/dsh-client-ui-slots/client'
 import type {
   WorkspaceContributions, WorkspaceListPolicy, WorkspaceListView, WorkspaceSessionRowMenuContext,
 } from '@knyazevai/dsh-client-ui-workspace/client'

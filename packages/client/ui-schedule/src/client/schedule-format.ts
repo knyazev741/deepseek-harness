@@ -1,5 +1,5 @@
 /** Browser-safe formatting shared by Session and Host reminder catalogs. */
-import type { Translate } from '@knyazevai/dsh-client-ui-slots'
+import type { Translate } from '@knyazevai/dsh-client-ui-slots/client'
 import type { ScheduleRecord } from '@knyazevai/dsh-schedule/client'
 import { hostFrequencyKind, ruleFields, taskNextRunAt } from './task-record.ts'
 import { assertNever } from '@knyazevai/dsh-util-values'
@@ -87,8 +87,12 @@ export function taskName(record: ScheduleRecord): string {
   return record.title
 }
 
-/** Localized clock text that omits fractional seconds and zero seconds. */
-function clockLabel(time: string): string {
+/**
+ * Clock text that omits fractional seconds and zero seconds.
+ * @param time - `HH:MM:SS` clock, optionally with fractional seconds.
+ * @returns `HH:MM`, or `HH:MM:SS` when the whole seconds are not zero.
+ */
+export function clockLabel(time: string): string {
   return time.replace(/\.\d+$/, '').replace(/:00$/, '')
 }
 

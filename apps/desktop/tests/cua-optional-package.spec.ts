@@ -11,7 +11,7 @@ import { pnpmCommand } from '../../../scripts/release/process.ts'
 const repository = resolve(import.meta.dirname, '../../..')
 const providerName = '@knyazevai/dsh-cua-macos'
 const windowsProvider = '@knyazevai/dsh-cua-windows'
-const bundleName = '@knyazevai/dsh-cua-bundle'
+const bundleName = '@knyazevai/dsh-web-app'
 const readManifest = async (path: string): Promise<Record<string, unknown>> =>
   JSON.parse(await readFile(join(repository, path, 'package.json'), 'utf8')) as Record<string, unknown>
 
@@ -36,9 +36,9 @@ it('fetches the platform-declared CUA provider tarballs with an empty cache for 
     return result.stdout
   }
   const cli = await readManifest('apps/cli')
-  const bundle = await readManifest('packages/experimental/cua-bundle')
-  const native = await readManifest('packages/experimental/cua-macos')
-  const windows = await readManifest('packages/experimental/cua-windows')
+  const bundle = await readManifest('packages/bundle/web-app')
+  const native = await readManifest('packages/computer-use/cua-macos')
+  const windows = await readManifest('packages/computer-use/cua-windows')
   expect(cli.dependencies).toHaveProperty(bundleName)
   expect(bundle.dependencies).not.toHaveProperty(providerName)
   expect(bundle.dependencies).not.toHaveProperty(windowsProvider)
@@ -46,7 +46,10 @@ it('fetches the platform-declared CUA provider tarballs with an empty cache for 
   expect(windows.os).toEqual(['win32', 'linux'])
   expect(native.os).toEqual(['darwin'])
   const version = '1.0.0'
-  const bundleDependencies = Object.fromEntries(Object.keys(bundle.dependencies as Record<string, string>).map(name => [name, version]))
+  const bundleDependencies = Object.fromEntries(['@knyazevai/dsh-cua', '@knyazevai/dsh-app-cast', '@knyazevai/dsh-computer-use', '@knyazevai/dsh-frame-forwarding'].map((name) => {
+    expect(bundle.dependencies).toHaveProperty(name)
+    return [name, version]
+  }))
   const manifests = [
     { name: cli.name, version, dependencies: { [bundleName]: version } },
     { name: bundleName, version, dependencies: bundleDependencies,
@@ -60,13 +63,13 @@ it('fetches the platform-declared CUA provider tarballs with an empty cache for 
   const packages = new Map<string, { manifest: Record<string, unknown>; bytes: Buffer }>()
   for (const manifest of manifests) {
     const name = String(manifest.name)
-    const directory = join(root, name.replace('@deepseek-ai/', ''))
+    const directory = join(root, name.replace(/^@[^/]+\//u, ''))
     await mkdir(directory)
     await writeFile(join(directory, 'package.json'), JSON.stringify(manifest))
     if (name === providerName) {
       await mkdir(join(directory, nativePayload, '..'), { recursive: true })
       for (const file of ['.gitignore', '.npmignore']) {
-        await writeFile(join(directory, 'native', file), await readFile(join(repository, 'packages/experimental/cua-macos/native', file)))
+        await writeFile(join(directory, 'native', file), await readFile(join(repository, 'packages/computer-use/cua-macos/native', file)))
       }
       await writeFile(join(directory, 'native/bin/darwin-arm64/current.json'), JSON.stringify({ bundle: generation }))
       await writeFile(join(directory, nativePayload), 'inert native payload')

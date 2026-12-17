@@ -1,7 +1,7 @@
 /** The forge facts a Session row shows, from the Session list and the change request states every row shares. */
 
 import { useMemo } from 'react'
-import type { HostObservable, SnapshotSelectorHook } from '@knyazevai/dsh-client-ui-slots'
+import type { HostObservable, SnapshotSelectorHook } from '@knyazevai/dsh-client-ui-slots/client'
 import type { UseSessions } from '@knyazevai/dsh-client-ui-session/client'
 import type {} from '@knyazevai/dsh-experimental-forge-session/types'
 import type { SessionId } from '@knyazevai/dsh-session/types'

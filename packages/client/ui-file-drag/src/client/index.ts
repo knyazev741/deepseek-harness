@@ -2,7 +2,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { createSnapshotStore } from '@knyazevai/dsh-client-store'
 import type { DesktopFileDrag } from '@knyazevai/dsh-util-file-drag'
-import type { FileDragActions } from '@knyazevai/dsh-client-ui-primitives'
+import type { FileDragActions } from '@knyazevai/dsh-client-ui-primitives/client'
 import type {} from '@knyazevai/dsh-client-ui-renderer/client'
 import type {} from '@knyazevai/dsh-client-ui-layout/client'
 import type {} from '@knyazevai/dsh-client-locale/client'

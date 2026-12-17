@@ -14,6 +14,7 @@ import { fakeChild, NO_INITIAL_FRAME } from './fake-child.ts'
 import { encodePtcJsonWire } from '../src/json-wire.ts'
 import { mountRuntime } from './setup.ts'
 import { brandString } from '@knyazevai/dsh-brand'
+import { createLiveSession } from '@knyazevai/dsh-agent-loop-testkit'
 
 const request: PtcRunRequest = { program: 'return 1', bindings: [] }
 
@@ -224,7 +225,7 @@ describe('Node runtime host failures', () => {
     expect((await h.start(request, NO_INITIAL_FRAME)).error).toEqual({ kind: 'worker-exit', message: 'runner connection broken; control channel failed: control transport closed' })
   })
 
-  it.each<Config>([{}, { executionMode: 'persistent-in-memory', replScoped: false },
+  it.each<Config>([{}, { executionMode: 'persistent-in-memory', replScoped: false }, { executionMode: 'persistent-in-memory', replScoped: true },
     { executionMode: 'vm-script' }, { executionMode: 'vm-script', scriptPersistence: true },
   ])('reports control loss and awaits process cleanup in %j', async (config) => {
     const h = await setup(config)
@@ -596,7 +597,7 @@ describe('Node runtime host failures', () => {
 
 it('keeps failed per-call cleanup registered until process observation succeeds', async () => {
   const h = await setup()
-  const session = h.ctx.sessions.create(brandString<SessionId>('per-call-cleanup-retry'))
+  const session = await createLiveSession(h.ctx, { id: brandString<SessionId>('per-call-cleanup-retry') })
   h.waitForExit.mockRejectedValue(new Error('range cannot be observed'))
   h.onBoot(() => { h.complete({ value: encodePtcJsonWire(42) }) })
   const result = await h.start({ ...request, sandboxPolicy: h.ctx.sandboxPolicy.resolve({ session }) })
@@ -611,7 +612,7 @@ it('keeps failed per-call cleanup registered until process observation succeeds'
 
 it('unregisters a Session resource when process spawn fails', async () => {
   const h = await setup()
-  const session = h.ctx.sessions.create(brandString<SessionId>('failed-session-spawn'))
+  const session = await createLiveSession(h.ctx, { id: brandString<SessionId>('failed-session-spawn') })
   h.spawn.mockImplementation(() => { throw new Error('spawn failed') })
   const result = await h.start({ ...request, sandboxPolicy: h.ctx.sandboxPolicy.resolve({ session }) }, NO_INITIAL_FRAME)
   expect(result.error?.message).toContain('spawn failed')
@@ -620,7 +621,7 @@ it('unregisters a Session resource when process spawn fails', async () => {
 
 it('preserves execution context for bindings delivered by an external control stream', async () => {
   const h = await setup()
-  const session = h.ctx.sessions.create(brandString<SessionId>('external-binding-context'))
+  const session = await createLiveSession(h.ctx, { id: brandString<SessionId>('external-binding-context') })
   const booted = Promise.withResolvers<undefined>()
   h.receive((raw) => {
     const message = raw as { t: string; m?: string; r?: unknown }

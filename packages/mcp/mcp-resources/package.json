@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-mcp-resources",
   "description": "Scoped MCP resource discovery and reading through shared model tools",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -44,12 +44,14 @@
     "@knyazevai/dsh-llm": "workspace:*",
     "@knyazevai/dsh-ptc-runtime": "workspace:*",
     "@knyazevai/dsh-scope": "workspace:*",
-    "@knyazevai/dsh-tool-executor-native": "workspace:*",
-    "@knyazevai/dsh-tool-executor-ptc": "workspace:*",
+    "@knyazevai/dsh-tool-registry-native": "workspace:*",
+    "@knyazevai/dsh-tool-registry-ptc": "workspace:*",
     "@knyazevai/dsh-tool-testkit": "workspace:*",
     "@knyazevai/dsh-tools": "workspace:*",
     "@knyazevai/dsh-system-prompt": "workspace:*",
-    "@knyazevai/dsh-agent": "workspace:*"
+    "@knyazevai/dsh-agent": "workspace:*",
+    "@knyazevai/dsh-session-projection": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*"
   },
   "dependencies": {
     "@knyazevai/dsh-util-values": "workspace:*"

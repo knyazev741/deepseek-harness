@@ -30,7 +30,7 @@ kind: "package-reference"
 ### 组合
 
 ```yaml
-- name: '@knyazevai/dsh-session'
+- name: '@knyazevai/dsh-session-store'
 - name: '@knyazevai/dsh-session-projection'
 - name: '@knyazevai/dsh-session-turn-outline'
 ```

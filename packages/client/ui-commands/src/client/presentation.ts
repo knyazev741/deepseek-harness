@@ -5,8 +5,8 @@ import {
   IconCompactOutlineRegular, IconDownloadOutlineRegular,
   IconGoalOutlineRegular, IconPaperPlaneOutlineRegular, IconPlanOutlineRegular,
   PermissionIconFullAccessRegular,
-} from '@knyazevai/dsh-client-ui-primitives'
-import type { IconProps } from '@knyazevai/dsh-client-ui-primitives'
+} from '@knyazevai/dsh-client-ui-primitives/client'
+import type { IconProps } from '@knyazevai/dsh-client-ui-primitives/client'
 import type { TranslateNS } from '@knyazevai/dsh-client-locale/client'
 import type { CommandDescriptor } from '@knyazevai/dsh-commands/types'
 import type { CommandKey } from './locales.ts'

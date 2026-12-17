@@ -2,7 +2,7 @@
 import { contextMenuHook } from '@knyazevai/dsh-client-test-runtime'
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { MarkdownDelegateProvider, MarkdownText } from '@knyazevai/dsh-client-ui-primitives'
+import { MarkdownDelegateProvider, MarkdownText } from '@knyazevai/dsh-client-ui-primitives/client'
 
 afterEach(cleanup)
 

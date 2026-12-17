@@ -43,7 +43,7 @@ async function setup(registry = true, peer?: JsonRpcTransportPeer) {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
   await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
-  const loop = await ctx.plugin(AgentLoop, { agents: [] })
+  const loop = await ctx.plugin(AgentLoop, {})
   if (registry) await ctx.plugin(CommandRuntime)
   ctx.llm.registerAdapter(['mock'], new UnusedModel())
   const transport: JsonRpcTransportPeer = peer ?? {
@@ -469,7 +469,7 @@ describe('SDK query dispatch', () => {
   ])('rejects invalid query fields %j', async (params) => {
     const h = await setup()
     await h.initialize()
-    await expect(h.server.handleRequest('session/query', params)).rejects.toThrow('session/query requires only')
+    await expect(h.server.handleRequest('session/query', params)).rejects.toThrow('session/query requires a non-empty sessionId and contentBlocks, with an optional timeZone')
     expect(h.ctx.agents.list()).toEqual([])
   })
 

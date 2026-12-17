@@ -9,7 +9,9 @@
 
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import SessionStore from '@knyazevai/dsh-session'
+import { createLiveSession, registerTestAgent } from '@knyazevai/dsh-agent-loop-testkit'
+import SessionStore from '@knyazevai/dsh-session-store'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import AgentRegistry from '@knyazevai/dsh-agent'
 import type { Agent, AgentHandle, CreateAgentOptions } from '@knyazevai/dsh-agent'
@@ -27,6 +29,7 @@ function request<P>(payload: P): P {
 async function composed(withTitles = true): Promise<Context> {
   const ctx = new Context()
   await ctx.plugin(SessionStore)
+  await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
   if (withTitles) {
@@ -37,22 +40,24 @@ async function composed(withTitles = true): Promise<Context> {
   // registers an idle agent stub over it.
   ctx.agents.setFactory({
     createAgent: async (ownerCtx: Context, options: CreateAgentOptions): Promise<AgentHandle> => {
-      const session = ctx.sessions.create(options.sessionId, {
+      const session = await createLiveSession(ctx, {
+        id: options.sessionId,
         ...options.seed === undefined ? {} : { seed: [...options.seed] },
         ...options.meta === undefined ? {} : { meta: options.meta },
       })
       const agent = { id: session.id, session, status: 'idle', ctx: ownerCtx } as Agent
-      await ctx.agents.register(agent)
+      await registerTestAgent(ctx, agent)
       return Promise.resolve({ agent, dispose: () => Promise.resolve() })
     },
     resume: () => Promise.reject(new Error('resume must not run: every source is attached')),
+    createFromData: () => Promise.reject(new Error('unexpected createFromData')),
   })
   return ctx
 }
 
 /** Register one live agent whose log holds `turns` completed turns. */
 async function liveAgent(ctx: Context, id: string, turns: number): Promise<Session> {
-  const session = ctx.sessions.create(sid(id), { meta: { cwd: '/proj' } })
+  const session = await createLiveSession(ctx, { id: sid(id), meta: { cwd: '/proj' } })
   for (let turn = 1; turn <= turns; turn++) {
     session.append('turn/start', { turn })
     session.append('user/message', createUserMessage({
@@ -61,7 +66,7 @@ async function liveAgent(ctx: Context, id: string, turns: number): Promise<Sessi
     }), { surfaceOp: 'append' })
     session.append('turn/end', { turn, reason: { kind: 'completed' } })
   }
-  await ctx.agents.register({ id: session.id, session, status: 'idle', ctx } as Agent)
+  await registerTestAgent(ctx, { id: session.id, session, status: 'idle', ctx } as Agent)
   return session
 }
 
@@ -105,7 +110,7 @@ describe('sessions.rename', () => {
     // read as the user's fault.
     const foreign = await composed(false)
     const stale = await liveAgent(foreign, 'session-rename-stale', 1)
-    await ctx.agents.register({ id: stale.id, session: stale, status: 'idle', ctx } as Agent)
+    await registerTestAgent(ctx, { id: stale.id, session: stale, status: 'idle', ctx } as Agent)
 
     const response = await (await remote(ctx)).rename(request({ sessionId: stale.id, title: 'name' }))
     expect(response.ok).toBe(false)

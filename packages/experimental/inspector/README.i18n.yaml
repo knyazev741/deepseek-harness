@@ -9,20 +9,26 @@
   en: 61abb55d7b64d1d6
   zh: bd230daf2a3af6df
 /knyazevai-dsh-experimental-inspector/summary:
-  en: 4a540c3df0359524
-  zh: 1d48f445800e3a35
+  en: a3bb70b02556f142
+  zh: e89f05b8e7e91954
 /knyazevai-dsh-experimental-inspector/table-of-contents:
-  en: 331f844c32631a82
-  zh: a9bc365f7d61d9ed
+  en: 6bd21581793a075b
+  zh: e8e040567536e0f4
 /knyazevai-dsh-experimental-inspector/use-this-package:
-  en: 23c687afe1f73be0
-  zh: 8e3642c9f16b827a
+  en: 5bb777518d7da8bf
+  zh: 9f44df5295670308
+/knyazevai-dsh-experimental-inspector/use-this-package/contribute-a-developer-tools-tab:
+  en: 18b06198e4cefe40
+  zh: 11b40de11c4923d2
 /knyazevai-dsh-experimental-inspector/runtime-layout:
-  en: 7db0c435e07d5005
-  zh: 1573972326c33893
+  en: f2fbf6194ffabcb1
+  zh: 353d5530e9584cd9
 /knyazevai-dsh-experimental-inspector/configuration:
-  en: b335b35d1607a5eb
-  zh: 2367b42528a72735
+  en: b79f36e39c93171f
+  zh: 61bbbac613280538
+/knyazevai-dsh-experimental-inspector/configuration-on-the-plugins-page:
+  en: f6ed8faa9084339a
+  zh: 21517d02971cc4b2
 /knyazevai-dsh-experimental-inspector/observation-api:
   en: d32f994e6c9d0c4a
   zh: ac2f35f5799aeae0
@@ -30,20 +36,23 @@
   en: d2a470558b97acbd
   zh: 2a7d0ce6951b7b52
 /knyazevai-dsh-experimental-inspector/host-fetch-capture:
-  en: 187859f65acc45d7
-  zh: 606e93905c8275e6
+  en: 5934a3f904110539
+  zh: 042bb716849cb9ce
+/knyazevai-dsh-experimental-inspector/host-stall-capture:
+  en: d10c8315bd1c7b09
+  zh: 0e86bf9b61afc522
 /knyazevai-dsh-experimental-inspector/security:
   en: dc390db1bce00de1
   zh: c4257690ffcabebc
 /knyazevai-dsh-experimental-inspector/model-experience:
-  en: 6ac8fb2f45b3a97c
-  zh: 9162ffb1a133e11b
+  en: 8949d7e65236a006
+  zh: 31b77e69bdb427b4
 /knyazevai-dsh-experimental-inspector/model-experience/kv-cache-effect:
-  en: ca75c51c89c2c9b0
-  zh: 64715dc7e6d02f71
+  en: ead051d4f3a250a2
+  zh: 2cef79dfc1475c0e
 /knyazevai-dsh-experimental-inspector/known-limitations-and-deferred-work:
-  en: 74e9eb329f240bb7
-  zh: 25612a9b993582c0
+  en: b1587ba0e8cf50ae
+  zh: 11468849a0f9d33f
 /knyazevai-dsh-experimental-inspector/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: 3bb0c20c93f16f98

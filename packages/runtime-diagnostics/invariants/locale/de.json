@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Runtime invariants",
+    "description": "Registriert paketeigene Laufzeitinvarianten-Prüfungen."
+  }
+}

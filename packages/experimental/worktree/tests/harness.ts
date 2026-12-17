@@ -6,13 +6,14 @@ import { promisify } from 'node:util'
 import { Context } from '@deepseek-ai/cordis'
 import AgentRegistry from '@knyazevai/dsh-agent'
 import type { Agent } from '@knyazevai/dsh-agent'
-import { unsupportedModel, unsupportedInbox } from '@knyazevai/dsh-agent-loop-testkit'
+import { createDetachedSession, unsupportedModel, unsupportedInbox, registerTestAgent } from '@knyazevai/dsh-agent-loop-testkit'
 import LocalFileSystem from '@knyazevai/dsh-fs-local'
 import SandboxProvider from '@knyazevai/dsh-sandbox'
 import type { ConfinedArgv, SandboxMode, SandboxPolicy } from '@knyazevai/dsh-sandbox'
 import SandboxPolicyService from '@knyazevai/dsh-sandbox-policy'
 import LocalSandbox from '@knyazevai/dsh-sandbox-local'
-import { Session, type SessionId, SESSION_FORMAT_VERSION } from '@knyazevai/dsh-session'
+import { type SessionHeader, type SessionId, SESSION_FORMAT_VERSION } from '@knyazevai/dsh-session'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import LocalSubprocessRuntime from '@knyazevai/dsh-subprocess-local'
 import SystemPrompt from '@knyazevai/dsh-system-prompt'
@@ -38,17 +39,33 @@ export class UnusedSandbox extends SandboxProvider {
   }
 }
 
-export function testAgent(ctx: Context, cwd: string, name = 'worktree-test'): Agent {
+async function stubAgent(ctx: Context, cwd: string, name: string): Promise<Agent> {
   const scope = ctx.plugin(() => {})
   const id = brandString<SessionId>(name)
-  const session = Session.create(id, [], { version: SESSION_FORMAT_VERSION, id, createdAt: 0, isSeeded: false, cwd })
-  const agent: Agent = {
+  const header: SessionHeader = { version: SESSION_FORMAT_VERSION, id, createdAt: 0, isSeeded: false, cwd }
+  const session = await createDetachedSession(ctx, { id, seed: [], header })
+  return {
     id, session, options: {}, status: 'idle', ctx: scope.ctx, model: unsupportedModel(),
     inbox: unsupportedInbox(),
     send() {}, followup() {}, steer() {}, inject() {}, cancel() {},
     whenIdle: async () => {}, runMaintenance: task => task(new AbortController().signal),
   }
-  ctx.agents.register(agent)
+}
+
+/**
+ * An Agent around a constructed Session. Registration starts but is not awaited;
+ * use {@link announcedAgent} when creation listeners must have finished.
+ */
+export async function testAgent(ctx: Context, cwd: string, name = 'worktree-test'): Promise<Agent> {
+  const agent = await stubAgent(ctx, cwd, name)
+  void registerTestAgent(ctx, agent)
+  return agent
+}
+
+/** An Agent whose registration and creation listeners have finished, the linked-worktree grant's first read of `cwd` among them. */
+export async function announcedAgent(ctx: Context, cwd: string, name = 'worktree-test'): Promise<Agent> {
+  const agent = await stubAgent(ctx, cwd, name)
+  await registerTestAgent(ctx, agent)
   return agent
 }
 
@@ -76,6 +93,7 @@ export type HarnessConfig = Omit<Config, 'retainOnArchive'> & { retainOnArchive?
 export async function harness(root: string, config: HarnessConfig = {}, mode: SandboxMode = 'danger-full-access'): Promise<Context> {
   const ctx = new Context()
   try {
+    await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(AgentRegistry)
     await ctx.plugin(SystemPrompt)

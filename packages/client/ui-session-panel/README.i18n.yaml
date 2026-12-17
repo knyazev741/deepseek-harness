@@ -3,32 +3,38 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/client/ui-session-panel/README.md
 /:
-  en: 8409e6477f312897
-  zh: b982bc13dfe0e002
+  en: 9cfd79fbc4ba3dcb
+  zh: e5e498e99e2bebd2
 /knyazevai-dsh-client-ui-session-panel:
   en: 58748f608b35ed1f
   zh: 3afec436c8aa1161
 /knyazevai-dsh-client-ui-session-panel/summary:
-  en: b5a091528bf5375a
-  zh: 48a22fec747fb07a
+  en: 87e7c3f84e1a28f0
+  zh: 9d3de2573b36b627
 /knyazevai-dsh-client-ui-session-panel/table-of-contents:
   en: d152484eb41ac6b4
   zh: 09388d293f9be9cb
 /knyazevai-dsh-client-ui-session-panel/use-this-package:
-  en: 79a62ddc13ba671e
-  zh: 441cdc624cf3063b
+  en: f9c5860ef14cb1b9
+  zh: 76daee7d49900bca
 /knyazevai-dsh-client-ui-session-panel/use-this-package/docking-and-the-overlay:
-  en: 67b33b9f412a687d
-  zh: 2a9b8c89c8bb22e4
+  en: fae0ff4d2d1f8f3a
+  zh: 7f7139807b3d2c97
+/knyazevai-dsh-client-ui-session-panel/use-this-package/section-order:
+  en: 6822fc95a7385709
+  zh: ade512b43cccf7cd
 /knyazevai-dsh-client-ui-session-panel/use-this-package/contribute-a-section:
-  en: b76852d8740aee0f
-  zh: ccfeb7774e1b0e27
+  en: dc9082a66a644b42
+  zh: ff54e96edd3a18ca
+/knyazevai-dsh-client-ui-session-panel/use-this-package/session-activities-and-the-session-island:
+  en: 3b61ee5fa1a20f9c
+  zh: 19e0f5fd23e61478
 /knyazevai-dsh-client-ui-session-panel/understand-the-implementation:
-  en: ede595ecc4aab24a
-  zh: 5a30a4042ab7483a
+  en: 133a93e117294990
+  zh: caf918f26cfe6836
 /knyazevai-dsh-client-ui-session-panel/further-exploration:
-  en: 09b403af819bd155
-  zh: e949998de4794393
+  en: decfa1b92e25ec6c
+  zh: 255c7862690a2f23
 /knyazevai-dsh-client-ui-session-panel/model-experience:
   en: 7e8bbe318a76fd54
   zh: c60e87da2a37642a
@@ -36,8 +42,8 @@
   en: 47f982e326fe77fd
   zh: 275b2ef7eec3ab19
 /knyazevai-dsh-client-ui-session-panel/known-limitations-and-deferred-work:
-  en: d5cf7883b7f7e0ab
-  zh: f5407439447acc44
+  en: 10f0bfd677de5d91
+  zh: 06ce985318d900b9
 /knyazevai-dsh-client-ui-session-panel/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: b532016223ceceef

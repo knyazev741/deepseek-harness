@@ -1,21 +1,20 @@
 /** New Session option: start the Session in a new worktree, on a chosen or generated branch, from a local or remote branch. */
 
-import { useState, type ReactNode } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import {
   IconBranchOutlineRegular, IconCheckOutlineRegular, IconChevronDownOutlineRegular, IconEditOutlineRegular, IconPlusOutlineRegular,
-  IconSearchOutlineRegular, Input, Menu, MenuItemButton, Tooltip,
-} from '@knyazevai/dsh-client-ui-primitives'
-import type { HostObservable, InjectFace, PropsLocale } from '@knyazevai/dsh-client-ui-slots'
+  Menu, MenuItemButton, Tooltip,
+} from '@knyazevai/dsh-client-ui-primitives/client'
+import type { HostObservable, InjectFace, PropsLocale } from '@knyazevai/dsh-client-ui-slots/client'
 import type {} from '@knyazevai/dsh-client-ui-conversation/client'
 import type { RemoteResult } from '@knyazevai/dsh-typert-protocol'
 import { branchLabel, LOCAL_REF_PREFIX, REMOTE_REF_PREFIX } from '../branch-name.ts'
 import type { ForgeBaseBranch, ForgePanelState, ForgeWorktreeBases, ForgeWorktreeBlocker } from '../types.ts'
 import { branchSearchStatus, useBranchSearch } from './branch-search.tsx'
 import type { NS } from './locales.ts'
-import { searchFieldKeyDown } from './menu-search.ts'
 import type { PanelSnapshot } from './source.ts'
-import { WorktreeNameDialog, type WorktreeRequestResult } from './WorktreeNameDialog.tsx'
+import { WorktreeNameDialog, type WorktreePrefixChoice, type WorktreeRequestResult } from './WorktreeNameDialog.tsx'
 import css from './WorktreeToggle.module.css'
 
 /** Business face of the New Session option. */
@@ -29,6 +28,8 @@ export interface WorktreeToggleInjected {
    * @returns the outcome; a failure other than a refused name is already reported.
    */
   readonly request: (from: string | null, name: string | null) => Promise<WorktreeRequestResult>
+  /** Whether the naming dialog starts a new name with the prefix, as the browser last chose. */
+  readonly prefixChoice: WorktreePrefixChoice
   /**
    * Withdraw the open request.
    * @returns whether the Host accepted it.
@@ -77,28 +78,42 @@ function nameParts(branch: ForgeBaseBranch, remote: string | undefined): { reado
     : { prefix: '', rest: branch.name }
 }
 
+/** Id of the footer row that opens the naming dialog. */
+const NAME_ENTRY = 'name'
+
+/** One branch row of the worktree menu: the branch with its remote prefix and tag, choosing it as the request's base. */
+function BranchRowButton({ branch, remote, tag, selected, onPick }: {
+  readonly branch: ForgeBaseBranch
+  readonly remote: string | undefined
+  readonly tag: string | undefined
+  readonly selected: boolean
+  readonly onPick: (ref: string) => void
+}) {
+  const parts = nameParts(branch, remote)
+  const ref = branch.ref
+  const pick = useCallback((): void => { onPick(ref) }, [onPick, ref])
+  return (
+    <MenuItemButton icon={<IconBranchOutlineRegular size={14} />} current={selected} onSelect={pick}>
+      <span className={css.option} data-forge-worktree-base={ref}>
+        <span className={css.optionName}>
+          {parts.prefix !== '' && <span className={css.remotePrefix}>{parts.prefix}</span>}
+          {parts.rest}
+        </span>
+        {tag !== undefined && <span className={css.tag}>{tag}</span>}
+        {selected && <IconCheckOutlineRegular size={14} className={css.check} />}
+      </span>
+    </MenuItemButton>
+  )
+}
+
 function BranchRows({ rows, chosen, pick }: {
   readonly rows: readonly BaseRow[]
   readonly chosen: string | null
   readonly pick: (ref: string) => void
 }): ReactNode {
-  return rows.map(({ branch, remote, tag }) => {
-    const selected = branch.ref === chosen
-    const parts = nameParts(branch, remote)
-    return (
-      <MenuItemButton key={branch.ref} icon={<IconBranchOutlineRegular size={14} />} current={selected}
-        onSelect={() => { pick(branch.ref) }}>
-        <span className={css.option} data-forge-worktree-base={branch.ref}>
-          <span className={css.optionName}>
-            {parts.prefix !== '' && <span className={css.remotePrefix}>{parts.prefix}</span>}
-            {parts.rest}
-          </span>
-          {tag !== undefined && <span className={css.tag}>{tag}</span>}
-          {selected && <IconCheckOutlineRegular size={14} className={css.check} />}
-        </span>
-      </MenuItemButton>
-    )
-  })
+  return rows.map(({ branch, remote, tag }) => (
+    <BranchRowButton key={branch.ref} branch={branch} remote={remote} tag={tag} selected={branch.ref === chosen} onPick={pick} />
+  ))
 }
 
 function WorktreeMenu({ from, name, held, bases, choose, nameBranch, t }: {
@@ -112,16 +127,20 @@ function WorktreeMenu({ from, name, held, bases, choose, nameBranch, t }: {
   readonly t: Translate
 }): ReactNode {
   const [open, setOpen] = useState(false)
-  const { query, setQuery, listing, retry, reset, field } = useBranchSearch(open, bases)
+  const { query, setQuery, listing, retry, reset } = useBranchSearch(open, bases)
   const chosen = refOf(from)
-  const close = (): void => {
+  const close = useCallback((): void => {
     setOpen(false)
     reset()
-  }
-  const pick = (ref: string): void => {
+  }, [reset])
+  const pick = useCallback((ref: string): void => {
     close()
     if (ref !== chosen) choose(ref)
-  }
+  }, [choose, chosen, close])
+  const openNaming = useCallback((): void => {
+    close()
+    nameBranch()
+  }, [close, nameBranch])
   const value = listing?.ok === true ? listing.value : null
   const needle = query.trim().toLowerCase()
   const matches = (branch: ForgeBaseBranch): boolean => branch.name.toLowerCase().includes(needle)
@@ -134,9 +153,9 @@ function WorktreeMenu({ from, name, held, bases, choose, nameBranch, t }: {
     ...remote, rows: remote.branches.filter(matches).map(branch => ({ branch, remote: remote.name })),
   }))
     .filter(remote => remote.rows.length > 0)
-  const first = pinned[0] ?? local[0] ?? remotes[0]?.rows[0]
+  const empty = pinned.length === 0 && local.length === 0 && remotes.length === 0
 
-  const body: ReactNode = branchSearchStatus({ listing, empty: first === undefined, retry, className: css.status, t }) ?? <>
+  const body: ReactNode = branchSearchStatus({ listing, empty, retry, className: css.status, t }) ?? <>
     {pinned.length > 0 && <div role="group" aria-label={t('worktree.pinned')}><BranchRows rows={pinned} chosen={chosen} pick={pick} /></div>}
     {local.length > 0 && (
       <div role="group" aria-label={t('diff.base.local')}>
@@ -167,6 +186,18 @@ function WorktreeMenu({ from, name, held, bases, choose, nameBranch, t }: {
       className={css.anchor}
       listClassName={css.menu}
       onClose={close}
+      search={{ label: t('diff.base.search'), value: query, onChange: setQuery, skipAutoFocusOnTouch: true }}
+      footer={[{
+        id: NAME_ENTRY,
+        icon: name === null ? <IconPlusOutlineRegular size={14} /> : <IconEditOutlineRegular size={14} />,
+        label: (
+          <span className={css.option} data-forge-worktree-name-entry="">
+            <span className={css.footerLabel}>{t(name === null ? 'worktree.name.add' : 'worktree.name.label')}</span>
+            <span className={clsx(css.footerValue, name !== null && css.footerName)}>{name ?? t('worktree.name.auto')}</span>
+          </span>
+        ),
+      }]}
+      onSelect={openNaming}
       anchor={
         <Tooltip label={label} side="bottom" portal delayMs={500}>
           <button type="button" className={clsx(css.base, name !== null && css.named)} aria-haspopup="menu" aria-expanded={open} aria-label={label}
@@ -180,24 +211,26 @@ function WorktreeMenu({ from, name, held, bases, choose, nameBranch, t }: {
       }
     >
       <div className={css.menuRoot} data-forge-worktree-menu="">
-        <div className={css.search}>
-          <Input ref={field} className={clsx(css.searchInput)} icon={<IconSearchOutlineRegular size={14} />} value={query}
-            aria-label={t('diff.base.search')} placeholder={t('diff.base.search')}
-            onChange={(event) => { setQuery(event.target.value) }}
-            onKeyDown={(event) => { searchFieldKeyDown(event, first === undefined ? undefined : () => { pick(first.branch.ref) }) }} />
-        </div>
         <div className={css.rows}>{body}</div>
-        <div className={css.footer}>
-          <MenuItemButton icon={name === null ? <IconPlusOutlineRegular size={14} /> : <IconEditOutlineRegular size={14} />}
-            onSelect={() => { close(); nameBranch() }}>
-            <span className={css.option} data-forge-worktree-name-entry="">
-              <span className={css.footerLabel}>{t(name === null ? 'worktree.name.add' : 'worktree.name.label')}</span>
-              <span className={clsx(css.footerValue, name !== null && css.footerName)}>{name ?? t('worktree.name.auto')}</span>
-            </span>
-          </MenuItemButton>
-        </div>
       </div>
     </Menu>
+  )
+}
+
+/** The branch the option shows while no worktree is requested, or the base a request would start from. */
+function CurrentBranchButton({ tip, text, requested }: {
+  readonly tip: string
+  readonly text: string
+  readonly requested: boolean
+}) {
+  return (
+    <Tooltip label={tip} side="bottom" portal openOnClick>
+      <button type="button" className={css.current} aria-label={tip}
+        data-forge-current-branch={requested ? undefined : ''} data-forge-base-branch={requested ? '' : undefined}>
+        <IconBranchOutlineRegular size={14} />
+        <span className={css.baseLabel}>{text}</span>
+      </button>
+    </Tooltip>
   )
 }
 
@@ -223,24 +256,28 @@ function optionOf(state: ForgePanelState | null): {
  * without a menu; the checkbox only withdraws it. Branch details support
  * pointer, touch, and keyboard access. The request stays fixed while the
  * worktree is being created.
- * @param props - panel snapshot hook, request actions, the base listing, and copy.
+ * @param props - panel snapshot hook, request actions, the remembered prefix choice, the base listing, and copy.
  * @returns the option, or nothing outside a known Git checkout, once a turn started,
  * the request settled, or no worktree service is mounted.
  */
-export function WorktreeToggle({ usePanel, request, cancel, bases, t }: WorktreeToggleProps): ReactNode {
+export function WorktreeToggle({ usePanel, request, prefixChoice, cancel, bases, t }: WorktreeToggleProps): ReactNode {
   const state = usePanel(snapshot => snapshot.state)
   const [pending, setPending] = useState<boolean | null>(null)
   const [naming, setNaming] = useState(false)
   const option = optionOf(state)
+  const currentRef = option === undefined || option.current === null ? null : `${LOCAL_REF_PREFIX}${option.current}`
+  const from = state === null || state.worktree.request === null ? currentRef : state.worktree.request.from
+  const name = state?.worktree.request?.name ?? null
+  const submitName = useCallback((next: string | null): Promise<WorktreeRequestResult> => request(from, next), [from, request])
+  const closeNaming = useCallback((): void => { setNaming(false) }, [])
+  const chooseBase = useCallback((ref: string): void => { void request(ref, name) }, [name, request])
+  const openNaming = useCallback((): void => { setNaming(true) }, [])
   if (state === null || option === undefined) return null
   const held = state.worktree.creation !== null
   const requested = pending ?? state.worktree.request !== null
   const usable = option.blocker === null
   const disabled = held || pending !== null || (!usable && !requested)
-  const currentRef = option.current === null ? null : `${LOCAL_REF_PREFIX}${option.current}`
   const current = option.current ?? (option.commit === null ? t('checkout.detached') : t('worktree.detachedTip', { commit: option.commit }))
-  const from = state.worktree.request === null ? currentRef : state.worktree.request.from
-  const name = state.worktree.request?.name ?? null
   const requestedText = name === null ? baseTextOf(from, t) : namedTipOf(name, from, t)
   const branchText = requested ? requestedText : current
   const branchTip = requested || option.current === null ? branchText : t('worktree.currentBranchTip', { branch: option.current })
@@ -252,15 +289,9 @@ export function WorktreeToggle({ usePanel, request, cancel, bases, t }: Worktree
     <span className={css.root} data-forge-worktree="">
       {requested && usable ? (
         <WorktreeMenu from={from} name={name} held={held} bases={bases} t={t}
-          choose={(ref) => { void request(ref, name) }} nameBranch={() => { setNaming(true) }} />
+          choose={chooseBase} nameBranch={openNaming} />
       ) : (
-        <Tooltip label={branchTip} side="bottom" portal openOnClick>
-          <button type="button" className={css.current} aria-label={branchTip}
-            data-forge-current-branch={requested ? undefined : ''} data-forge-base-branch={requested ? '' : undefined}>
-            <IconBranchOutlineRegular size={14} />
-            <span className={css.baseLabel}>{branchText}</span>
-          </button>
-        </Tooltip>
+        <CurrentBranchButton tip={branchTip} text={branchText} requested={requested} />
       )}
       <Tooltip label={option.blocker === null ? t('worktree.hint') : t(`worktree.blocked.${option.blocker}`)} side="bottom" delayMs={500}>
         <label className={css.toggle} data-disabled={disabled ? '' : undefined}>
@@ -275,8 +306,8 @@ export function WorktreeToggle({ usePanel, request, cancel, bases, t }: Worktree
         </label>
       </Tooltip>
       {naming && requested && (
-        <WorktreeNameDialog mode="name" initial={name ?? state.worktree.namePrefix} prefix={state.worktree.namePrefix} from={from}
-          named={name !== null} submit={next => request(from, next)} close={() => { setNaming(false) }} t={t} />
+        <WorktreeNameDialog mode="name" initial={name} prefix={state.worktree.namePrefix} prefixChoice={prefixChoice} from={from}
+          named={name !== null} submit={submitName} close={closeNaming} t={t} />
       )}
     </span>
   )

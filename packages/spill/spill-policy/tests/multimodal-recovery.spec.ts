@@ -1,12 +1,12 @@
 /** Real attachments, filesystem recovery, Node PTC, and DeepSeek image request bytes without a desktop or API key. */
 import { executeModelToolFixture } from '@knyazevai/dsh-tool-testkit'
-import * as NativeToolExecutor from '@knyazevai/dsh-tool-executor-native'
-import * as PtcToolExecutor from '@knyazevai/dsh-tool-executor-ptc'
+import * as NativeToolRegistry from '@knyazevai/dsh-tool-registry-native'
+import * as PtcToolRegistry from '@knyazevai/dsh-tool-registry-ptc'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
-import { provideWorkingDirectoryFixture } from '@knyazevai/dsh-agent-loop-testkit'
+import { createLiveSession, provideWorkingDirectoryFixture } from '@knyazevai/dsh-agent-loop-testkit'
 import type { Agent } from '@knyazevai/dsh-agent'
 import type { ImageAttachmentRef } from '@knyazevai/dsh-attachment'
 import LocalAttachments from '@knyazevai/dsh-attachment-local'
@@ -25,7 +25,9 @@ import { createMcpToolDefinition } from '@knyazevai/dsh-mcp-client'
 import NodeRuntime from '@knyazevai/dsh-ptc-runtime-node'
 import Sandbox from '@knyazevai/dsh-sandbox-local'
 import SandboxPolicy from '@knyazevai/dsh-sandbox-policy'
-import SessionStore, { type SessionId } from '@knyazevai/dsh-session'
+import { type SessionId } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjections from '@knyazevai/dsh-session-projection'
 import LocalSpillStore from '@knyazevai/dsh-spill-local'
 import Subprocess from '@knyazevai/dsh-subprocess-local'
@@ -53,14 +55,15 @@ async function setup(mode: 'native' | 'ptc' = 'native', maxInlineTokens = CAP) {
   onTestFinished(async () => {
     try { await ctx.fiber.dispose() } finally { await rm(root, { recursive: true, force: true }) }
   })
+  await ctx.plugin(PersistedSessionDataService)
+  await ctx.plugin(SessionProjections)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
-  await ctx.plugin(mode === 'ptc' ? PtcToolExecutor : NativeToolExecutor)
+  await ctx.plugin(mode === 'ptc' ? PtcToolRegistry : NativeToolRegistry)
   await ctx.plugin(FileSystem, { cwd: root })
   await ctx.plugin(LocalAttachments, { dshHome: join(root, 'home') })
   await ctx.plugin(ToolFs)
   await ctx.plugin(LocalSpillStore, { root: join(root, 'spill'), cleanupPeriodDays: 0 })
-  await ctx.plugin(SessionProjections)
   await ctx.plugin(SessionStore)
   await ctx.plugin(LlmRuntime)
   const access = (ref: ImageAttachmentRef) => resolveImageAttachmentAccess(
@@ -76,7 +79,7 @@ async function setup(mode: 'native' | 'ptc' = 'native', maxInlineTokens = CAP) {
   }
   ctx.llm.registerAdapter(['vision'], new VisionRoute())
   await ctx.plugin(SpillPolicy, { maxInlineTokens })
-  const session = ctx.sessions.create(brandString<SessionId>('recovery'), { meta: { cwd: root } })
+  const session = await createLiveSession(ctx, { id: brandString<SessionId>('recovery'), meta: { cwd: root } })
   const agent = { session, options: { provider: 'vision', model: MODEL }, ctx } as Agent
   let ordinal = 0
   const execute = (name: string, args: JsonValue = {}) => executeModelToolFixture(ctx, {
@@ -133,7 +136,7 @@ describe('multimodal recovery through real providers', () => {
     await ctx.plugin(Subprocess)
     await ctx.plugin(Sandbox, {})
     await ctx.plugin(SandboxPolicy, { mode: 'danger-full-access' })
-    await ctx.plugin(NodeRuntime)
+    await ctx.plugin(NodeRuntime, { executionMode: 'per-call' })
     await writeFile(join(root, 'large.png'), green)
     const result = await execute('run_code', {
       code: `try {
@@ -216,7 +219,7 @@ describe('multimodal recovery through real providers', () => {
     await ctx.plugin(Subprocess)
     await ctx.plugin(Sandbox, {})
     await ctx.plugin(SandboxPolicy, { mode: 'danger-full-access' })
-    await ctx.plugin(NodeRuntime)
+    await ctx.plugin(NodeRuntime, { executionMode: 'per-call' })
     if (mode === 'parallel') {
       const overlap = Promise.withResolvers<undefined>()
       onTestFinished(() => { overlap.resolve(undefined) })

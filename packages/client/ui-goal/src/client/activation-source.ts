@@ -1,7 +1,7 @@
 /** Goal activation observable that orders Remote reads and live activation events. */
 
 import type { RemoteResult } from '@knyazevai/dsh-api-remotes/client'
-import type { HostObservable } from '@knyazevai/dsh-client-ui-slots'
+import type { HostObservable } from '@knyazevai/dsh-client-ui-slots/client'
 import type {
   GoalActivationChanged, GoalProjection, GoalRef, GoalView,
 } from '@knyazevai/dsh-goal/client'

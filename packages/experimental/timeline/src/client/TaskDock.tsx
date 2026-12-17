@@ -1,12 +1,12 @@
-import { useMemo, useState } from 'react'
-import type { ReactNode } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 import {
   Button,
   IconCloseOutlineRegular,
   IconRightUpOutlineRegular,
   Tooltip,
-} from '@knyazevai/dsh-client-ui-primitives'
-import type { InjectFace, PropsLocale, PropsRuntime } from '@knyazevai/dsh-client-ui-slots'
+} from '@knyazevai/dsh-client-ui-primitives/client'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@knyazevai/dsh-client-ui-slots/client'
 import type { ObservableSnapshot, PropsStore } from '@knyazevai/dsh-client-store'
 import type { ConfigFormSnapshot } from '@knyazevai/dsh-client-ui-settings/client'
 import type {} from '@knyazevai/dsh-client-ui-conversation/client'
@@ -71,11 +71,28 @@ export function TaskDock({
     })
     toggleSidebar(showingTree)
   }
+  const removeDraft = useCallback((event: MouseEvent<HTMLButtonElement>): void => {
+    /* v8 ignore next -- the remove button renders only beside a resolved tree */
+    if (tree === undefined) return
+    event.stopPropagation()
+    setRemoving(true)
+    setFailed(undefined)
+    void removeTree(tree.id)
+      .then(() => { actions.forgetTree(tree.id) })
+      .catch(() => { setFailed({ sessionId, tree: tree.id }) })
+      .finally(() => { setRemoving(false) })
+  }, [actions, removeTree, sessionId, tree])
   if (view === undefined || tree === undefined) return null
   const progress = overall?.progress ?? 0
+  const removeLabel = t(removeFailed ? 'draftRemoveFailed' : 'removeDraftTree')
   return (
     <section className="timeline-dock" aria-label={t('tasks')} data-current-tree={showingTree}>
-      <div className="timeline-dock-bar" data-status={overall?.status ?? 'pending'}>
+      {/* The toggle button gives keyboard access; its click reaches this handler like any other click on the bar. */}
+      <div
+        className="timeline-dock-bar"
+        data-status={overall?.status ?? 'pending'}
+        onClick={() => { toggle(tree) }}
+      >
         <Tooltip label={tree.title} side="top" portal delayMs={500}>
           <span className="timeline-dock-title">{tree.title}</span>
         </Tooltip>
@@ -95,32 +112,26 @@ export function TaskDock({
           portal
           delayMs={500}
         >
-          <Button size="sm" className="timeline-dock-action" onClick={() => { toggle(tree) }}>
+          <Button size="sm" className="timeline-dock-action timeline-dock-toggle">
             <span className="timeline-dock-label timeline-dock-open">{t('openTaskTree')}</span>
             <span className="timeline-dock-label timeline-dock-close">{t('closeTaskTree')}</span>
             <IconRightUpOutlineRegular size={16} />
           </Button>
         </Tooltip>
         {draft ? (
-          <Tooltip label={t(removeFailed ? 'draftRemoveFailed' : 'removeDraftTree')} side="top" portal>
+          <Tooltip label={removeLabel} side="top" portal>
             <Button
               size="sm"
-              className="timeline-dock-action"
-              aria-label={t(removeFailed ? 'draftRemoveFailed' : 'removeDraftTree')}
+              className="timeline-dock-action timeline-dock-remove"
+              aria-label={removeLabel}
               disabled={removing}
-              onClick={() => {
-                setRemoving(true)
-                setFailed(undefined)
-                void removeTree(tree.id)
-                  .then(() => { actions.forgetTree(tree.id) })
-                  .catch(() => { setFailed({ sessionId, tree: tree.id }) })
-                  .finally(() => { setRemoving(false) })
-              }}
+              onClick={removeDraft}
             >
               <IconCloseOutlineRegular size={16} />
             </Button>
           </Tooltip>
         ) : null}
+        <span className="timeline-dock-highlight" aria-hidden="true" />
       </div>
     </section>
   )

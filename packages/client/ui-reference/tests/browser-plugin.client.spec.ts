@@ -7,7 +7,7 @@ import { Context, Service } from '@deepseek-ai/cordis'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { LocaleRuntime } from '@knyazevai/dsh-client-locale/client'
 import { SlotRegistry } from '@knyazevai/dsh-client-ui-renderer/client'
-import type { PropsRenderSlots } from '@knyazevai/dsh-client-ui-slots'
+import type { PropsRenderSlots } from '@knyazevai/dsh-client-ui-slots/client'
 import { UiConversation } from '@knyazevai/dsh-client-ui-conversation/src/client/conversation/assembly.ts'
 import {
   FileReference, FolderReference, type FileReferenceInjected, type PathPresenceInjected,
@@ -63,7 +63,9 @@ function request(
   }
 }
 
-function TextSlotDeclaration(_props: PropsRenderSlots<'conversation.user.text.node'>): null {
+function TextSlotDeclaration(
+  _props: PropsRenderSlots<'conversation.user.text.node' | 'conversation.input.overlay' | 'shell.overlay'>,
+): null {
   return null
 }
 
@@ -72,7 +74,11 @@ async function installTextSlots(ctx: Context, sessions: TestSessions): Promise<v
   await ctx.plugin(SlotRegistry).await()
   ctx.slots.register({
     name: 'root',
-    children: { 'conversation.user.text.node': { kind: 'keyed', scope: 'session' } },
+    children: {
+      'conversation.user.text.node': { kind: 'keyed', scope: 'session' },
+      'conversation.input.overlay': { kind: 'list', scope: 'session' },
+      'shell.overlay': { kind: 'list', scope: 'root' },
+    },
   }, TextSlotDeclaration)
 }
 
@@ -197,6 +203,25 @@ describe('apply', () => {
     expect(ctx.uiConversation.userText.entries()).toHaveLength(0)
     expect(ctx.slots.entries('conversation.user.text.node')).toHaveLength(0)
     await fiber.dispose()
+  })
+
+  it('adds the file menu action and the Session drop targets when their optional services arrive', async () => {
+    const { ctx, fiber } = await bench()
+    const overlays = (): unknown[] => (['conversation.input.overlay', 'shell.overlay'] as const)
+      .flatMap(slot => ctx.slots.entries(slot).map(entry => [slot, entry.options.id]))
+    const register = vi.fn(() => () => {})
+    ctx.provide('contextMenus', { register })
+    await Promise.resolve()
+    expect(register).not.toHaveBeenCalled()
+    expect(overlays()).toEqual([])
+
+    ctx.provide('conversation', { input: { for: vi.fn() } })
+    await vi.waitFor(() => { expect(register).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 'reference.file', target: 'file' })) })
+    expect(overlays()).toEqual([
+      ['conversation.input.overlay', 'reference.session-drop'], ['shell.overlay', 'reference.session-drop'],
+    ])
+    await fiber.dispose()
+    expect(overlays()).toEqual([])
   })
 
   it('the node half applies without host-side behavior', () => {
@@ -698,6 +723,49 @@ describe('pick and codec', () => {
     expect(folderFace(sid('other')).keyedHooks.pathPresence('src/').getSnapshot()).toBeUndefined()
     folderFace(session.sessionId).keyedHooks.pathPresence('src/').subscribe(vi.fn())
     expect(stat).not.toHaveBeenCalled()
+  })
+
+  it('writes settled picks by absolute path once the Session directory is known; a drill keeps the listed text', async () => {
+    const stat = vi.fn<PathStat>(() => new Promise(() => {}))
+    const { ctx, source, sessions } = await bench(undefined, undefined, {}, {}, stat)
+    await sessions.updateSummary(session.sessionId, { cwd: '/workspace' })
+    await sessions.setProjection(session.sessionId, 'workingDirectory', '/workspace/.agents/worktrees/w')
+    const [directory, file] = await source.candidates(session, request(''))
+    expect(pick(source, directory!)).toEqual({
+      insert: {
+        source: 'reference',
+        ref: '@/workspace/.agents/worktrees/w/src/',
+        label: 'src/',
+        appearance: 'folder',
+        clipboardText: '@/workspace/.agents/worktrees/w/src/',
+      },
+    })
+    expect(pick(source, file!)).toEqual({
+      insert: {
+        source: 'reference',
+        ref: '@"/workspace/.agents/worktrees/w/docs/a b.md"',
+        label: 'a b.md',
+        appearance: 'file',
+        clipboardText: '@"/workspace/.agents/worktrees/w/docs/a b.md"',
+      },
+    })
+    expect(drill(source, directory!)).toEqual({ text: '@src/', continue: true })
+    // A settled quoted folder closes the quote that its listed spelling leaves open for a descent.
+    const [quotedDirectory] = await source.candidates(session, request('', { quoted: true }))
+    expect(pick(source, quotedDirectory!)).toMatchObject({ insert: { ref: '@"/workspace/.agents/worktrees/w/src/"' } })
+    // The sent echo carries the absolute path, so that path is the one confirmed.
+    expect(injectedPresence(ctx, 'folder')(session.sessionId).keyedHooks
+      .pathPresence('/workspace/.agents/worktrees/w/src/').getSnapshot()).toBe('present')
+    expect(injectedPresence(ctx, 'file')(session.sessionId).keyedHooks
+      .pathPresence('/workspace/.agents/worktrees/w/docs/a b.md').getSnapshot()).toBe('present')
+    expect(stat).not.toHaveBeenCalled()
+  })
+
+  it('keeps the listed spelling when the absolute path cannot be written as a mention', async () => {
+    const { source, sessions } = await bench()
+    await sessions.updateSummary(session.sessionId, { cwd: '/work"space' })
+    const [directory] = await source.candidates(session, request(''))
+    expect(pick(source, directory!)).toMatchObject({ insert: { ref: '@src/', clipboardText: '@src/' } })
   })
 
   it('ignores candidates that do not carry a source-owned value', async () => {

@@ -1,17 +1,17 @@
 import { executeToolFixture } from '@knyazevai/dsh-tool-testkit'
-import * as NativeToolExecutor from '@knyazevai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@knyazevai/dsh-tool-registry-native'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import { describe, expect, it } from 'vitest'
-import { createInboxStub, unsupportedModel, provideWorkingDirectoryFixture } from '@knyazevai/dsh-agent-loop-testkit'
+import { createInboxStub, createUnpublishedSession, MemorySessionDataService, unsupportedModel, provideWorkingDirectoryFixture, registerTestAgent } from '@knyazevai/dsh-agent-loop-testkit'
 import { Context } from '@deepseek-ai/cordis'
 import type { ToolCallId } from '@knyazevai/dsh-llm'
-import { Session, type SessionId } from '@knyazevai/dsh-session'
+import { type SessionId } from '@knyazevai/dsh-session'
 import AgentRegistry from '@knyazevai/dsh-agent'
 import type { Agent } from '@knyazevai/dsh-agent'
 import SystemPrompt from '@knyazevai/dsh-system-prompt'
 import ToolRuntime from '@knyazevai/dsh-tools'
-import { renderToolsSdk } from '@knyazevai/dsh-tool-executor-ptc'
-import type { ToolSdkSchema } from '@knyazevai/dsh-tool-executor-ptc/src/ts-types.ts'
+import { renderToolsSdk } from '@knyazevai/dsh-tool-registry-ptc'
+import type { ToolSdkSchema } from '@knyazevai/dsh-tool-registry-ptc/src/ts-types.ts'
 import { brandString } from '@knyazevai/dsh-brand'
 import TerminalSessionService, { type TerminalSessionId } from '@knyazevai/dsh-terminal'
 import type { TerminalBackend, TerminalBackendSession, TerminalSendOperation, TerminalSendRead, TerminalSendRequest, TerminalSessionStatus, TerminalSignal } from '@knyazevai/dsh-terminal'
@@ -23,7 +23,7 @@ import { sendSource } from '../src/background.ts'
 async function fakeAgent(ctx: Context, rawId: string): Promise<Agent> {
   const scope = ctx.plugin(() => {})
   const id = brandString<SessionId>(rawId)
-  const session = Session.create(id)
+  const session = await createUnpublishedSession(ctx, { id })
   const agent: Agent = {
     id, options: {}, session, model: unsupportedModel(),
     inbox: createInboxStub(),
@@ -34,13 +34,14 @@ async function fakeAgent(ctx: Context, rawId: string): Promise<Agent> {
     runMaintenance: job => job(new AbortController().signal),
     whenIdle: () => Promise.resolve(),
   }
-  await ctx.agents.register(agent)
+  await registerTestAgent(ctx, agent)
   return agent
 }
 
 class StubSession implements TerminalBackendSession {
   readonly motd = 'stub prompt'
   readonly pid = 42
+  control?: 'agent' | 'user'
   statusValue: TerminalSessionStatus = { kind: 'running' }
   operation: TerminalSendOperation | undefined
   autoSettle = true
@@ -118,10 +119,11 @@ async function setup(jobs: boolean, config: ToolPty.Config = {}) {
 async function setupBase(jobs: boolean) {
   const ctx = new Context()
   provideWorkingDirectoryFixture(ctx)
+  await ctx.plugin(MemorySessionDataService)
+  await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
-  await ctx.plugin(SessionProjectionRegistry)
-  await ctx.plugin(NativeToolExecutor)
+  await ctx.plugin(NativeToolRegistry)
   await ctx.plugin(AgentRegistry)
   await ctx.plugin(TerminalSessionService)
   const stub = stubBackend()
@@ -159,6 +161,20 @@ function backgroundJobId(result: Awaited<ReturnType<typeof call>>): string {
 }
 
 describe('tool-terminal foreground API', () => {
+  it('lists who controls a session when the backend reports it', async () => {
+    const { ctx, agent, stub } = await setup(false)
+    await call(ctx, 'terminal_open', { type: 'stub', name: 'dev' }, agent)
+    stub.sessions[0]!.control = 'user'
+    const taken = await call(ctx, 'terminal_list', {}, agent)
+    expect(text(taken)).toBe('pty-1 (dev) [stub] running pid=42 control=user')
+    expect(taken).toMatchObject({ isError: false, value: [{ sessionId: 'pty-1', control: 'user' }] })
+    stub.sessions[0]!.control = 'agent'
+    expect(text(await call(ctx, 'terminal_list', {}, agent))).toBe('pty-1 (dev) [stub] running pid=42 control=agent')
+    const reopened = await call(ctx, 'terminal_open', { type: 'stub' }, agent)
+    expect(reopened).toMatchObject({ isError: false })
+    expect(reopened).not.toHaveProperty('value.control')
+  })
+
   it('registers exactly six schemas and drives the full owner-scoped lifecycle', async () => {
     const { ctx, agent } = await setup(false)
     expect(TOOL_NAMES.every(name => ctx.tools.get(name) !== undefined)).toBe(true)
@@ -245,6 +261,7 @@ describe('tool-terminal foreground API', () => {
             exitCode: number | null;
             signal: string | null;
           };
+          control?: "agent" | "user";
         })[];
         terminal_open: {
           sessionId: string;
@@ -258,6 +275,7 @@ describe('tool-terminal foreground API', () => {
             exitCode: number | null;
             signal: string | null;
           };
+          control?: "agent" | "user";
           motd: string;
         };
         terminal_read: {

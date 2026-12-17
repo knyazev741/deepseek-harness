@@ -4,13 +4,13 @@ import { LocaleRuntime } from '@knyazevai/dsh-client-locale/client'
 import { MenuRegistry } from '@knyazevai/dsh-client-ui-context-menu/src/client/registry.ts'
 import { createSnapshotStore } from '@knyazevai/dsh-client-store'
 import type { ContextMenuTarget } from '@knyazevai/dsh-client-ui-context-menu/client'
-import type { PropsRuntime } from '@knyazevai/dsh-client-ui-slots'
+import type { PropsRuntime } from '@knyazevai/dsh-client-ui-slots/client'
 import { act, fireEvent, screen } from '@testing-library/react'
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
 import { apply, inject } from '../src/client/index.ts'
 
 // The test frame changes a real Session binding without depending on a feature Header.
-declare module '@knyazevai/dsh-client-ui-slots' {
+declare module '@knyazevai/dsh-client-ui-slots/client' {
   interface SlotMap {
     'test.sessionLogExport.session': { kind: 'single'; scope: 'session' }
   }

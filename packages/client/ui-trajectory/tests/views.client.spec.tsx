@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { contextMenuHook } from '@knyazevai/dsh-client-test-runtime'
+import { contextMenuHook, responsiveHooks, themeHooks } from '@knyazevai/dsh-client-test-runtime'
 /**
  * View registration acceptance on the real framework stack: the plugin fiber
  * registers Trajectory into a real SlotRegistry view ring, tabs
@@ -8,12 +8,12 @@ import { contextMenuHook } from '@knyazevai/dsh-client-test-runtime'
  * event ledger with its timing overview, and fiber disposal removes the tab.
  * Timeline projection and inclusive focus edge cases ride along.
  */
-import type { GlobalStandardProps, PropsRenderSlots } from '@knyazevai/dsh-client-ui-slots'
+import type { GlobalStandardProps, PropsRenderSlots } from '@knyazevai/dsh-client-ui-slots/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createElement, type ComponentProps, type FC, type ReactNode } from 'react'
 import { allowAllAccess, bindSnapshotSelector, SlotTestRuntime, stubConfigForm } from '@knyazevai/dsh-client-test-runtime'
-import { resolveSlotLabel } from '@knyazevai/dsh-client-ui-slots'
+import { resolveSlotLabel } from '@knyazevai/dsh-client-ui-slots/client'
 import {
   EMPTY_CONVERSATION_SNAPSHOT, UiConversation,
 } from '@knyazevai/dsh-client-ui-conversation/client'
@@ -22,9 +22,7 @@ import type {
   InputActions, InputState, RequestView, ViewTab,
 } from '@knyazevai/dsh-client-ui-conversation/client'
 import { EMPTY_CHAT_SNAPSHOT } from '@knyazevai/dsh-client-ui-chat/client'
-import type {
-  ChatSnapshot, LegacyConversationSlice,
-} from '@knyazevai/dsh-client-ui-chat/client'
+import type { ChatSnapshot } from '@knyazevai/dsh-client-ui-chat/client'
 import { SlotRegistry } from '@knyazevai/dsh-client-ui-renderer/client'
 import { createSnapshotStore } from '@knyazevai/dsh-client-store'
 import type { ObservableSnapshot } from '@knyazevai/dsh-client-store'
@@ -84,7 +82,7 @@ beforeEach(() => {
 })
 
 /** Node fixture: user prologue, two turns, one tool result inside turn 1. */
-const NODES: LegacyConversationSlice['nodes'] = [
+const NODES: TrajectorySnapshot['eventNodes'] = [
   { kind: 'user', seq: 1, time: 1_000, content: [], source: null },
   {
     kind: 'assistant', seq: 2, time: 2_000, turn: 1, step: 1, blocks: [],
@@ -102,7 +100,7 @@ const NODES: LegacyConversationSlice['nodes'] = [
 ]
 
 function historySnapshot(
-  nodes: LegacyConversationSlice['nodes'],
+  nodes: TrajectorySnapshot['eventNodes'],
   inspection: Partial<TrajectorySnapshot> = {},
 ): TrajectorySnapshot {
   return {
@@ -116,7 +114,7 @@ function historySnapshot(
   }
 }
 
-function sessionSnapshot(nodes: LegacyConversationSlice['nodes']): SessionSnapshot {
+function sessionSnapshot(nodes: TrajectorySnapshot['eventNodes']): SessionSnapshot {
   return {
     sessionId: SID,
     pendingSubmissions: [],
@@ -209,7 +207,7 @@ type StandaloneBaseProps = Omit<
 
 /** Standalone view props: the session-scope standard kit the outlet would bake. */
 function standaloneProps(
-  nodes: LegacyConversationSlice['nodes'],
+  nodes: TrajectorySnapshot['eventNodes'],
 ): StandaloneBaseProps {
   const trajectory = historySnapshot(nodes)
   const input = createSnapshotStore<InputState>({
@@ -238,11 +236,13 @@ function standaloneProps(
     useWorkspaces: emptyWorkspaces(),
     ...allowAllAccess,
     useContextMenu: contextMenuHook(),
+    ...responsiveHooks(), ...themeHooks(),
     useConversation: bindSnapshotSelector(createSnapshotStore(conversationSnapshot(trajectory))),
     useInput: bindSnapshotSelector(input),
     inputActions,
     useProjection,
     inspectCall: undefined,
+    inspectRequest: undefined,
     viewRequest: null,
     openView: () => {},
     completeViewRequest: () => {},
@@ -289,6 +289,7 @@ async function bench(snapshot = historySnapshot(NODES)) {
     snapshot: conversationStore,
     openTurn: createSnapshotStore<number | undefined>(undefined),
     activate: () => {},
+    setInheritedHistoryFolded: () => {},
     target: (target) => {
       const source = targetSources[target]
       if (source === undefined) throw new Error(`trajectory bench has no source for target "${target}"`)
@@ -325,10 +326,10 @@ function tabsOf(slots: SlotRegistry): ViewTab[] {
     .map(e => ({ id: e.options.id!, label: resolveSlotLabel(e.options.label) ?? e.options.id! }))
 }
 
-type ConvViewOwner = Pick<ConvViewProps, 'inspectCall' | 'viewRequest' | 'openView' | 'completeViewRequest'>
+type ConvViewOwner = Pick<ConvViewProps, 'inspectCall' | 'inspectRequest' | 'viewRequest' | 'openView' | 'completeViewRequest'>
 
 function isConvViewOwner(owner: object): owner is ConvViewOwner {
-  return 'inspectCall' in owner && 'viewRequest' in owner
+  return 'inspectCall' in owner && 'inspectRequest' in owner && 'viewRequest' in owner
     && 'openView' in owner && typeof owner.openView === 'function'
     && 'completeViewRequest' in owner && typeof owner.completeViewRequest === 'function'
 }
@@ -378,6 +379,7 @@ function mount(fixture: Awaited<ReturnType<typeof bench>>) {
     useWorkspaces,
     ...allowAllAccess,
     useContextMenu: contextMenuHook(),
+    ...responsiveHooks(), ...themeHooks(),
     useProjection,
     useInput,
     inputActions,
@@ -443,6 +445,7 @@ function mount(fixture: Awaited<ReturnType<typeof bench>>) {
         bindDraftPersistence={() => () => {}}
         openView={conversation.actions.openView}
         useInspectCall={selector => selector(undefined)}
+        useInspectRequest={selector => selector(undefined)}
       />
     </>,
   )
@@ -582,7 +585,7 @@ describe('tab switching in ConversationRoot', () => {
   })
 
   it('labels a standalone compaction as between-turn work in the ledger and inspector', async () => {
-    const nodes: LegacyConversationSlice['nodes'] = [
+    const nodes: TrajectorySnapshot['eventNodes'] = [
       { kind: 'user', seq: 1, time: 1_000, content: [], source: null },
       {
         kind: 'assistant', seq: 2, time: 2_000, turn: 1, step: 1,
@@ -617,7 +620,7 @@ describe('tab switching in ConversationRoot', () => {
   })
 
   it('reports a streaming Assistant record and a running compaction as pending', async () => {
-    const nodes: LegacyConversationSlice['nodes'] = [
+    const nodes: TrajectorySnapshot['eventNodes'] = [
       { kind: 'user', seq: 1, time: 1_000, content: [], source: null },
     ]
     const requests: RequestView[] = [
@@ -648,7 +651,7 @@ describe('tab switching in ConversationRoot', () => {
   })
 
   it('activates only the selected standalone compaction section', async () => {
-    const nodes: LegacyConversationSlice['nodes'] = [
+    const nodes: TrajectorySnapshot['eventNodes'] = [
       { kind: 'user', seq: 1, time: 1_000, content: [], source: null },
       {
         kind: 'assistant', seq: 2, time: 2_000, turn: 1, step: 1,
@@ -1343,7 +1346,7 @@ describe('timeline projection', () => {
 })
 
 describe('TrajectoryView state', () => {
-  const nestedCallNodes: LegacyConversationSlice['nodes'] = [
+  const nestedCallNodes: TrajectorySnapshot['eventNodes'] = [
     { kind: 'user', seq: 1, time: 1_000, content: [], source: null },
     {
       kind: 'assistant', seq: 2, time: 2_000, turn: 1, step: 1,
@@ -1409,7 +1412,7 @@ describe('TrajectoryView state', () => {
     expect(screen.queryByRole('row', { name: /子工具.*bash/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '收起所有调用' }))
     fireEvent.click(screen.getByRole('button', { name: '收起所有轮次' }))
-    view.rerender(<TrajectoryView {...props} viewRequest={{ view: 'trajectory', focus: 'grandchild' }} />)
+    view.rerender(<TrajectoryView {...props} viewRequest={{ view: 'trajectory', focus: { kind: 'tool-call', callId: 'grandchild' } }} />)
     expect(screen.getByRole('row', { name: /子工具.*grep/ }).getAttribute('aria-selected')).toBe('true')
     expect(screen.queryByRole('row', { name: /收起的/ })).toBeNull()
   })
@@ -1457,7 +1460,7 @@ describe('TrajectoryView state', () => {
     { interrupted: true, status: '失败' },
     { interrupted: false, status: '已完成' },
   ])('uses the settled response status when the Step start is unloaded: $status', ({ interrupted, status }) => {
-    const nodes: LegacyConversationSlice['nodes'] = [{
+    const nodes: TrajectorySnapshot['eventNodes'] = [{
       kind: 'assistant', seq: 10, time: 10_000, turn: 2, step: 3,
       blocks: [{ kind: 'text', text: 'loaded response' }],
       ...(interrupted ? { interrupted: true } : {}),
@@ -1476,7 +1479,7 @@ describe('TrajectoryView state', () => {
   })
 
   it('reveals resident history one bounded page at a time', async () => {
-    const nodes: LegacyConversationSlice['nodes'] = Array.from({ length: 5_000 }, (_, index) => ({
+    const nodes: TrajectorySnapshot['eventNodes'] = Array.from({ length: 5_000 }, (_, index) => ({
       kind: 'user' as const,
       seq: index + 1,
       time: index + 1,
@@ -1509,7 +1512,7 @@ describe('TrajectoryView state', () => {
   })
 
   it('keeps a replacement window bounded when its predecessor tail is absent', () => {
-    const nodes = (start: number): LegacyConversationSlice['nodes'] => Array.from(
+    const nodes = (start: number): TrajectorySnapshot['eventNodes'] => Array.from(
       { length: 100 },
       (_, index) => ({
         kind: 'user' as const,
@@ -1540,7 +1543,7 @@ describe('TrajectoryView state', () => {
       configurable: true,
       value: vi.fn(),
     })
-    const visibleNodes: LegacyConversationSlice['nodes'] = Array.from(
+    const visibleNodes: TrajectorySnapshot['eventNodes'] = Array.from(
       { length: 10 },
       (_, index) => ({
         kind: 'assistant' as const,
@@ -1551,7 +1554,7 @@ describe('TrajectoryView state', () => {
         blocks: [{ kind: 'text' as const, text: `visible response ${String(index + 1)}` }],
       }),
     )
-    const nodes: LegacyConversationSlice['nodes'] = [{
+    const nodes: TrajectorySnapshot['eventNodes'] = [{
       kind: 'assistant', seq: 2, time: 2, turn: 1, step: 1,
       blocks: [{ kind: 'tool-call', callId: 'boundary-call', name: 'bash', argsRaw: '{}' }],
     }, {
@@ -1561,10 +1564,9 @@ describe('TrajectoryView state', () => {
       content: [], isError: false, subCalls: [],
     }, ...Array.from({ length: 39 }, (_, index) => ({
       kind: 'compaction' as const,
+      summaryEventSeq: null,
       seq: index + 4,
       time: index + 4,
-      summary: null,
-      summaryEventSeq: null,
       shadowedItemCount: null,
       shadowedTokenCount: null,
     })), ...visibleNodes]
@@ -1622,7 +1624,7 @@ describe('TrajectoryView state', () => {
       }],
     }, 'hidden-child'],
   ])('reveals a hidden resident %s call for cross-view inspection', (_kind, target, focus) => {
-    const nodes: LegacyConversationSlice['nodes'] = [
+    const nodes: TrajectorySnapshot['eventNodes'] = [
       { kind: 'user', seq: 1, time: 1, content: [], source: null },
       {
         kind: 'tool-result', seq: 2, time: 2, callId: 'unrelated', call: null, callTime: null,
@@ -1644,12 +1646,72 @@ describe('TrajectoryView state', () => {
         {...standaloneProps([])}
         {...standaloneHistory(historySnapshot(nodes))}
         {...standaloneDuration()}
-        viewRequest={{ view: 'trajectory', focus }}
+        viewRequest={{ view: 'trajectory', focus: { kind: 'tool-call', callId: focus } }}
         completeViewRequest={completeViewRequest}
       />,
     )
 
     expect(completeViewRequest).toHaveBeenCalledOnce()
+  })
+
+  it('opens a model request addressed from Chat, revealing it beyond the resident history page', () => {
+    const nodes: TrajectorySnapshot['eventNodes'] = [
+      { kind: 'user', seq: 1, time: 1, content: [{ type: 'text', text: 'first' }], source: null },
+      {
+        kind: 'assistant', seq: 2, time: 2, turn: 1, step: 1,
+        blocks: [{ kind: 'text', text: 'first answer' }],
+      },
+      ...Array.from({ length: 50 }, (_, index) => ({
+        kind: 'user' as const,
+        seq: index + 3,
+        time: index + 3,
+        content: [{ type: 'text' as const, text: `later ${String(index + 1)}` }],
+        source: null,
+      })),
+    ]
+    const completeViewRequest = vi.fn()
+    render(
+      <TrajectoryView
+        {...standaloneProps([])}
+        {...standaloneHistory(historySnapshot(nodes))}
+        {...standaloneDuration()}
+        viewRequest={{ view: 'trajectory', focus: { kind: 'request', turn: 1, step: 1 } }}
+        completeViewRequest={completeViewRequest}
+      />,
+    )
+
+    expect(completeViewRequest).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['a request that failed before any output', 1, 1],
+    ['an unknown request', 9, 9],
+  ])('addresses %s without an Assistant node', (_label, turn, step) => {
+    const nodes: TrajectorySnapshot['eventNodes'] = [
+      { kind: 'user', seq: 1, time: 1, content: [{ type: 'text', text: 'first' }], source: null },
+      ...Array.from({ length: 50 }, (_, index) => ({
+        kind: 'user' as const,
+        seq: index + 3,
+        time: index + 3,
+        content: [{ type: 'text' as const, text: `later ${String(index + 1)}` }],
+        source: null,
+      })),
+    ]
+    const requests: RequestView[] = [{
+      purpose: 'assistant', startSeq: 2, turn: 1, step: 1,
+      startedAt: 2, completedAt: 2, status: 'error', error: 'upstream 503',
+    }]
+    const completeViewRequest = vi.fn()
+    render(
+      <TrajectoryView
+        {...standaloneProps([])}
+        {...standaloneHistory(historySnapshot(nodes, { requests }))}
+        {...standaloneDuration()}
+        viewRequest={{ view: 'trajectory', focus: { kind: 'request', turn, step } }}
+        completeViewRequest={completeViewRequest}
+      />,
+    )
+    expect(completeViewRequest).toHaveBeenCalledTimes(turn === 1 ? 1 : 0)
   })
 
   it('persists the duration preference through the runtime snapshot-store seam', () => {
@@ -1689,11 +1751,11 @@ describe('TrajectoryView state', () => {
 
 
   it('keeps ledger and timeline selection on the same event after prepend', () => {
-    const older: LegacyConversationSlice['nodes'][number] = {
+    const older: TrajectorySnapshot['eventNodes'][number] = {
       kind: 'user', seq: 1, time: 1_000,
       content: [{ type: 'text', text: 'older prompt' }], source: null,
     }
-    const current: LegacyConversationSlice['nodes'][number] = {
+    const current: TrajectorySnapshot['eventNodes'][number] = {
       kind: 'assistant', seq: 100, time: 5_000, turn: 2, step: 1,
       blocks: [{ kind: 'text', text: 'selected current response' }],
     }

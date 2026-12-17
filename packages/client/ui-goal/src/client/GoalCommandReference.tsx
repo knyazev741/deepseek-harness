@@ -1,6 +1,6 @@
 /** Display-only command references; command execution stays with the original command input. */
 import type { UserTextNodeProps } from '@knyazevai/dsh-client-ui-conversation/client'
-import { ReferenceChip } from '@knyazevai/dsh-client-ui-primitives'
+import { ReferenceChip } from '@knyazevai/dsh-client-ui-primitives/client'
 
 /**
  * Render one confirmed command token without adding an activation action.

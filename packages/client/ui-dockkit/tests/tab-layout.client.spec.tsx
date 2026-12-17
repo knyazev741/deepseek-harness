@@ -2,12 +2,12 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import type { ComponentProps } from 'react'
-import { TabLayout } from '../src/components/TabLayout.tsx'
-import { DockController } from '../src/engine/controller.ts'
-import { getNode, getPane } from '../src/engine/tree.ts'
-import type { PaneCallbacks } from '../src/components/render.ts'
-import type { TabId } from '../src/contract/types.ts'
-import { followPointer } from '../src/components/pointer.ts'
+import { TabLayout } from '../src/client/components/TabLayout.tsx'
+import { DockController } from '../src/client/engine/controller.ts'
+import { getNode, getPane } from '../src/client/engine/tree.ts'
+import type { PaneCallbacks } from '../src/client/components/render.ts'
+import type { TabId } from '../src/client/contract/types.ts'
+import { followPointer } from '../src/client/components/pointer.ts'
 import { seededController, TEST_LABELS } from './fixtures.client.ts'
 
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
@@ -284,25 +284,59 @@ it('renders an empty pane and rejects unsupported docked trees', () => {
   }
 })
 
-it('keeps a superseding gesture marker when an older follower detaches', () => {
+it('keeps the newer drag shield when an older follower detaches', () => {
   const element = document.createElement('div')
   const followers = { move: vi.fn(), up: vi.fn(), cancel: vi.fn() }
   const first = followPointer(element, 1, followers)
+  const older = document.body.lastElementChild!
   const second = followPointer(element, 2, followers)
-  first()
-  expect(element.dataset.dockkitPointer).toBe('2')
-  second()
-  expect(element.dataset.dockkitPointer).toBeUndefined()
+  const newer = document.body.lastElementChild!
+  try {
+    first()
+    expect(older.isConnected).toBe(false)
+    expect(newer.isConnected).toBe(true)
+    fireEvent.lostPointerCapture(element, { pointerId: 2 })
+    fireEvent.pointerUp(newer, { pointerId: 1 })
+    expect(newer.isConnected).toBe(true)
+    fireEvent.pointerUp(newer, { pointerId: 2 })
+    expect(newer.isConnected).toBe(false)
+    expect(followers.up).toHaveBeenCalledOnce()
+  } finally {
+    first()
+    second()
+  }
+})
+
+it('cancels a floating drag on window blur and removes the shield before the next press', () => {
+  const controller = seededController()
+  const id = controller.openContent({ contentId: 'file:example', title: 'Example', kind: 'file' })
+  const pane = controller.floatTab(id, { x: 100, y: 80, width: 360, height: 240 })
+  const h = mounted(controller)
+  const grip = h.node('[data-dockkit-float-grip]')
+  const before = controller.getSnapshot()
+  fireEvent.pointerDown(grip, { pointerId: 1, button: 0, clientX: 150, clientY: 100 })
+  fireEvent.pointerMove(window, { pointerId: 1, clientX: 250, clientY: 180 })
+  const shield = document.body.lastElementChild!
+  expect(h.node(`[data-dockkit-float="${pane}"]`).style.left).toBe('200px')
+  fireEvent.blur(window)
+  expect(shield.isConnected).toBe(false)
+  expect(h.node(`[data-dockkit-float="${pane}"]`).style.left).toBe('')
+  fireEvent.pointerUp(window, { pointerId: 1, clientX: 250, clientY: 180 })
+  expect(controller.getSnapshot()).toBe(before)
 })
 
 /**
- * Give each element its own `scrollLeft`, starting at 0, and log every
- * assignment with the inline `scroll-behavior` it ran under: `auto` jumps,
- * empty leaves the stylesheet's glide.
+ * Stand in for the browser's scrolling. Each element gets its own
+ * `scrollLeft`, starting at 0, and every assignment is logged with the inline
+ * `scroll-behavior` it ran under: `auto` jumps, empty leaves the stylesheet's
+ * glide. `scrollIntoView` is logged with the chip it was asked to bring into
+ * view and the options it was asked with; it moves nothing, since jsdom lays
+ * nothing out.
  */
-function stubScrollLeft() {
+function stubStripScroll() {
   const offsets = new WeakMap<Element, number>()
   const writes: (readonly [number, string])[] = []
+  const reveals: (readonly [string | null, ScrollIntoViewOptions | boolean | undefined])[] = []
   const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollLeft')
   Object.defineProperty(Element.prototype, 'scrollLeft', {
     configurable: true,
@@ -312,49 +346,78 @@ function stubScrollLeft() {
       writes.push([value, this.style.scrollBehavior])
     },
   })
+  const original = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView')
+  Object.defineProperty(Element.prototype, 'scrollIntoView', {
+    configurable: true,
+    writable: true,
+    value: function (this: Element, options?: ScrollIntoViewOptions | boolean) {
+      reveals.push([this.getAttribute('data-dockkit-tab') ?? '', options])
+    },
+  })
   const restore = (): void => {
     if (descriptor === undefined) Reflect.deleteProperty(Element.prototype, 'scrollLeft')
     else Object.defineProperty(Element.prototype, 'scrollLeft', descriptor)
+    if (original === undefined) Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    else Object.defineProperty(Element.prototype, 'scrollIntoView', original)
   }
-  return { offsets, writes, restore }
+  return { offsets, writes, reveals, restore }
 }
 
-it('continues a selected tab\'s strip from its pane\'s last offset and jumps on a first placement', () => {
-  const { writes, restore } = stubScrollLeft()
-  const rect = (left: number, width: number): DOMRect => ({
-    left, right: left + width, top: 0, bottom: 28, x: left, y: 0, width, height: 28, toJSON: () => ({}),
-  })
-  // The chip box spans 0..200; the seeded chip sits at 40..130 and the opened one where `openedAt` says.
+/** What the browser is asked for at each placement: the chip, and the options it is aligned with. */
+const NEAREST_INSTANT: ScrollIntoViewOptions = { block: 'nearest', inline: 'nearest', behavior: 'instant' }
+const NEAREST_GLIDE: ScrollIntoViewOptions = { block: 'nearest', inline: 'nearest', behavior: 'auto' }
+
+it('leaves active-chip alignment to the browser and continues a new strip from its pane\'s last offset', () => {
+  const { offsets, writes, reveals, restore } = stubStripScroll()
+  // Negative control: the strip used to align by reading these rectangles.
+  const measured = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
   const controller = seededController()
   const seeded = getPane(controller.getSnapshot().state, controller.getSnapshot().state.activePaneId).activeTabId
   if (seeded === undefined) throw new Error('expected the seeded tab')
   const opened = controller.openContent({ kind: 'file', contentId: 'file:b', title: 'B' })
-  let openedAt = 250
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-    if (this.hasAttribute('data-dockkit-strip-tabs')) return rect(0, 200)
-    if (this.getAttribute('data-dockkit-tab') === opened) return rect(openedAt, 90)
-    if (this.hasAttribute('data-dockkit-tab')) return rect(40, 90)
-    return rect(0, 0)
-  })
   try {
     const h = mounted(controller)
-    // The first strip has no recorded offset: it jumps to the chip.
-    expect(writes).toEqual([[164, 'auto']])
-    // The seeded tab's new strip starts where the previous one stood, where its chip is in view.
+    // The first strip has no recorded offset: it asks for the opened chip to land at once, and writes no offset of its own.
+    expect(reveals).toEqual([[opened, NEAREST_INSTANT]])
+    expect(writes).toEqual([])
+    expect(measured).not.toHaveBeenCalled()
+    // The browser lands the box on the chip; the strip records that live offset when it unmounts.
+    offsets.set(h.node('[data-dockkit-strip-tabs]'), 164)
+    // The seeded tab's new strip starts where the previous one stood, and asks the browser to glide only the remainder.
     fireEvent.click(h.node(`[data-dockkit-tab="${seeded}"]`))
-    expect(writes.slice(1)).toEqual([[164, 'auto']])
-    // Back on the opened tab, now 30 past the left edge: restored, then glided the rest.
-    openedAt = -30
+    expect(writes).toEqual([[164, 'auto']])
+    expect(reveals.slice(1)).toEqual([[seeded, NEAREST_GLIDE]])
+    expect(measured).not.toHaveBeenCalled()
+    // Back on the opened tab: restored to where its own strip came to rest, then aligned from there.
     fireEvent.click(h.node(`[data-dockkit-tab="${opened}"]`))
-    expect(writes.slice(2)).toEqual([[164, 'auto'], [164 - 30 - 24, '']])
+    expect(writes.slice(1)).toEqual([[164, 'auto']])
+    expect(reveals.slice(2)).toEqual([[opened, NEAREST_GLIDE]])
+    expect(measured).not.toHaveBeenCalled()
+  } finally {
+    restore()
+  }
+})
+
+it('hands a strip that never scrolled to its successor, which glides from the start instead of jumping', () => {
+  const { writes, reveals, restore } = stubStripScroll()
+  try {
+    const controller = seededController()
+    const seeded = getPane(controller.getSnapshot().state, controller.getSnapshot().state.activePaneId).activeTabId
+    if (seeded === undefined) throw new Error('expected the seeded tab')
+    const h = mounted(controller)
+    expect(reveals).toEqual([[seeded, NEAREST_INSTANT]])
+    // The seeded chip was in view, so the box never scrolled; when its strip is replaced it records its start, 0.
+    const opened = controller.openContent({ kind: 'file', contentId: 'file:b', title: 'B' })
+    act(() => { h.redraw() })
+    expect(writes).toEqual([[0, 'auto']])
+    expect(reveals.slice(1)).toEqual([[opened, NEAREST_GLIDE]])
   } finally {
     restore()
   }
 })
 
 it('places a selected tab\'s strip moved to another pane from that pane\'s last offset', () => {
-  // jsdom lays every chip and box out at 0x0, so only restores write offsets here.
-  const { offsets, writes, restore } = stubScrollLeft()
+  const { offsets, writes, reveals, restore } = stubStripScroll()
   try {
     const controller = seededController()
     controller.setExpanded(true)
@@ -367,12 +430,17 @@ it('places a selected tab\'s strip moved to another pane from that pane\'s last 
     if (split.kind !== 'split') throw new Error('expected a split')
     const target = getPane(state, split.children[1]!).id
     act(() => { controller.focusTab(moved); h.redraw() })
+    // The target pane's strip stands wheel-scrolled at 70; replacing it records that live offset.
     offsets.set(h.node(`[data-dockkit-strip-tabs="${target}"]`), 70)
     writes.length = 0
+    reveals.length = 0
     act(() => { controller.placeTab(moved, target, 0); h.redraw() })
     expect(h.node(`[data-dockkit-strip-tabs="${target}"] [data-dockkit-tab="${moved}"]`).getAttribute('aria-selected')).toBe('true')
     // The moved strip takes the target pane's 70; the source pane's next strip restores the 0 the moved one left there.
     expect([...writes].sort((x, y) => x[0] - y[0])).toEqual([[0, 'auto'], [70, 'auto']])
+    // Both are already-placed panes continuing from a recorded offset: each glides the remainder.
+    expect(reveals).toEqual(expect.arrayContaining([[moved, NEAREST_GLIDE]]))
+    expect(reveals).toHaveLength(2)
   } finally {
     restore()
   }

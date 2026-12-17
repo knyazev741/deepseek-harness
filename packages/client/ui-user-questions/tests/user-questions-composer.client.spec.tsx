@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { contextMenuHook } from '@knyazevai/dsh-client-test-runtime'
-import type { GlobalStandardProps } from '@knyazevai/dsh-client-ui-slots'
+import { chatSnapshot, contextMenuHook, responsiveHooks, themeHooks } from '@knyazevai/dsh-client-test-runtime'
+import type { GlobalStandardProps } from '@knyazevai/dsh-client-ui-slots/client'
 import { useSyncExternalStore } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
@@ -36,7 +36,6 @@ const seatOver = (dict: Record<string, string>, common: Record<string, string>):
 
 type SessionState = Parameters<Parameters<QuestionComposerProps['useSession']>[0]>[0]
 type ConversationState = Parameters<Parameters<QuestionComposerProps['useConversation']>[0]>[0]
-type ChatState = Parameters<Parameters<QuestionComposerProps['useChat']>[0]>[0]
 type TrajectoryState = Parameters<Parameters<QuestionComposerProps['useTrajectory']>[0]>[0]
 type InputState = Parameters<Parameters<QuestionComposerProps['useInput']>[0]>[0]
 type AttentionState = Parameters<Parameters<QuestionComposerProps['useSessionStatus']>[0]>[0]
@@ -76,29 +75,7 @@ const conversationState: ConversationState = {
   views: { get: () => undefined, grouped: () => undefined },
   activeTargets: new Set(),
 }
-const emptyKeys: readonly string[] = []
-const emptyNodeSource = { getSnapshot: () => undefined, subscribe: () => () => {} }
-const chatState: ChatState = {
-  order: emptyKeys,
-  nodes: {
-    get: () => undefined,
-    source: () => emptyNodeSource,
-    bottomSource: () => ({ getSnapshot: () => false, subscribe: () => () => {} }),
-    turnDataSource: () => { throw new Error('unused') },
-    processSource: () => emptyNodeSource,
-    values: () => [],
-  },
-  locations: { getTurn: () => emptyKeys, getStep: () => emptyKeys },
-  navigation: { items: () => [] },
-  timeline: { turnOrder: [], turns: new Map() },
-  legacy: {
-    nodes: [],
-    turnTimings: new Map(),
-    turnEnds: new Map(),
-    partial: null,
-    runningCalls: [],
-  },
-}
+const chatState = chatSnapshot()
 const trajectoryState: TrajectoryState = {
   eventNodes: [],
   eventLocations: new Map(),
@@ -119,7 +96,7 @@ const inputState: InputState = {
 /** Framework standard-kit stubs: the composer consumes the locale and draft-store seats;
  *  the composed props type mandates delivery of the rest (framework hooks are
  *  plain stubs per the client testing discipline). */
-const kitBase: Omit<QuestionComposerProps, 'matched' | 'useStore' | 'useQuestionCard' | 'actions'> = {
+const kitBase: Omit<QuestionComposerProps, 'matched' | 'useStore' | 'useQuestionCard' | 'actions' | 'appendToDraft'> = {
   renderSlot: () => null,
   SessionProvider: ({ children }) => children,
   session: undefined,
@@ -129,6 +106,7 @@ const kitBase: Omit<QuestionComposerProps, 'matched' | 'useStore' | 'useQuestion
   useSessions: selector => selector(sessionList),
   usePanelInfo,
   useContextMenu: contextMenuHook(),
+  ...responsiveHooks(), ...themeHooks(),
   useResource,
   useSessionStatus: selector => selector(attentionState),
   useSessionRetainInfo: () => undefined,
@@ -156,6 +134,7 @@ const kitBase: Omit<QuestionComposerProps, 'matched' | 'useStore' | 'useQuestion
 
 let kit: Omit<QuestionComposerProps, 'matched' | 'useQuestionCard'>
 let draftInstance: ReturnType<ReturnType<typeof createQuestionDraftStore>['create']>
+let appendToDraft: ReturnType<typeof vi.fn<QuestionComposerProps['appendToDraft']>>
 
 function QuestionComposer(props: Omit<QuestionComposerProps, 'useQuestionCard'>) {
   const source = props.matched
@@ -175,7 +154,8 @@ beforeEach(() => {
     () => selector(instance.getSnapshot()),
     () => selector(instance.getSnapshot()),
   )
-  kit = { ...kitBase, useStore, actions: instance.actions }
+  appendToDraft = vi.fn<QuestionComposerProps['appendToDraft']>()
+  kit = { ...kitBase, useStore, actions: instance.actions, appendToDraft }
 })
 
 const QUESTIONS: PendingQuestion['questions'] = [
@@ -256,7 +236,7 @@ describe('QuestionComposer', () => {
 
     fireEvent.keyDown(screen.getByRole('checkbox', { name: 'Lint' }), { key: 'Enter' })
     expect(answer).toHaveBeenCalledWith(answerBatch([
-      { id: 'checks', selected: ['Unit (Recommended)', 'Types（推荐）'] },
+      { id: 'checks', selected: ['Unit', 'Types'] },
     ]))
   })
 
@@ -294,6 +274,19 @@ describe('QuestionComposer', () => {
     fireEvent.click(screen.getByLabelText('下一题'))
     expect(screen.getByRole('radio', { name: 'C' }).getAttribute('aria-checked')).toBe('false')
     expect(screen.getByRole('radio', { name: 'D' }).getAttribute('aria-checked')).toBe('false')
+  })
+
+  it('keeps the suffix when another option already uses the bare label', () => {
+    const { carrier, answer } = wait([{
+      id: 'channel', question: 'Which channel?', multiSelect: true,
+      options: [{ label: 'Beta (Recommended)' }, { label: 'Beta' }, { label: 'Stable（推荐）' }],
+    }])
+    render(<QuestionComposer matched={carrier} {...kit} />)
+    fireEvent.click(screen.getAllByRole('checkbox', { name: 'Beta' })[1] as HTMLElement)
+    fireEvent.click(screen.getByRole('button', { name: '提交' }))
+    expect(answer).toHaveBeenCalledWith(answerBatch([
+      { id: 'channel', selected: ['Beta (Recommended)', 'Stable', 'Beta'] },
+    ]))
   })
 
   it('treats Enter on an unselected option as submit, without selecting it', () => {
@@ -350,7 +343,7 @@ describe('QuestionComposer', () => {
 
     // The domain face encoded the whole batch into one carrier envelope.
     expect(answer).toHaveBeenCalledWith(answerBatch([
-      { id: 'profile', selected: ['工程落地型 (Recommended)'] },
+      { id: 'profile', selected: ['工程落地型'] },
       { id: 'detail', selected: [], custom: '要能独立排查线上问题' },
       { id: 'signals', selected: ['系统设计', '代码质量', '产品判断'], custom: '沟通能力' },
     ]))
@@ -603,7 +596,7 @@ describe('QuestionComposer', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: '系统设计' }))
     fireEvent.click(screen.getByRole('button', { name: '提交' }))
     expect(second.answer).toHaveBeenNthCalledWith(1, answerBatch([
-      { id: 'profile', selected: ['工程落地型 (Recommended)'] },
+      { id: 'profile', selected: ['工程落地型'] },
       { id: 'detail', selected: [], custom: 'x' },
       { id: 'signals', selected: ['系统设计'] },
     ]))
@@ -637,6 +630,164 @@ describe('QuestionComposer', () => {
     expect(screen.getByPlaceholderText<HTMLTextAreaElement>('输入你的答案').value).toBe('保留这段草稿')
     fireEvent.click(screen.getByLabelText('上一题'))
     expect(screen.getByRole('radio', { name: /研究潜力型/ }).getAttribute('aria-checked')).toBe('true')
+    expect(appendToDraft).not.toHaveBeenCalled()
+  })
+})
+
+describe('withdrawn request', () => {
+  /** A blocking card whose Host request the returned controller withdraws. */
+  function withdrawable(questions: PendingQuestion['questions'] = QUESTIONS) {
+    const controller = new AbortController()
+    const carrier = new PendingQuestion(SID, questions)
+    const request = createWaterfallRequest(undefined, controller.signal,
+      (channel, withdrawn) => { carrier.detachWaterfall(channel, withdrawn) })
+    carrier.attachWaterfall(request.channel)
+    void request.result.catch(() => {})
+    return { carrier, controller }
+  }
+
+  /** Withdraw the request, close its card, and unmount the composers that show it. */
+  function withdrawAndLeave(carrier: PendingQuestion, controller: AbortController, view: { unmount: () => void }) {
+    act(() => { controller.abort() })
+    expect(carrier.snapshot()).toMatchObject({ channel: 'none', closed: false })
+    expect(carrier.withdrawn()).toBe(true)
+    act(() => { carrier.close() })
+    // The closed card keeps its draft for the move its unmount performs.
+    expect(appendToDraft).not.toHaveBeenCalled()
+    expect(draftInstance.getSnapshot().progressByRequest[carrier.key]).toBeDefined()
+    view.unmount()
+  }
+
+  it('moves each answered question with its answer to the Session composer when the card it lost closes', () => {
+    const { carrier, controller } = withdrawable()
+    const view = render(<QuestionComposer matched={carrier} {...kit} />)
+    fireEvent.click(screen.getByRole('radio', { name: /研究潜力型/ }))
+    fireEvent.change(screen.getByPlaceholderText('输入你的答案'), { target: { value: '  要能独立排查线上问题\n并写复盘  ' } })
+    fireEvent.click(screen.getByLabelText('下一题'))
+    fireEvent.click(screen.getByRole('checkbox', { name: '系统设计' }))
+    fireEvent.change(screen.getByPlaceholderText('输入你的答案'), { target: { value: '沟通能力' } })
+
+    withdrawAndLeave(carrier, controller, view)
+
+    expect(appendToDraft).toHaveBeenCalledExactlyOnceWith([
+      '偏好 — 选择候选人类型\n回答：研究潜力型',
+      '补充你的要求\n回答：要能独立排查线上问题\n并写复盘',
+      '选择重要信号（可多选）\n回答：系统设计, 沟通能力',
+    ].join('\n\n'))
+    expect(draftInstance.getSnapshot().progressByRequest[carrier.key]).toBeUndefined()
+  })
+
+  it('keeps a recommended default the user moved past, without its marker', () => {
+    const { carrier, controller } = withdrawable()
+    const view = render(<QuestionComposer matched={carrier} {...kit} />)
+    fireEvent.click(screen.getByLabelText('下一题'))
+    fireEvent.change(screen.getByPlaceholderText('输入你的答案'), { target: { value: '只填了这一题' } })
+
+    withdrawAndLeave(carrier, controller, view)
+
+    expect(appendToDraft).toHaveBeenCalledExactlyOnceWith(
+      '偏好 — 选择候选人类型\n回答：工程落地型\n\n补充你的要求\n回答：只填了这一题')
+  })
+
+  it.each([
+    ['returned to before changing', () => { fireEvent.click(screen.getByLabelText('上一题')) }],
+    ['skipped', () => {
+      fireEvent.click(screen.getByLabelText('上一题'))
+      fireEvent.click(screen.getByRole('button', { name: '跳过' }))
+    }],
+  ])('leaves out a question the user %s', (_name, navigate) => {
+    const { carrier, controller } = withdrawable()
+    const view = render(<QuestionComposer matched={carrier} {...kit} />)
+    fireEvent.click(screen.getByLabelText('下一题'))
+    fireEvent.change(screen.getByPlaceholderText('输入你的答案'), { target: { value: '只填了这一题' } })
+    navigate()
+
+    withdrawAndLeave(carrier, controller, view)
+
+    expect(appendToDraft).toHaveBeenCalledExactlyOnceWith('补充你的要求\n回答：只填了这一题')
+  })
+
+  it('clears a withdrawn draft that holds no answer', () => {
+    const { carrier, controller } = withdrawable()
+    const view = render(<QuestionComposer matched={carrier} {...kit} />)
+    const custom = screen.getByPlaceholderText('输入你的答案')
+    fireEvent.change(custom, { target: { value: 'x' } })
+    fireEvent.change(custom, { target: { value: '' } })
+
+    withdrawAndLeave(carrier, controller, view)
+
+    expect(appendToDraft).not.toHaveBeenCalled()
+    expect(draftInstance.getSnapshot().progressByRequest[carrier.key]).toBeUndefined()
+  })
+
+  it('moves the answers once when the card is shown in two places', () => {
+    const { carrier, controller } = withdrawable([{ id: 'detail', question: '补充你的要求' }])
+    const view = render(<><QuestionComposer matched={carrier} {...kit} /><QuestionComposer matched={carrier} {...kit} /></>)
+    fireEvent.change(screen.getAllByPlaceholderText('输入你的答案')[0]!, { target: { value: '两处都显示' } })
+    expect(screen.getAllByPlaceholderText<HTMLTextAreaElement>('输入你的答案').map(field => field.value))
+      .toEqual(['两处都显示', '两处都显示'])
+
+    withdrawAndLeave(carrier, controller, view)
+
+    expect(appendToDraft).toHaveBeenCalledExactlyOnceWith('补充你的要求\n回答：两处都显示')
+    expect(draftInstance.getSnapshot().progressByRequest[carrier.key]).toBeUndefined()
+  })
+
+  it.each([
+    ['answered', (carrier: PendingQuestion) => { void carrier.answer({ answers: [{ id: 'detail', selected: [], custom: '已回答' }] }) }],
+    ['cancelled', (carrier: PendingQuestion) => { void carrier.dismiss() }],
+  ])('drops the draft of a request this Client %s', (_name, settle) => {
+    const { carrier } = withdrawable([{ id: 'detail', question: '补充你的要求' }])
+    const view = render(<QuestionComposer matched={carrier} {...kit} />)
+    fireEvent.change(screen.getByPlaceholderText('输入你的答案'), { target: { value: '已回答' } })
+
+    act(() => {
+      settle(carrier)
+      carrier.close()
+    })
+    view.unmount()
+
+    expect(carrier.withdrawn()).toBe(false)
+    expect(appendToDraft).not.toHaveBeenCalled()
+    expect(draftInstance.getSnapshot().progressByRequest[carrier.key]).toBeUndefined()
+  })
+
+  it('drops the draft of a withdrawn call that stayed answerable once its answer closes the card', async () => {
+    const controller = new AbortController()
+    const carrier = new PendingQuestion(SID, [{ id: 'detail', question: '补充你的要求' }], brandString<ToolCallId>('ask-continued'))
+    const request = createWaterfallRequest(undefined, controller.signal,
+      (channel, withdrawn) => { carrier.detachWaterfall(channel, withdrawn) })
+    carrier.attachWaterfall(request.channel)
+    void request.result.catch(() => {})
+    const answer = vi.fn(async () => true)
+    const view = render(<QuestionComposer matched={carrier} {...kit} />)
+    fireEvent.change(screen.getByPlaceholderText('输入你的答案'), { target: { value: '已经发出的回答' } })
+    act(() => {
+      controller.abort()
+      carrier.attachRpc({ answer })
+      carrier.setState('continued')
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: '提交' }))
+    await act(async () => { await Promise.resolve() })
+    expect(answer).toHaveBeenCalledOnce()
+    act(() => { carrier.close() })
+    view.unmount()
+
+    expect(carrier.withdrawn()).toBe(true)
+    expect(appendToDraft).not.toHaveBeenCalled()
+    expect(draftInstance.getSnapshot().progressByRequest[carrier.key]).toBeUndefined()
+  })
+
+  it('keeps the draft of a card that only left the screen', () => {
+    const { carrier, controller } = withdrawable([{ id: 'detail', question: '补充你的要求' }])
+    const view = render(<QuestionComposer matched={carrier} {...kit} />)
+    fireEvent.change(screen.getByPlaceholderText('输入你的答案'), { target: { value: '稍后再答' } })
+    act(() => { controller.abort() })
+    view.unmount()
+
+    expect(appendToDraft).not.toHaveBeenCalled()
+    expect(draftInstance.getSnapshot().progressByRequest[carrier.key]?.drafts[0]?.custom).toBe('稍后再答')
   })
 })
 
@@ -705,7 +856,7 @@ describe('PendingQuestion domain face', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: '系统设计' }))
     fireEvent.click(screen.getByRole('button', { name: '提交' }))
     expect(answer).toHaveBeenCalledWith(answerBatch([
-      { id: 'profile', selected: ['工程落地型 (Recommended)'] },
+      { id: 'profile', selected: ['工程落地型'] },
       { id: 'detail', custom: '要能独立排查线上问题', selected: [] },
       { id: 'signals', selected: ['系统设计'] },
     ]))
@@ -1049,6 +1200,13 @@ describe('review card', () => {
     expect(screen.queryByPlaceholderText('输入你的答案')).toBeNull()
   })
 
+  it('checks the recommended option a record names without its suffix', () => {
+    const { carrier } = reviewCard([{ id: 'profile', selected: ['工程落地型'] }])
+    render(<QuestionComposer matched={carrier} {...kit} />)
+    expect(screen.getByRole('radio', { name: '工程落地型' }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByRole('radio', { name: '研究潜力型' }).getAttribute('aria-checked')).toBe('false')
+  })
+
   it('shows recorded multi-select answers without restoring recommended defaults', () => {
     const questions: PendingQuestion['questions'] = [
       {
@@ -1144,4 +1302,21 @@ it('retains custom-answer focus across Enter navigation between option questions
   fireEvent.change(second, { target: { value: 'second answer' } })
   expect((second as HTMLTextAreaElement).value).toBe('second answer')
   expect(screen.getByRole('radio', { name: 'Two' }).getAttribute('aria-describedby')).toBeNull()
+})
+
+it('requests a hold on user interaction and keeps displaying the deadline until the Host confirms', () => {
+  const { carrier } = wait([{ id: 'one', question: 'Confirm?' }])
+  const hold = vi.fn()
+  carrier.setAutoReject({ remainingMs: 29_500, hold })
+  const { container } = render(<QuestionComposer matched={carrier} {...kit} />)
+
+  expect(screen.getByText('30 秒后超时拒绝')).toBeTruthy()
+  expect(hold).not.toHaveBeenCalled()
+  fireEvent.mouseMove(container.querySelector('section')!)
+  fireEvent.focus(screen.getByRole('textbox'))
+  fireEvent.keyDown(screen.getByRole('textbox'), { key: 'a' })
+  expect(hold).toHaveBeenCalledTimes(3)
+  expect(screen.getByText('30 秒后超时拒绝')).toBeTruthy()
+  act(() => { carrier.setAutoReject(undefined) })
+  expect(screen.queryByText('30 秒后超时拒绝')).toBeNull()
 })

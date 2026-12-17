@@ -3,15 +3,15 @@ import type { ReactNode, RefObject } from 'react'
 import type { FileAttachmentRef, ImageAttachmentRef } from '@knyazevai/dsh-attachment'
 import type { SessionSnapshot } from '@knyazevai/dsh-api-session-controller/client'
 import type { FileUploadReceiptId } from '@knyazevai/dsh-client-file-upload/client'
-import type { ImageLightboxLabels } from '@knyazevai/dsh-client-ui-primitives'
+import type { FileDragActions, ImageLightboxLabels } from '@knyazevai/dsh-client-ui-primitives/client'
 import type { WorkspaceSnapshot } from '@knyazevai/dsh-api-workspace-controller/client'
 import type {
   MaybeSnapshotSelectorHook, ObservableSnapshot, SnapshotSelectorHook,
 } from '@knyazevai/dsh-client-store'
 import type {
-  FactoryComponentPropsOf, FactoryLocalComponentPropsOf,
+  ChildrenDecl, FactoryComponentPropsOf, FactoryLocalComponentPropsOf,
   InjectFace, PropsLocale, PropsRenderFactories, PropsRenderSlots, PropsRuntime, PropsStore,
-} from '@knyazevai/dsh-client-ui-slots'
+} from '@knyazevai/dsh-client-ui-slots/client'
 import type { SessionPendingInteraction } from '@knyazevai/dsh-client-ui-session/client'
 import type {} from '@knyazevai/dsh-client-ui-layout/client'
 import type { SessionId, SessionSeq } from '@knyazevai/dsh-session/types'
@@ -22,7 +22,7 @@ import type { ComposerKeyboard, DraftSnapshot, EditSelection } from './draft-edi
 import type { createConversationStore } from '../stores.ts'
 import type { BusyEnterBehavior } from './composer-submission.ts'
 import type { ConversationSnapshot } from './snapshot.ts'
-import type { ViewTab } from './views.ts'
+import type { ConversationFocus, ConversationViewRequest, ViewTab } from './views.ts'
 import type { UserTextDocumentInput, UserTextEvaluator, UserTextId, UserTextNode } from './user-text.ts'
 
 declare module '@knyazevai/dsh-client-ui-context-menu/client' {
@@ -196,7 +196,7 @@ export type UseConversation = SnapshotSelectorHook<ConversationSnapshot>
 /** Selector hook over the registered Conversation View roster. */
 export type UseConversationViews = SnapshotSelectorHook<readonly ViewTab[]>
 
-declare module '@knyazevai/dsh-client-ui-slots' {
+declare module '@knyazevai/dsh-client-ui-slots/client' {
   interface SlotFactoryMap {
     /** Parse one original text and render its business nodes through the owned keyed Slot. */
     'conversation.user.text': {
@@ -211,7 +211,7 @@ declare module '@knyazevai/dsh-client-ui-slots' {
     'conversation.images.content': {
       scope: 'root'
       props: MessageImagesContentInput
-      inject: { readonly fileDrag: import('@knyazevai/dsh-client-ui-primitives').FileDragActions }
+      inject: { readonly fileDrag: FileDragActions }
       locale: 'conversation'
     }
   }
@@ -281,7 +281,11 @@ declare module '@knyazevai/dsh-client-ui-slots' {
     }
     /** Rows of the View tab row's More menu; the header shows More only while this list has registrations. */
     'conversation.session.header.views.actions': { kind: 'list'; scope: 'root'; owner: ConversationViewActionsOwnerProps }
-    /** Registered Conversation target Views, rendered one at a time. */
+    /**
+     * Registered Conversation target Views, rendered one at a time. The active tab bar extends 1px into the
+     * View's top edge at z-index 1; a View with positioned z-indexed content at that edge, such as a sticky
+     * header, sets `isolation: isolate` on its root so the bar stays visible.
+     */
     'conversation.view': { kind: 'list'; scope: 'session'; owner: ConvViewOwnerProps }
     /**
      * Selector-routed replacements for the current Session's resident composer; fixed overlays must
@@ -294,8 +298,41 @@ declare module '@knyazevai/dsh-client-ui-slots' {
     'conversation.hero.frame': { kind: 'hoc'; scope: 'root'; owner: HeroFrameOwnerProps }
     /** Brand mark shown before the blank-session headline. */
     'conversation.hero.brand.mark': { kind: 'single'; scope: 'root'; owner: HeroBrandMarkOwnerProps }
+    /**
+     * Layers wrapping the default headline text of the standalone blank home; a layer that omits `children`
+     * replaces that text, and the preview badge still follows it. An owner `headline` and embedded occurrences
+     * render outside this slot.
+     */
+    'conversation.hero.headline': { kind: 'hoc'; scope: 'root'; inline: true }
     /** Agent-preset control staged for a New Session. */
     'conversation.hero.agentPreset': { kind: 'single'; scope: 'session-maybe'; owner: HeroAgentPresetOwnerProps }
+    /**
+     * Marks inside the New Session workspace control, before its folder icon: what a plugin adds to the workspace's
+     * name for this Session, such as the machine its tool calls run on. Rendered only for a Session whose workspace
+     * the control names, and only while a mark is registered. The root element of a mark is a flex item of the
+     * control: it gives way before the workspace title (a large `flex-shrink` and its own `min-width`), and it holds
+     * phrasing content without a control of its own, because the control is one button. The text of the marks comes
+     * first in the control's accessible name. A control that shows a mark gives way before the row's other controls
+     * and may exceed the 360px a control without one is limited to; a control that shows none is laid out as it is
+     * without this list. A mark is not a second control: it holds no focusable or clickable element, and a pointer
+     * over it, a press on it, and the keyboard's focus belong to the control.
+     * @example
+     * return {
+     *   inject: ['slots'],
+     *   apply(ctx) {
+     *     const label = 'Build machine' // Localize in the contributing package.
+     *     ctx.slots.inject('conversation.hero.workspace.mark', () => ctx.slots.register(
+     *       { name: 'conversation.hero.workspace.mark', id: 'runs-on', order: 100 },
+     *       () => React.createElement(
+     *         'span',
+     *         { style: { flex: '0 1000 auto', minWidth: 0, marginRight: 6, overflow: 'hidden', textOverflow: 'ellipsis' } },
+     *         label,
+     *       ),
+     *     ))
+     *   },
+     * }
+     */
+    'conversation.hero.workspace.mark': { kind: 'list'; scope: 'session'; inline: true }
     /** Compact options right-aligned in the New Session row after the workspace and preset controls; rendered only with a Session. */
     'conversation.hero.options': { kind: 'list'; scope: 'session' }
     /**
@@ -334,6 +371,16 @@ declare module '@knyazevai/dsh-client-ui-slots' {
      * the document body because the docked composer contains them.
      */
     'conversation.composer.bar': { kind: 'single'; scope: 'session-maybe'; owner: ComposerBarOwnerProps }
+    /**
+     * Select by Session id to show noninteractive inline guidance in the built-in empty editor.
+     * Its text names the textbox. When every selector declines, the editor shows its built-in prompt.
+     */
+    'conversation.input.placeholder': {
+      kind: 'chain'
+      scope: 'session'
+      inline: true
+      owner: InputPlaceholderOwnerProps
+    }
     /**
      * Optional draft-attachment rail and drop target; fixed overlays must portal to the document
      * body because the docked composer contains them.
@@ -374,7 +421,9 @@ declare module '@knyazevai/dsh-client-ui-slots' {
         'conversation.input.dock': { kind: 'list'; scope: 'session' }
         'conversation.hero.frame': { kind: 'hoc'; scope: 'root' }
         'conversation.hero.brand.mark': { kind: 'single'; scope: 'root' }
+        'conversation.hero.headline': { kind: 'hoc'; scope: 'root'; inline: true }
         'conversation.hero.workspace': { kind: 'single'; scope: 'root' }
+        'conversation.hero.workspace.mark': { kind: 'list'; scope: 'session'; inline: true }
         'conversation.hero.agentPreset': { kind: 'single'; scope: 'session-maybe' }
         'conversation.hero.options': { kind: 'list'; scope: 'session' }
       }
@@ -455,10 +504,12 @@ export interface InputZone {
 export interface ConvViewOwnerProps {
   /** Open a tool call's inspector when an inspection target is available. */
   inspectCall: ((callId: string) => void) | undefined
+  /** Open one model request's inspector record when an inspection target is available. */
+  inspectRequest: ((turn: number, step: number) => void) | undefined
   /** Focus request addressed to the selected View. */
-  viewRequest: import('./views.ts').ConversationViewRequest | null
-  /** Select a View and address one opaque focus identity to it. */
-  openView: (view: string, focus: string) => void
+  viewRequest: ConversationViewRequest | null
+  /** Select a View and address one Session entity focus to it; ignored unless that View accepts the focus kind. */
+  openView: (view: string, focus: ConversationFocus) => void
   /** Acknowledge the current one-shot focus request. */
   completeViewRequest: () => void
 }
@@ -492,8 +543,12 @@ export interface ConversationInjected {
    * with a submission in flight stays where it is.
    */
   moveDraft: WorkspaceSessionAdopter
-  /** Session-addressed composer block source, or the stable absent source. */
-  hooks: { composerBlock: ObservableSnapshot<ComposerBlock | undefined> }
+  hooks: {
+    /** Session-addressed composer block source, or the stable absent source. */
+    composerBlock: ObservableSnapshot<ComposerBlock | undefined>
+    /** True while a mark is registered for the New Session workspace control. */
+    workspaceMark: ObservableSnapshot<boolean>
+  }
 }
 
 /** Business callbacks injected into the strict Session body. */
@@ -502,11 +557,12 @@ export interface ConversationSessionInjected {
   readonly hooks: {
     readonly conversationViews: ObservableSnapshot<readonly ViewTab[]>
     readonly inspectCall: ObservableSnapshot<ConvViewOwnerProps['inspectCall']>
+    readonly inspectRequest: ObservableSnapshot<ConvViewOwnerProps['inspectRequest']>
   }
   /** Bind input draft persistence to the Session-owned store instance. */
   bindDraftPersistence: (write: (draft: DraftSnapshot) => void) => () => void
-  /** Select and activate one View while addressing an opaque focus request to it. */
-  openView: (view: string, focus: string) => void
+  /** Select and activate one View while addressing one Session entity focus to it; ignored unless that View accepts the focus kind. */
+  openView: (view: string, focus: ConversationFocus) => void
 }
 
 /** One customizable View tab listed in the More menu. */
@@ -657,18 +713,37 @@ export interface InputActivityOwnerProps extends InputControlOwnerProps {
   onActiveChange: (active: boolean) => void
 }
 
-/** Full props of the resident composer bar. */
-export type ComposerBarProps =
+/** Adding a key here changes the default render keys for plugins using ComposerBarProps. */
+const baseComposerChildren = {
+  'conversation.input.attachments': { kind: 'single', scope: 'session-maybe' },
+  'conversation.input.overlay': { kind: 'list', scope: 'session' },
+  'conversation.input.permission': { kind: 'single', scope: 'session' },
+  'conversation.input.left': { kind: 'list', scope: 'session' },
+  'conversation.input.plan': { kind: 'single', scope: 'session' },
+  'conversation.input.right': { kind: 'list', scope: 'session' },
+  'conversation.input.model': { kind: 'single', scope: 'session' },
+  'conversation.input.activity': { kind: 'single', scope: 'session' },
+  'conversation.composer.dock': { kind: 'list', scope: 'session' },
+} as const satisfies ChildrenDecl
+
+/** Child slots owned by the built-in input bar. */
+export const inputBarChildren = {
+  ...baseComposerChildren,
+  'conversation.input.placeholder': { kind: 'chain', scope: 'session', inline: true },
+} as const satisfies ChildrenDecl
+
+/** Composer bar props for a registration's child keys. The default preserves the original child slots. */
+export type ComposerBarProps<K extends keyof ChildrenDecl = keyof typeof baseComposerChildren> =
   PropsRuntime<'conversation.composer.bar'>
-  & PropsRenderSlots<
-    | 'conversation.input.attachments' | 'conversation.input.overlay'
-    | 'conversation.input.permission'
-    | 'conversation.input.left' | 'conversation.input.plan'
-    | 'conversation.input.right' | 'conversation.input.model' | 'conversation.input.activity'
-    | 'conversation.composer.dock'
-  >
+  & PropsRenderSlots<K>
   & InjectFace<ComposerBarInjected>
   & PropsLocale<'conversation'>
+
+/** Owner data for the built-in editor's placeholder selectors. */
+export interface InputPlaceholderOwnerProps {
+  /** Session displayed by this editor. */
+  readonly sessionId: SessionId
+}
 
 /** Owner values used to elect a composer takeover. */
 export interface ComposerChainProps {
@@ -690,8 +765,6 @@ export interface HeroFrameOwnerProps {
 export interface HeroBrandMarkOwnerProps {
   /** Requested square edge in pixels. */
   size: number
-  /** Host class preserving the surrounding mark geometry. */
-  className?: string | undefined
 }
 
 /** Full props of the resident optional-Session Conversation shell. */
@@ -766,7 +839,7 @@ export type ComposerAttachmentsProps =
 /** Owner share common to blank-session Workspace pickers. */
 export interface EmptyWorkspaceOwnerProps {
   open: boolean
-  anchorRef?: RefObject<HTMLElement>
+  anchorRef?: RefObject<HTMLElement | null>
   /** Currently selected Workspace, when available. */
   selectedId?: WorkspaceId | undefined
   onPick: (workspaceId: WorkspaceId) => void

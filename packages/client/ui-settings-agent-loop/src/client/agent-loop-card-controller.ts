@@ -4,7 +4,7 @@ import type { SnapshotStore } from '@knyazevai/dsh-client-store'
 import {
   SettingsFormModel, settingsNumberField,
   type SettingsFieldState, type SettingsFormActions, type SettingsFormScope, type SettingsFormShell,
-} from '@knyazevai/dsh-client-ui-primitives'
+} from '@knyazevai/dsh-client-ui-primitives/client'
 
 /**
  * Namespace of the agent loop's user-owned settings. Spelled here rather than

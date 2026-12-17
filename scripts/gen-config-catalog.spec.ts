@@ -86,6 +86,25 @@ export function apply(ctx: unknown, config: Config): void {}
       .toEqual(new Set(['enabled', 'nested', 'nested.current']))
   })
 
+  it('classifies a package by its hand-written src/index.js Host entry', () => {
+    const { root, write } = fixture()
+    write('packages/test/library/package.json', JSON.stringify({
+      name: '@test/library', exports: { '.': { types: './lib/types/client/index.d.ts', default: './lib/index.js' } },
+    }))
+    write('packages/test/library/src/client/index.ts', 'export const value = 1\n')
+    write('packages/test/library/src/index.js', 'export function apply() {}\n')
+
+    const entry = collectConfigCatalog(root).find(candidate => candidate.pkg === '@test/library')
+    expect(entry).toMatchObject({ entry: 'packages/test/library/src/index.js', kind: 'no-config' })
+  })
+
+  it('rejects a package whose ./src/index.js resolves to no source module', () => {
+    const { root, write } = fixture()
+    write('packages/test/empty/package.json', JSON.stringify({ name: '@test/empty' }))
+
+    expect(() => collectConfigCatalog(root)).toThrow('@test/empty: entry packages/test/empty/src/index.js has no source module.')
+  })
+
   it('rejects recursive field spreads and dynamic object factories', () => {
     const { root, write } = fixture()
     const source = (fields: string) => `
@@ -272,7 +291,7 @@ describe('config catalog rendering', () => {
       entry: 'packages/demo/demo/src/index.ts',
       kind: 'config',
       inject,
-      pastes: [{ text: 'export interface DemoConfig {}', source: 'packages/demo/demo/src/index.ts:3' }],
+      pastes: [{ text: 'export interface DemoConfig {}', source: 'packages/demo/demo/src/index.ts' }],
     },
     { pkg: '@knyazevai/dsh-plain', dir: 'packages/demo/plain', entry: 'packages/demo/plain/src/index.ts', kind: 'no-config', inject },
   ]
@@ -294,6 +313,8 @@ describe('config catalog rendering', () => {
     ])
     expect(generatedRegions(render(entries(['jobs']), 'zh')).map(region => region.text)).toEqual(en)
     expect(en[0]).toContain('- `inject`: `jobs`')
+    expect(en[0]).toContain('- `source`: [`packages/demo/demo/src/index.ts`](../packages/demo/demo/src/index.ts)')
+    expect(en[0]).not.toContain('index.ts:3')
   })
 
   it('leaves the consistency record unchanged when only package data changes', () => {

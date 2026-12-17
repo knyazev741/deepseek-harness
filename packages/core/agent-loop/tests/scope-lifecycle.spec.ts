@@ -1,9 +1,13 @@
-import * as NativeToolExecutor from '@knyazevai/dsh-tool-executor-native'
+/* oxlint-disable typescript/no-unsafe-assignment -- Vitest asymmetric matchers are typed as any. */
+
+import * as NativeToolRegistry from '@knyazevai/dsh-tool-registry-native'
 import { createUserMessage } from '@knyazevai/dsh-llm'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { Context, symbols, type EffectMeta, type Fiber } from '@deepseek-ai/cordis'
 import LlmRuntime from '@knyazevai/dsh-llm'
-import SessionStore, { type SessionId, type SessionEvent } from '@knyazevai/dsh-session'
+import { type SessionId, type SessionEvent } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SystemPrompt from '@knyazevai/dsh-system-prompt'
 import ToolRuntime from '@knyazevai/dsh-tools'
 import { defineContentToolFixture } from '@knyazevai/dsh-tool-testkit'
@@ -16,17 +20,19 @@ import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import type { ContentBlock } from '@knyazevai/dsh-llm'
 import { MockAdapter, textResponse } from './mock-adapter.ts'
 import { brandString } from '@knyazevai/dsh-brand'
+import { checkpointRowsOf, createLiveSession } from '@knyazevai/dsh-agent-loop-testkit'
 
 async function harnessWithLoop(adapter: MockAdapter = new MockAdapter([textResponse('ok')])): Promise<{ ctx: Context; loopFiber: Fiber }> {
   const ctx = new Context()
   await ctx.plugin(LlmRuntime)
   await ctx.plugin(SessionStore)
+  await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SystemPrompt, { personaPrefix: 'You are the deployment.' })
   await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeToolExecutor)
+  await ctx.plugin(NativeToolRegistry)
   await ctx.plugin(AgentRegistry)
-  const loopFiber = await ctx.plugin(AgentLoop, { agents: [] })
+  const loopFiber = await ctx.plugin(AgentLoop, {})
   ctx.llm.registerAdapter(['mock'], adapter)
   return { ctx, loopFiber }
 }
@@ -259,32 +265,34 @@ describe('agent scope lifecycle', () => {
     const ctx = await harness()
     const handle = await ctx.agents.create({ sessionId: brandString<SessionId>('s1'), agentOptions: { provider: 'mock', model: 'mock' } })
     const { agent } = handle
-    agent.ctx.systemPrompt.section({ name: 'deployment:persona-prefix', order: 0, text: 'You run tests.' })
+    agent.ctx.systemPrompt.section({ name: 'test:scoped-persona', order: 0, text: 'You run tests.' })
     agent.ctx.tools.register(defineContentToolFixture({
       name: 'mine', description: 'scoped', parameters: {},
       execute: () => Promise.resolve(text('ran')),
     }))
 
     const scopedAssembly = await ctx.systemPrompt.assemble(assembleContextFor(agent))
-    expect(scopedAssembly.sections.find(s => s.name === 'deployment:persona-prefix')?.text).toBe('You run tests.')
+    expect(scopedAssembly.sections.find(s => s.name === 'test:scoped-persona')?.text).toBe('You run tests.')
     expect(scopedAssembly.tools.map(t => t.name)).toContain('mine')
     // Other assemblies are untouched.
     const globalAssembly = await ctx.systemPrompt.assemble()
     expect(globalAssembly.sections.find(s => s.name === 'deployment:persona-prefix')?.text).toBe('You are the deployment.')
+    expect(globalAssembly.sections.find(s => s.name === 'test:scoped-persona')).toBeUndefined()
     expect(globalAssembly.tools.map(t => t.name)).not.toContain('mine')
 
     await handle.dispose()
     // The scoped world unwound with the agent: nothing leaked into the registries.
     expect(ctx.tools.get('mine', agent)).toBeUndefined()
-    const after = await ctx.systemPrompt.assemble(assembleContextFor(agent))
+    const after = await ctx.systemPrompt.assemble({ agent, scope: agent })
     expect(after.sections.find(s => s.name === 'deployment:persona-prefix')?.text).toBe('You are the deployment.')
+    expect(after.sections.find(s => s.name === 'test:scoped-persona')).toBeUndefined()
   })
 
   it('owns the inbox projection until AgentLoop unloads', async () => {
     const { ctx, loopFiber } = await harnessWithLoop()
     onTestFinished(() => ctx.fiber.dispose())
-    const cold = ctx.sessions.create(brandString<SessionId>('projection-before-any-agent'))
-    expect(ctx.sessionProjections.checkpoint(cold).inbox?.val).toEqual({ 'next-turn': [], 'next-step': [] })
+    const cold = await createLiveSession(ctx, { id: brandString<SessionId>('projection-before-any-agent') })
+    expect(ctx.sessionProjections.getProjections(cold).values.inbox).toEqual({ 'next-turn': [], 'next-step': [] })
     let first!: Awaited<ReturnType<typeof ctx.agents.create>>
     let second!: Awaited<ReturnType<typeof ctx.agents.create>>
     const firstOwner = await ctx.plugin(Object.assign(async (inner: Context) => {
@@ -300,21 +308,21 @@ describe('agent scope lifecycle', () => {
       })
     }, { inject: ['agents'] }))
 
-    expect(ctx.sessionProjections.checkpoint(first.agent.session).inbox?.val).toBeDefined()
+    expect(checkpointRowsOf(ctx, first.agent.session).inbox?.val).toBeDefined()
     await firstOwner.dispose()
-    expect(ctx.sessionProjections.checkpoint(second.agent.session).inbox?.val).toBeDefined()
+    expect(checkpointRowsOf(ctx, second.agent.session).inbox?.val).toBeDefined()
     await secondOwner.dispose()
-    expect(ctx.sessionProjections.checkpoint(second.agent.session).inbox?.val).toBeDefined()
+    expect(checkpointRowsOf(ctx, second.agent.session).inbox?.val).toBeDefined()
 
     await Promise.all([first.dispose(), second.dispose()])
-    const row = ctx.sessionProjections.checkpoint(second.agent.session).inbox
-    const coldRow = ctx.sessionProjections.checkpoint(cold).inbox
+    const row = checkpointRowsOf(ctx, second.agent.session).inbox
+    const coldRow = checkpointRowsOf(ctx, cold).inbox
     await loopFiber.dispose()
     cold.append('turn/start', { turn: 1 })
     // The released unit keeps each Session's last row and folds no event after the unload.
-    expect(ctx.sessionProjections.checkpoint(second.agent.session)).toHaveProperty('inbox', row)
-    expect(ctx.sessionProjections.checkpoint(cold)).toHaveProperty('inbox', coldRow)
-    expect(ctx.sessionProjections.checkpoint(ctx.sessions.create(brandString<SessionId>('projection-after-unload')))).not.toHaveProperty('inbox')
+    expect(checkpointRowsOf(ctx, second.agent.session)).toHaveProperty('inbox', row)
+    expect(checkpointRowsOf(ctx, cold)).toHaveProperty('inbox', coldRow)
+    expect(checkpointRowsOf(ctx, await createLiveSession(ctx, { id: brandString<SessionId>('projection-after-unload') }))).not.toHaveProperty('inbox')
   })
 
   it('agent.ctx listeners hear only their own agent (scoped dispatch end to end)', async () => {
@@ -345,7 +353,7 @@ describe('agent scope lifecycle', () => {
       order.push('agent/created')
       // The scoped section is already registered by the time agent/created fires.
       void ctx.systemPrompt.assemble(assembleContextFor(agent)).then((assembly) => {
-        order.push(`persona:${assembly.sections.find(s => s.name === 'deployment:persona-prefix')?.text}`)
+        order.push(`persona:${assembly.sections.find(s => s.name === 'test:scoped-persona')?.text}`)
       })
     })
 
@@ -355,7 +363,7 @@ describe('agent scope lifecycle', () => {
       setup: async (agentCtx) => {
         order.push('setup')
         await Promise.resolve()
-        agentCtx.systemPrompt.section({ name: 'deployment:persona-prefix', order: 0, text: 'You are the child.' })
+        agentCtx.systemPrompt.section({ name: 'test:scoped-persona', order: 0, text: 'You are the child.' })
       },
     })
     expect(order).toEqual(['setup', 'agent/created', 'persona:You are the child.'])
@@ -680,7 +688,9 @@ describe('agent scope lifecycle', () => {
     await expect(ctx.agents.create({
       sessionId: brandString<SessionId>('factory-scope-throw-s'),
       agentOptions: { provider: 'mock', model: 'mock' },
-    })).rejects.toThrow('scope preparation failed')
+    })).rejects.toThrow(expect.objectContaining({
+      errors: expect.arrayContaining([expect.objectContaining({ message: expect.stringContaining('scope preparation failed') })]),
+    }))
     await loopFiber.dispose()
     expect(ctx.agents.get(brandString<SessionId>('factory-scope-throw-s'))).toBeUndefined()
     expect(ctx.sessions.get(brandString<SessionId>('factory-scope-throw-s'))).toBeUndefined()
@@ -690,7 +700,6 @@ describe('agent scope lifecycle', () => {
 
   it('AgentLoop unload is a structural co-owner of every live programmatic agent', async () => {
     const { ctx, loopFiber } = await harnessWithLoop()
-    const loop = ctx.agentLoop
     const sessionId = brandString<SessionId>('factory-live')
     const handle = await ctx.agents.create({
       sessionId: brandString<SessionId>('factory-live-s'),
@@ -705,9 +714,9 @@ describe('agent scope lifecycle', () => {
     // The consumer handle shares the provider's completed quiescence boundary.
     await handle.dispose()
 
-    await expect(loop.createAgent(ctx, {
+    await expect(ctx.agents.create({
       sessionId: brandString<SessionId>('factory-inactive-s'),
-    })).rejects.toThrow(/agent loop is not active|inactive context/)
+    })).rejects.toThrow(/no agent factory registered/)
     await ctx.fiber.dispose()
   })
 

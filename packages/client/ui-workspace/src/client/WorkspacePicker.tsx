@@ -7,23 +7,27 @@
  * slot occupant (see the contract module doc): this core only opens the flow,
  * adopts the picked path, and owns the error surface. Adding a workspace has
  * exactly one route — pick a host directory, new or existing — because the
- * occupant's own create-folder affordance already covers creating one.
+ * occupant's own create-folder affordance already covers creating one. A
+ * surface that obtains a directory by other means, as the sidebar does from
+ * its header actions, has the same core adopt it.
  */
-import type { ReactElement, ReactNode, RefObject } from 'react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactElement, ReactNode, Ref, RefObject } from 'react'
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import {
   Button, IconFolderCloseRegular, IconPlusOutlineRegular, Menu, Modal, type MenuEntry,
-} from '@knyazevai/dsh-client-ui-primitives'
+} from '@knyazevai/dsh-client-ui-primitives/client'
 import type {
   WorkspaceId, WorkspaceSnapshot, WorkspaceView,
 } from '@knyazevai/dsh-api-workspace-controller/client'
 import { workspaceDisplayTitle } from '@knyazevai/dsh-api-workspace-controller/default-workspace'
-import type { SnapshotSelectorHook } from '@knyazevai/dsh-client-ui-slots'
+import type { SnapshotSelectorHook } from '@knyazevai/dsh-client-ui-slots/client'
+import { TextSearchIndex } from '@knyazevai/dsh-util-text-search'
 import type { DirectoryFlowOwnerProps, WorkspacePickerFactoryProps, WorkspacePickerProps } from './contract/slots.ts'
 import { distinguishingPathSuffixes } from './path-suffix.ts'
 import css from './WorkspacePicker.module.css'
 
 const ADD_WORKSPACE = '::add-workspace'
+const VISIBLE_WORKSPACE_ROWS = 6
 
 /** Core flow props: the owner supplies popover control and pick semantics. */
 export interface WorkspacePickFlowProps {
@@ -47,12 +51,27 @@ export interface WorkspacePickFlowProps {
   onClose: () => void
   /** Report the picking interaction and adoption occupancy. */
   onBusyChange?: (busy: boolean) => void
+  /** Lets the surface adopt a directory it obtained outside the directory flow. */
+  ref?: Ref<WorkspacePickFlowHandle>
   /** Only offer the add action, hide existing workspaces. */
   addOnly?: boolean
   /** Menu opening direction relative to the anchor. */
   side?: 'bottom' | 'top' | 'right'
   /** Currently active workspace (trailing check in the picker list). */
   selectedId?: WorkspaceId | undefined
+}
+
+/** What the surface around a flow can ask of it. */
+export interface WorkspacePickFlowHandle {
+  /**
+   * Adopt a directory the surface obtained outside the directory flow, as a picked directory is adopted: the flow
+   * is busy until the Host answers, the surface's `onPick` receives the Workspace, and a failure lands in the
+   * folder-error dialog without the retry, which could only reopen the directory flow. One interaction adds a
+   * workspace at a time: a call while the directory flow is open or a directory is being adopted is refused.
+   * @returns true once the Workspace was picked; false after the failure was shown, and for a refused call, which
+   *   changes nothing.
+   */
+  adopt: (path: string) => Promise<boolean>
 }
 
 /**
@@ -74,13 +93,19 @@ export function WorkspacePickFlow({
   onBusyChange,
   side = 'bottom',
   selectedId,
+  ref,
 }: WorkspacePickFlowProps) {
   // Without an owner-provided anchor, the menu remains hidden.
   const absentAnchor = useRef<HTMLElement>(null)
   const workspaceSnapshot = useWorkspaces(state => state)
   const workspaces = workspaceSnapshot.items
+  const showSearch = !addOnly && workspaces.length > 1
+  const [query, setQuery] = useState('')
+  if ((!open || !showSearch) && query !== '') setQuery('')
   const [errorOpen, setErrorOpen] = useState(false)
   const [modalError, setModalError] = useState<string | null>(null)
+  // "Choose again" reopens the directory flow, so only a failure of that flow offers it.
+  const [errorRetryable, setErrorRetryable] = useState(true)
   const [flowOpen, setFlowOpen] = useState(false)
   const [pickingFolder, setPickingFolder] = useState(false)
   // One picking interaction at a time: while the flow is open (native chooser
@@ -89,6 +114,8 @@ export function WorkspacePickFlow({
   // selection or adoption.
   const flowBusy = flowOpen || pickingFolder
   useEffect(() => { onBusyChange?.(flowBusy) }, [flowBusy, onBusyChange])
+  // Set with the request itself: a second request can arrive before the render that shows the first as busy.
+  const adopting = useRef(false)
 
   // The occupied hole gates the picking affordance: with no composed flow the
   // entry simply is not there (the seam's documented no-flow default). The
@@ -122,8 +149,12 @@ export function WorkspacePickFlow({
     const suffixes = distinguishingPathSuffixes(rows)
     return rows.map(row => ({ ...row, suffix: suffixes.get(row.id) }))
   }, [pinAdd, workspaces, defaultWorkspaceName])
+  const searchIndex = useMemo(() => open && showSearch
+    ? new TextSearchIndex(listed, ({ title, path }) => ({ fuzzy: [title], substring: [path] }))
+    : undefined, [open, showSearch, listed])
+  const matching = searchIndex?.search(query) ?? listed
   const items: MenuEntry[] = pinAdd
-    ? listed.map(({ id, title, path, suffix }) => ({
+    ? matching.map(({ id, title, path, suffix }) => ({
       id,
       // The title gives way first, so the suffix that tells the rows apart
       // stays visible; the native tooltip carries the full path.
@@ -143,23 +174,38 @@ export function WorkspacePickFlow({
   // Nothing listed and nothing to add with (a composition that mounts this
   // package without any directory-picker): an empty popover would claim a
   // choice that does not exist, so the anchor gesture shows nothing at all.
-  const menuIsEmpty = items.length === 0
+  const menuIsEmpty = !pinAdd && addEntries.length === 0
 
-  const closeModal = (): void => {
+  const closeModal = useCallback((): void => {
     setErrorOpen(false)
     setModalError(null)
-  }
+  }, [])
 
-  /** Adopt a picked directory; failures land in the folder-error dialog (Choose again reopens the flow). */
-  const adoptDirectory = (path: string): Promise<void> =>
-    createWorkspace({ path }).then((workspace) => {
+  /**
+   * Adopt a directory, busy until the Host answers; a failure lands in the folder-error dialog, where Choose again
+   * reopens the flow when the flow picked the directory.
+   */
+  const adoptDirectory = (path: string, pickedInFlow: boolean): Promise<boolean> => {
+    adopting.current = true
+    setPickingFolder(true)
+    return createWorkspace({ path }).then((workspace) => {
       setFlowOpen(false)
       onPick(workspace.workspaceId)
+      return true
     }).catch((reason: unknown) => {
       setModalError(reason instanceof Error ? reason.message : String(reason))
+      setErrorRetryable(pickedInFlow)
       setFlowOpen(false)
       setErrorOpen(true)
+      return false
+    }).finally(() => {
+      adopting.current = false
+      setPickingFolder(false)
     })
+  }
+  useImperativeHandle(ref, () => ({
+    adopt: path => flowOpen || adopting.current ? Promise.resolve(false) : adoptDirectory(path, false),
+  }))
 
   const openDirectoryFlow = useCallback((): void => {
     onClose()
@@ -188,25 +234,23 @@ export function WorkspacePickFlow({
   const flowOwner: DirectoryFlowOwnerProps = {
     open: flowOpen,
     busy: pickingFolder,
-    onPicked: (path) => {
-      setPickingFolder(true)
-      void adoptDirectory(path).finally(() => { setPickingFolder(false) })
-    },
+    onPicked: (path) => { void adoptDirectory(path, true) },
     onCancel: () => { setFlowOpen(false) },
     onError: (message) => {
       setFlowOpen(false)
       setModalError(message)
+      setErrorRetryable(true)
       setErrorOpen(true)
     },
   }
 
-  const handleSelect = (id: string): void => {
+  const handleSelect = useCallback((id: string): void => {
     if (id === ADD_WORKSPACE) {
       openDirectoryFlow()
       return
     }
     onPick(id as WorkspaceId)
-  }
+  }, [onPick, openDirectoryFlow])
 
   return (
     <>
@@ -215,6 +259,14 @@ export function WorkspacePickFlow({
         anchor={null}
         items={items}
         {...pinAdd ? { footer: addEntries } : {}}
+        search={showSearch ? {
+          label: t('picker.search'),
+          value: query,
+          onChange: setQuery,
+          emptyMessage: t('picker.noResults'),
+          skipAutoFocusOnTouch: true,
+        } : undefined}
+        maxVisibleRows={pinAdd ? VISIBLE_WORKSPACE_ROWS : undefined}
         selectedId={selectedId}
         onSelect={handleSelect}
         onClose={onClose}
@@ -234,7 +286,9 @@ export function WorkspacePickFlow({
             <Button variant="outline" className={css.modalAction} onClick={closeModal}>{t('cancel')}</Button>
             {/* Retrying needs an occupant to serve the flow; without one the
               * button would open a flow nobody can answer or cancel. */}
-            <Button variant="primary" className={css.modalAction} disabled={!flowAvailable} onClick={openDirectoryFlow}>{t('folderError.retry')}</Button>
+            {errorRetryable && (
+              <Button variant="primary" className={css.modalAction} disabled={!flowAvailable} onClick={openDirectoryFlow}>{t('folderError.retry')}</Button>
+            )}
           </>
         )}
       >

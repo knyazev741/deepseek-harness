@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-skill-filesystem",
   "description": "Local filesystem skill provider for the DeepSeek Harness",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -32,21 +32,28 @@
   ],
   "license": "MIT",
   "peerDependencies": {
+    "@knyazevai/dsh-error": "workspace:*",
     "@knyazevai/dsh-fs": "workspace:*",
     "@knyazevai/dsh-home-paths": "workspace:*",
     "@knyazevai/dsh-skill": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~"
   },
   "dependencies": {
+    "@knyazevai/dsh-fs-exec-host": "workspace:*",
+    "@knyazevai/dsh-util-file-operations": "workspace:*",
     "chokidar": "5.0.0",
     "@deepseek-ai/schemastery": "workspace:~",
-    "yaml": "^2.4.2"
+    "yaml": "^2.4.2",
+    "zod": "4.6.6"
   },
   "devDependencies": {
     "@knyazevai/dsh-brand": "workspace:*",
+    "@knyazevai/dsh-error": "workspace:*",
+    "@knyazevai/dsh-exec-host": "workspace:*",
     "@knyazevai/dsh-fs": "workspace:*",
     "@knyazevai/dsh-home-paths": "workspace:*",
     "@knyazevai/dsh-skill": "workspace:*",
-    "@deepseek-ai/cordis": "workspace:~"
+    "@deepseek-ai/cordis": "workspace:~",
+    "@knyazevai/dsh-tool-exec-host": "workspace:*"
   }
 }

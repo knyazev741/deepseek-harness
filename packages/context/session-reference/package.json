@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-session-reference",
   "description": "Cross-session snapshot references and durable untrusted model context (ctx.sessionReferenceResolver)",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -17,6 +17,10 @@
     ".": {
       "types": "./lib/types/index.d.ts",
       "default": "./lib/index.js"
+    },
+    "./grammar": {
+      "types": "./lib/types/grammar.d.ts",
+      "default": "./lib/types/grammar.js"
     },
     "./types": {
       "types": "./lib/types/types.d.ts",
@@ -51,6 +55,7 @@
   "license": "MIT",
   "dependencies": {
     "@knyazevai/dsh-brand": "workspace:*",
+    "@knyazevai/dsh-util-crypto": "workspace:*",
     "@knyazevai/dsh-util-text-search": "workspace:*",
     "@knyazevai/dsh-util-values": "workspace:*",
     "@deepseek-ai/schemastery": "workspace:~",
@@ -64,7 +69,6 @@
     "@knyazevai/dsh-output-retention": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
-    "@knyazevai/dsh-session-projection-cache": "workspace:*",
     "@knyazevai/dsh-session-query": "workspace:*",
     "@knyazevai/dsh-session-title": "workspace:*",
     "@knyazevai/dsh-spill": "workspace:*",
@@ -74,9 +78,6 @@
   },
   "peerDependenciesMeta": {
     "@knyazevai/dsh-spill": {
-      "optional": true
-    },
-    "@knyazevai/dsh-session-projection-cache": {
       "optional": true
     }
   },
@@ -90,8 +91,10 @@
     "@knyazevai/dsh-llm": "workspace:*",
     "@knyazevai/dsh-output-retention": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*",
+    "@knyazevai/dsh-session-persistence-jsonl": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
-    "@knyazevai/dsh-session-projection-cache": "workspace:*",
     "@knyazevai/dsh-session-query": "workspace:*",
     "@knyazevai/dsh-session-query-sqlite": "workspace:*",
     "@knyazevai/dsh-session-title": "workspace:*",
@@ -99,11 +102,12 @@
     "@knyazevai/dsh-subagent": "workspace:*",
     "@knyazevai/dsh-spill-local": "workspace:*",
     "@knyazevai/dsh-system-prompt": "workspace:*",
-    "@knyazevai/dsh-tool-executor-native": "workspace:*",
+    "@knyazevai/dsh-tool-registry-native": "workspace:*",
     "@knyazevai/dsh-tool-fs": "workspace:*",
     "@knyazevai/dsh-tool-testkit": "workspace:*",
     "@knyazevai/dsh-tools": "workspace:*",
     "@knyazevai/dsh-typert-protocol": "workspace:*",
-    "@knyazevai/dsh-working-directory": "workspace:*"
+    "@knyazevai/dsh-working-directory": "workspace:*",
+    "@knyazevai/dsh-agent-loop-testkit": "workspace:*"
   }
 }

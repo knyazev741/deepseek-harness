@@ -1,6 +1,6 @@
 /** Decorative occupant for the task-manager sidebar entry. */
-import { IconClockOutlineRegular } from '@knyazevai/dsh-client-ui-primitives'
-import type { PropsRuntime } from '@knyazevai/dsh-client-ui-slots'
+import { IconClockOutlineRegular } from '@knyazevai/dsh-client-ui-primitives/client'
+import type { PropsRuntime } from '@knyazevai/dsh-client-ui-slots/client'
 import type {} from '@knyazevai/dsh-client-ui-sidebar/client'
 
 /**

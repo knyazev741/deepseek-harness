@@ -1,9 +1,9 @@
 /** Slot-owned tab information derived from framework-bound store and navigation hooks. */
 import type { ShortcutCatalogEntry } from '@knyazevai/dsh-client-shortcuts/client'
 import { useMemo } from 'react'
-import { findTabPane } from '@knyazevai/dsh-client-ui-dockkit'
-import type { TabId } from '@knyazevai/dsh-client-ui-dockkit'
-import type { KeyedSnapshotSelectorHook, PropsStore, SlotHookFactory } from '@knyazevai/dsh-client-ui-slots'
+import { findTabPane } from '@knyazevai/dsh-client-ui-dockkit/client'
+import type { TabId } from '@knyazevai/dsh-client-ui-dockkit/client'
+import type { KeyedSnapshotSelectorHook, PropsStore, SlotHookFactory } from '@knyazevai/dsh-client-ui-slots/client'
 import type { SidebarRightTabActions, SidebarRightTabNavigation, UseSidebarRightTabInfo } from './contract/slots.ts'
 import type { createSidebarRightStore } from './stores.ts'
 

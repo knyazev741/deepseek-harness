@@ -1,7 +1,7 @@
 /** Masked credential presentation with a per-value reveal control in interactive text. */
 import { useState } from 'react'
 import type { UserTextNodeProps } from '@knyazevai/dsh-client-ui-conversation/client'
-import type { PropsLocale } from '@knyazevai/dsh-client-ui-slots'
+import type { PropsLocale } from '@knyazevai/dsh-client-ui-slots/client'
 import type { NS } from './locales.ts'
 import { MASK } from './credential-masks.ts'
 import css from './SecretText.module.css'

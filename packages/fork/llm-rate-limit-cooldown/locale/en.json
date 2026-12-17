@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Rate-limit cooldown",
+    "description": "Retries a rate-limited request after a cooldown once the retry budget is exhausted."
+  }
+}

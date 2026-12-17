@@ -6,23 +6,23 @@
   en: 28d4c2d7da24269f
   zh: d723b807815401d7
 /package-surface-rules/a-plugin-package-exports-what-the-loader-loads:
-  en: 44a06f50e751f06b
-  zh: 339dea7be403fd0b
+  en: 98a668d09dcef95b
+  zh: 5c537939c5d475df
 /package-surface-rules/two-package-shapes-and-both-are-dynamic-plugin-packages:
-  en: bf79c6acf35c90a5
-  zh: 9f2ce6c7f6493b17
+  en: a9edb2e03c43c4c6
+  zh: f1a90f9c02f06eee
 /package-surface-rules/package-json-exports-uses-the-standard-key-set:
-  en: 37d7728d42231610
-  zh: ba27dd3935f50572
+  en: ff100b5e3c2c9a4e
+  zh: 031bce4c80fc02ef
 /package-surface-rules/dependency-declarations-and-version-consistency-are-enforced-by-the-dependency-scan:
   en: e68bfcde70f845b4
   zh: 73e5c4fb067c4fa1
 /package-surface-rules/internal-dependency-syntax-follows-the-package-family:
-  en: 11ccf9139ea16124
-  zh: 80b8b14566891896
+  en: 7097fe0120b64507
+  zh: 1b191dd56e1af5fd
 /package-surface-rules/a-new-resolve-hook-is-refused-outright:
-  en: b420ae3e228432d5
-  zh: 0c49c4a9c3a5262c
+  en: 50076d3d08962afe
+  zh: c6dcfcb455ab0580
 /package-surface-rules/package-modules-do-not-await-at-module-scope:
   en: 29a58b3f804be042
   zh: 8a83a21366dac897

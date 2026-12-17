@@ -11,8 +11,11 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
 import type { PatchOptions } from '@deepseek-ai/cordis-plugin-include'
 import { boot, loadOverlayPatches } from '@knyazevai/dsh-app-boot'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
+import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import SystemPrompt from '@knyazevai/dsh-system-prompt'
 import ToolRuntime from '@knyazevai/dsh-tools'
+import { NativeToolRegistry } from '@knyazevai/dsh-tools/pipeline'
 import * as McpClient from '@knyazevai/dsh-mcp-client/src/index.ts'
 
 interface ExampleContract {
@@ -74,7 +77,7 @@ function insertedRow(patches: PatchOptions[]): InsertedRow {
 
 async function waitForTool(ctx: Context, name: string): Promise<void> {
   const deadline = Date.now() + 10_000
-  while (!ctx.tools.schemas().some(schema => schema.name === name)) {
+  while (!ctx.tools.getAll().some(tool => tool.name === name)) {
     if (Date.now() >= deadline) throw new Error(`timed out waiting for ${name}`)
     await new Promise(resolveWait => setTimeout(resolveWait, 25))
   }
@@ -122,8 +125,14 @@ describe('third-party memory MCP example overlays', () => {
       [...patches, fixturePatch],
       (ctx) => {
         liveContexts.add(ctx)
+        ctx.loader.builtins['memory-test-session-data'] = PersistedSessionDataService
+        ctx.loader.builtins['memory-test-session-projection'] = SessionProjectionRegistry
         ctx.loader.builtins['memory-test-system-prompt'] = SystemPrompt
         ctx.loader.builtins['memory-test-tools'] = ToolRuntime
+        ctx.loader.builtins['memory-test-tool-registry'] = {
+          name: 'memory-test-tool-registry', inject: ['tools'],
+          apply: (scope: Context) => { scope.tools.setRoot(new NativeToolRegistry()) },
+        }
         ctx.loader.builtins['memory-test-mcp-client'] = McpClient
       },
     )

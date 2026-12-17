@@ -1,0 +1,37 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/experimental/client-ui-connectors/README.md
+/:
+  en: 53fcef4106f14e35
+  zh: 0018d05f662cdb2d
+/knyazevai-dsh-client-ui-connectors:
+  en: ef4056bdc4e0a73f
+  zh: 27de068e543a8eff
+/knyazevai-dsh-client-ui-connectors/summary:
+  en: a5bd2d2ad6a73f38
+  zh: e72eb7f9c353ef11
+/knyazevai-dsh-client-ui-connectors/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: b00dddf4c88f0a45
+/knyazevai-dsh-client-ui-connectors/use-this-package:
+  en: a49c1c93683af552
+  zh: 3bcb2cd7944cb36a
+/knyazevai-dsh-client-ui-connectors/understand-the-implementation:
+  en: 73832df10f0e985f
+  zh: 7a7e5bc446cf9c41
+/knyazevai-dsh-client-ui-connectors/further-exploration:
+  en: 1f3f4e418f936c67
+  zh: e91e9fda9ca13e9f
+/knyazevai-dsh-client-ui-connectors/model-experience:
+  en: cf4997ce93ad72b4
+  zh: 050c36cebd5b16fd
+/knyazevai-dsh-client-ui-connectors/model-experience/kv-cache-effect:
+  en: d13fb01f37d6b933
+  zh: 26f0b67e1572ad32
+/knyazevai-dsh-client-ui-connectors/known-limitations-and-deferred-work:
+  en: 07aa9be33d36dc9a
+  zh: 667dcb220f2197b7
+/knyazevai-dsh-client-ui-connectors/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 8ec3e73528ddb1a6

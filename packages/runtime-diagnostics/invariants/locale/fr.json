@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Runtime invariants",
+    "description": "Enregistre des contrôles d’invariants d’exécution détenus par les paquets."
+  }
+}

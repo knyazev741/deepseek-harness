@@ -2,8 +2,11 @@
 
 import { expect, it, onTestFinished } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
+import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import SystemPrompt from '@knyazevai/dsh-system-prompt'
 import Tools from '@knyazevai/dsh-tools'
+import { NativeToolRegistry } from '@knyazevai/dsh-tools/pipeline'
 import { McpClientHost, type ConfigInput } from '@knyazevai/dsh-mcp-client'
 import { authorize, oauthWorld } from './oauth-fixture.ts'
 import { startHttpMcpFixture } from './http-fixture.ts'
@@ -11,8 +14,11 @@ import { startHttpMcpFixture } from './http-fixture.ts'
 async function hosted() {
   const ctx = new Context()
   onTestFinished(async () => { await ctx.fiber.dispose() })
+  await ctx.plugin(PersistedSessionDataService)
+  await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(Tools)
+  ctx.tools.setRoot(new NativeToolRegistry())
   const entry = ctx.plugin(McpClientHost)
   await entry
   const server = await startHttpMcpFixture()

@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-tool-fs",
   "description": "Model-facing filesystem tools (read, write, edit) over the DeepSeek Harness filesystem seam (ctx.fs)",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -37,7 +37,8 @@
     "@deepseek-ai/schemastery": "workspace:~",
     "@knyazevai/dsh-util-code-language": "workspace:*",
     "@knyazevai/dsh-fs-patch": "workspace:*",
-    "@knyazevai/dsh-util-values": "workspace:*"
+    "@knyazevai/dsh-util-values": "workspace:*",
+    "@knyazevai/dsh-fs-exec-host": "workspace:*"
   },
   "peerDependencies": {
     "@knyazevai/dsh-attachment": "workspace:*",
@@ -47,6 +48,7 @@
     "@knyazevai/dsh-sandbox": "workspace:*",
     "@knyazevai/dsh-sandbox-policy": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-system-prompt": "workspace:*",
     "@knyazevai/dsh-tools": "workspace:*",
     "@knyazevai/dsh-user-approval": "workspace:*",
@@ -60,7 +62,6 @@
     "@knyazevai/dsh-attachment": "workspace:*",
     "@knyazevai/dsh-error": "workspace:*",
     "@knyazevai/dsh-fs": "workspace:*",
-    "@knyazevai/dsh-fs-local": "workspace:*",
     "@knyazevai/dsh-fs-observation-policy": "workspace:*",
     "@knyazevai/dsh-llm": "workspace:*",
     "@knyazevai/dsh-llm-deepseek": "workspace:*",
@@ -68,9 +69,10 @@
     "@knyazevai/dsh-sandbox": "workspace:*",
     "@knyazevai/dsh-sandbox-policy": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-system-prompt": "workspace:*",
-    "@knyazevai/dsh-tool-executor-native": "workspace:*",
-    "@knyazevai/dsh-tool-executor-ptc": "workspace:*",
+    "@knyazevai/dsh-tool-registry-native": "workspace:*",
+    "@knyazevai/dsh-tool-registry-ptc": "workspace:*",
     "@knyazevai/dsh-tool-testkit": "workspace:*",
     "@knyazevai/dsh-tools": "workspace:*",
     "@knyazevai/dsh-user-approval": "workspace:*",
@@ -80,6 +82,9 @@
     "@knyazevai/dsh-ptc-runtime": "workspace:*",
     "@knyazevai/dsh-fs-sandbox": "workspace:*",
     "@knyazevai/dsh-working-directory": "workspace:*",
-    "@knyazevai/dsh-deepseek-auth": "workspace:*"
+    "@knyazevai/dsh-deepseek-auth": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*",
+    "@knyazevai/dsh-exec-host": "workspace:*",
+    "@knyazevai/dsh-fs-local": "workspace:*"
   }
 }

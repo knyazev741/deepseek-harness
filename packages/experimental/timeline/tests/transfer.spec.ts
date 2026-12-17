@@ -1,4 +1,5 @@
-import { pluginRecordOf, SessionId } from '@knyazevai/dsh-session'
+import { SessionId } from '@knyazevai/dsh-session'
+import { pluginRecordOf } from '@knyazevai/dsh-session-store'
 import { executeTool } from './execute-tool.ts'
 import { cp, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

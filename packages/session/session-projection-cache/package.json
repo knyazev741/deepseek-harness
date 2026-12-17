@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-session-projection-cache",
   "description": "Persisted projection cache (ctx.sessionProjectionCache): durable per-session checkpoint records on the session_projcache storage domain (per-record layout), throttled write-behind, and the cached listing read",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -39,14 +39,20 @@
   "peerDependencies": {
     "@deepseek-ai/cordis": "workspace:~",
     "@knyazevai/dsh-session": "workspace:*",
-    "@knyazevai/dsh-session-projection": "workspace:*",
+    "@knyazevai/dsh-session-data": "workspace:*",
     "@knyazevai/dsh-storage-domain": "workspace:*"
   },
   "devDependencies": {
-    "@knyazevai/dsh-brand": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~",
+    "@knyazevai/dsh-agent-loop-testkit": "workspace:*",
+    "@knyazevai/dsh-brand": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-data": "workspace:*",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*",
+    "@knyazevai/dsh-session-persistence": "workspace:*",
+    "@knyazevai/dsh-session-persistence-jsonl": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-storage": "workspace:*",
     "@knyazevai/dsh-storage-domain": "workspace:*",
     "@knyazevai/dsh-storage-json": "workspace:*"

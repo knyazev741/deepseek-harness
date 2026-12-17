@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Rate-limit cooldown",
+    "description": "Wiederholt eine ratenbegrenzte Anfrage nach einer Abkühlphase, wenn das Wiederholungsbudget erschöpft ist."
+  }
+}

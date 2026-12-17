@@ -2,7 +2,7 @@
 
 import { z } from 'zod'
 import type { SessionEvent } from '@knyazevai/dsh-session'
-import { pluginRecordOf } from '@knyazevai/dsh-session'
+import { pluginRecordOf } from '@knyazevai/dsh-session-store'
 import type { ProjectionDefinition } from '@knyazevai/dsh-session-projection'
 import type { ForkSessionSource } from './types.ts'
 

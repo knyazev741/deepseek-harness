@@ -13,7 +13,8 @@ import {
   type CompactionTrigger,
   type ManualCompactAgentContext,
 } from '@knyazevai/dsh-compaction'
-import { Session, type SessionId, SessionSeq } from '@knyazevai/dsh-session'
+import { type SessionId, SessionSeq } from '@knyazevai/dsh-session'
+import { createUnpublishedSession, MemorySessionDataService } from '@knyazevai/dsh-agent-loop-testkit'
 import * as commandCompact from '@knyazevai/dsh-command-compact'
 
 const COMPACTION_ID = brandString<CompactionId>('command-compact-test')
@@ -93,10 +94,11 @@ interface Harness {
 
 async function harness(): Promise<Harness> {
   const ctx = new Context()
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(CommandRuntime)
   const compact = new StubCompactionEngine(ctx)
   const plugin = await ctx.plugin(commandCompact)
-  const session = Session.create(brandString<SessionId>('command-compact'))
+  const session = await createUnpublishedSession(ctx, { id: brandString<SessionId>('command-compact') })
   const agent = {
     session,
     status: 'idle',

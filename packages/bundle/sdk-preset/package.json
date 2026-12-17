@@ -1,0 +1,100 @@
+{
+  "name": "@knyazevai/dsh-sdk-preset",
+  "description": "The dsh SDK preset profile bundle: the Web agent presets over the SDK application",
+  "version": "0.3.0-rc.3",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/deepseek-ai/deepseek-harness.git",
+    "directory": "packages/bundle/sdk-preset"
+  },
+  "type": "module",
+  "main": "lib/index.js",
+  "types": "lib/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/types/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./presets/*.patch.yml": "./presets/*.patch.yml",
+    "./src/*": "./src/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/index.js",
+    "cordis.patch.yml",
+    "presets/standard.patch.yml",
+    "presets/chat.patch.yml",
+    "presets/ptc.patch.yml",
+    "presets/minimal.patch.yml",
+    "presets/cordis.patch.yml",
+    "lib/types/**/*.d.ts",
+    "lib/types/**/*.d.ts.map",
+    "lib/**/*.js.map",
+    "src"
+  ],
+  "license": "MIT",
+  "dsh": {
+    "bundle": {
+      "patch": [
+        "./cordis.patch.yml",
+        "./presets/standard.patch.yml",
+        "./presets/chat.patch.yml",
+        "./presets/ptc.patch.yml",
+        "./presets/minimal.patch.yml",
+        "./presets/cordis.patch.yml"
+      ]
+    }
+  },
+  "dependencies": {
+    "@knyazevai/dsh-agent-instructions": "workspace:*",
+    "@knyazevai/dsh-agent-preset": "workspace:*",
+    "@knyazevai/dsh-command-compact": "workspace:*",
+    "@knyazevai/dsh-command-goal": "workspace:*",
+    "@knyazevai/dsh-compaction-basic": "workspace:*",
+    "@knyazevai/dsh-compaction-tool-result-pruner": "workspace:*",
+    "@knyazevai/dsh-latest-reminder": "workspace:*",
+    "@knyazevai/dsh-persona": "workspace:*",
+    "@knyazevai/dsh-plan-mode": "workspace:*",
+    "@knyazevai/dsh-plugin-manager": "workspace:*",
+    "@knyazevai/dsh-plugin-market": "workspace:*",
+    "@knyazevai/dsh-progress-updates": "workspace:*",
+    "@knyazevai/dsh-skill-filesystem": "workspace:*",
+    "@knyazevai/dsh-terminal": "workspace:*",
+    "@knyazevai/dsh-terminal-bash": "workspace:*",
+    "@knyazevai/dsh-time-context": "workspace:*",
+    "@knyazevai/dsh-tool-ask-user": "workspace:*",
+    "@knyazevai/dsh-tool-bash": "workspace:*",
+    "@knyazevai/dsh-tool-bash-persistent": "workspace:*",
+    "@knyazevai/dsh-tool-cordis": "workspace:*",
+    "@knyazevai/dsh-tool-document": "workspace:*",
+    "@knyazevai/dsh-tool-fs": "workspace:*",
+    "@knyazevai/dsh-tool-fs-search": "workspace:*",
+    "@knyazevai/dsh-tool-goal": "workspace:*",
+    "@knyazevai/dsh-tool-jobs": "workspace:*",
+    "@knyazevai/dsh-tool-present": "workspace:*",
+    "@knyazevai/dsh-tool-pwsh": "workspace:*",
+    "@knyazevai/dsh-tool-pwsh-persistent": "workspace:*",
+    "@knyazevai/dsh-tool-registry-native": "workspace:*",
+    "@knyazevai/dsh-tool-registry-ptc": "workspace:*",
+    "@knyazevai/dsh-tool-schedule": "workspace:*",
+    "@knyazevai/dsh-tool-skill": "workspace:*",
+    "@knyazevai/dsh-tool-subagent": "workspace:*",
+    "@knyazevai/dsh-tool-subagent-control": "workspace:*",
+    "@knyazevai/dsh-tool-todo": "workspace:*",
+    "@knyazevai/dsh-tool-web": "workspace:*",
+    "@knyazevai/dsh-tool-workflow": "workspace:*",
+    "@knyazevai/dsh-workflow-ptc": "workspace:*",
+    "@knyazevai/dsh-working-directory-context": "workspace:*"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "workspace:~"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis-plugin-include": "workspace:~",
+    "@deepseek-ai/cordis": "workspace:~"
+  }
+}

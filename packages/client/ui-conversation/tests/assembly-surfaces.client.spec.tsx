@@ -9,7 +9,7 @@ import { act, cleanup, fireEvent, waitFor, within } from '@testing-library/react
 import { useState } from 'react'
 import { LocaleRuntime } from '@knyazevai/dsh-client-locale/client'
 import type { ISession } from '@knyazevai/dsh-api-session-controller/client'
-import type { PropsRenderSlots } from '@knyazevai/dsh-client-ui-slots'
+import type { PropsRenderSlots } from '@knyazevai/dsh-client-ui-slots/client'
 import {
   RemoteError, SlotTestRuntime, usePinnedBrowserLanguages, stubConfigForm,
 } from '@knyazevai/dsh-client-test-runtime'

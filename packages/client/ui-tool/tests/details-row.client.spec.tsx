@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ToolResultNode } from '@knyazevai/dsh-client-ui-chat/client'
-import { IconUsersOutlineRegular } from '@knyazevai/dsh-client-ui-primitives'
+import { IconAgentsOutlineRegular, IconChecklistOutlineRegular, IconTerminalOutlineRegular } from '@knyazevai/dsh-client-ui-primitives/client'
 import { makeTranslate } from '@knyazevai/dsh-client-test-runtime'
 import { en } from '@knyazevai/dsh-client-ui-conversation/src/client/locales.ts'
 import { en as commonEn } from '@knyazevai/dsh-client-locale/src/locales/en.ts'
@@ -153,6 +153,22 @@ describe('todosDetail', () => {
 })
 
 describe('DetailsRow', () => {
+  it('expands a Session message acceptance receipt and retains Inspect', () => {
+    const inspect = vi.fn()
+    const args = JSON.stringify({ session_id: 'session-recipient', message: 'Please review the result.' })
+    const block = result('session_send_message', { message_id: 'accepted-message' }, args)
+    render(<DetailsRow {...{ useDisclosure, toolName: 'session_send_message', block, inspect, t } as Parameters<typeof DetailsRow>[0]} />)
+    const header = screen.getByRole('button', { expanded: false })
+    expect(header.textContent).toContain('Send message')
+    expect(header.textContent).toContain('session-recipient · Accepted')
+    expect(screen.queryByText('accepted-message')).toBeNull()
+    fireEvent.keyDown(header, { key: 'Enter' })
+    expect(screen.getByText('accepted-message')).toBeTruthy()
+    expect(screen.getByText('Please review the result.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect' }))
+    expect(inspect).toHaveBeenCalledOnce()
+  })
+
   it('shows the full agent description above its name without a disclosure', () => {
     const description = 'Verify every construction bound. '.repeat(20)
     const block = { ...result('list_agents', null), content: [{ type: 'text' as const, text: `reviewer/checker [running] — ${description}` }] }
@@ -174,6 +190,7 @@ describe('DetailsRow', () => {
     expect(screen.getByText('Rounds')).toBeTruthy()
     expect(screen.getByText('2 / 8')).toBeTruthy()
     expect(screen.queryByText('Output')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Inspect' }).closest('[data-inspect-scope]')).not.toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Inspect' }))
     expect(inspect).toHaveBeenCalledOnce()
   })
@@ -182,18 +199,32 @@ describe('DetailsRow', () => {
     ['subagent', 'Create subagent'],
     ['subagent_fork', 'Fork subagent'],
     ['list_subagent_models', 'List models'],
-  ])('%s uses the two-person icon and its own title', (name, title) => {
+    ['session_send_message', 'Send message'],
+  ])('%s uses the dual-bot agents icon and its own title', (name, title) => {
     const inspect = vi.fn()
-    const expectedIcon = render(<IconUsersOutlineRegular size={14} />).container.querySelector('svg')!.outerHTML
+    const expectedIcon = render(<IconAgentsOutlineRegular size={14} />).container.querySelector('svg')!.outerHTML
     const props = { useDisclosure, toolName: name, block: result(name, { timedOut: true }), inspect, t } as Parameters<typeof DetailsRow>[0]
     const view = render(<DetailsRow {...props} />)
     expect(screen.getByText(title)).toBeTruthy()
     expect(view.container.querySelector('svg')?.outerHTML).toBe(expectedIcon)
   })
 
+  it.each(['job_list', 'job_output', 'job_kill'] as const)('%s uses the framed terminal icon while team_task_list keeps the checklist', (name) => {
+    const expectedJobIcon = render(<IconTerminalOutlineRegular size={14} />).container.querySelector('svg')!.outerHTML
+    const jobProps = { useDisclosure, toolName: name, block: result(name, {}), t } as Parameters<typeof DetailsRow>[0]
+    const jobView = render(<DetailsRow {...jobProps} />)
+    expect(jobView.container.querySelector('svg')?.outerHTML).toBe(expectedJobIcon)
+    jobView.unmount()
+
+    const expectedTaskIcon = render(<IconChecklistOutlineRegular />).container.querySelector('svg')!.outerHTML
+    const taskProps = { useDisclosure, toolName: 'team_task_list', block: result('team_task_list', {}), t } as Parameters<typeof DetailsRow>[0]
+    const taskView = render(<DetailsRow {...taskProps} />)
+    expect(taskView.container.querySelector('svg')?.outerHTML).toBe(expectedTaskIcon)
+  })
+
   it.each([[false, 'Wait ended'], [true, 'Wait timed out']] as const)('shows one settled wait label with the team icon (%s)', (timedOut, label) => {
     const inspect = vi.fn()
-    const expectedIcon = render(<IconUsersOutlineRegular size={14} />).container.querySelector('svg')!.outerHTML
+    const expectedIcon = render(<IconAgentsOutlineRegular size={14} />).container.querySelector('svg')!.outerHTML
     const view = render(<DetailsRow {...{ useDisclosure, toolName: 'wait_agent', block: result('wait_agent', { timedOut }), inspect, t } as Parameters<typeof DetailsRow>[0]} />)
     const header = screen.getByRole('button', { expanded: false })
     expect(header.textContent).toBe(label)
@@ -233,9 +264,10 @@ describe('DetailsRow', () => {
       for (const dispose of callback()) dispose()
     })
     detailsToolview.apply({ slots: { inject, register } } as never)
-    expect(register.mock.calls).toHaveLength(41)
+    expect(register.mock.calls).toHaveLength(42)
     const specs = register.mock.calls.map(([spec]) => spec)
     expect(specs).toContainEqual({ name: 'tool.call.toolview', key: 'subagent_fork', locale: 'conversation' })
+    expect(specs).toContainEqual({ name: 'tool.call.toolview', key: 'session_send_message', locale: 'conversation' })
     expect(specs).toContainEqual({ name: 'tool.call.toolview', key: 'cordis_inspect', locale: 'conversation' })
     expect(specs).toContainEqual({ name: 'tool.call.toolview', key: 'cordis_inspect_query', locale: 'conversation' })
     for (const key of ['schedule_create', 'schedule_list', 'schedule_view', 'schedule_edit', 'schedule_update', 'schedule_delete']) {

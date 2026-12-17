@@ -1,5 +1,5 @@
 // The Host's native-onboarding setting must reach the assembled browser before its dialogs register.
-import { readFile } from 'node:fs/promises'
+import { credentialKeyId, credentialKeyScope } from '@knyazevai/dsh-credentials'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, type Browser, type Page } from 'playwright'
@@ -41,8 +41,13 @@ describe.skipIf(MODE === 'record').each([false, true])('web e2e: native credenti
 
   it('keeps the notice and Models settings without another credential dialog or credential write', async () => {
     onTestFailed(() => saveFailureShot(page, 'web-e2e-onboarding-native'))
-    const credentialPath = join(scaffold.harnessHome, '.credentials.yaml')
-    const credentials = await readFile(credentialPath, 'utf8')
+    const credentialWrites: string[] = []
+    scaffold.ctx.on('credentials/reference-updated', (ref) => { credentialWrites.push(ref) })
+    scaffold.ctx.on('credentials/record-updated', (key) => {
+      // Signing in and recognizing this browser update Token's device journal.
+      if (credentialKeyScope(key) === 'host-authentication-token' && credentialKeyId(key).startsWith('device-credentials-')) return
+      credentialWrites.push(key)
+    })
     await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
     const welcome = page.getByRole('dialog', { name: WELCOME_NOTICE_COPY.zh.title })
     if (!desktop) {
@@ -90,15 +95,16 @@ describe.skipIf(MODE === 'record').each([false, true])('web e2e: native credenti
       const settings = page.getByRole('dialog', { name: '设置', exact: true })
       await settings.getByRole('button', { name: '模型', exact: true }).click()
       await settings.getByLabel('API 密钥', { exact: true }).waitFor()
+      expect(await settings.getByRole('button', { name: '远程连接', exact: true }).count()).toBe(desktop ? 0 : 1)
       expect(await page.getByRole('dialog', { name: '添加一个 API Key 开始使用' }).count()).toBe(0)
       expect(await welcome.count()).toBe(0)
-      expect(await readFile(credentialPath, 'utf8')).toBe(credentials)
+      expect(credentialWrites).toEqual([])
       const aria = await captureStableAria(page, '[role="dialog"]', scaffold.workspaceCwd)
-      await compareOrRefreshGolden(join(SNAPSHOT_DIR, 'models.expected.md'), aria, MODE)
+      await compareOrRefreshGolden(join(SNAPSHOT_DIR, desktop ? 'models-desktop.expected.md' : 'models.expected.md'), aria, MODE)
       await page.keyboard.press('Escape')
     }
     expect(tripwire.warnings).toEqual([])
     expect(tripwire.pageErrors).toEqual([])
-    await assertFixtureInventory(SNAPSHOT_DIR, ['models.expected.md', 'signed-out-menu.expected.md'])
+    await assertFixtureInventory(SNAPSHOT_DIR, ['models-desktop.expected.md', 'models.expected.md', 'signed-out-menu.expected.md'])
   })
 })

@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-api-remotes",
   "description": "Remote BFF assembly for application-selected Host capabilities",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -64,6 +64,7 @@
   },
   "devDependencies": {
     "@knyazevai/dsh-agent": "workspace:*",
+    "@knyazevai/dsh-agent-loop-testkit": "workspace:*",
     "@knyazevai/dsh-agent-preset-registry": "workspace:*",
     "@knyazevai/dsh-api-gateway": "workspace:*",
     "@knyazevai/dsh-api-job-controller": "workspace:*",
@@ -85,6 +86,7 @@
     "@knyazevai/dsh-schedule": "workspace:*",
     "@knyazevai/dsh-scope": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-session-reference": "workspace:*",
     "@knyazevai/dsh-settings": "workspace:*",
     "@knyazevai/dsh-subagent": "workspace:*",
@@ -107,6 +109,8 @@
     "@knyazevai/dsh-agent-team": "workspace:*",
     "@knyazevai/dsh-client-ui-trajectory": "workspace:*",
     "@knyazevai/dsh-web": "workspace:*",
-    "@knyazevai/dsh-fork-workspace-session-state": "workspace:*"
+    "@knyazevai/dsh-fork-workspace-session-state": "workspace:*",
+    "@knyazevai/dsh-action-cards": "workspace:*",
+    "@knyazevai/dsh-plugin-recommendations": "workspace:*"
   }
 }

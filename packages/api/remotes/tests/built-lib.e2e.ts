@@ -22,6 +22,7 @@ const requiredArtifacts = [
   'packages/fork/workspace-session-state/lib/typert.remote-client.js',
   'packages/core/agent/lib/index.js',
   'packages/core/session/lib/index.js',
+  'packages/core/session-store/lib/index.js',
   'packages/util/brand/lib/index.js',
   'packages/goal/goal/lib/index.js',
   'packages/goal/goal/lib/typert.host.js',
@@ -31,6 +32,7 @@ const requiredArtifacts = [
   'packages/typert/registry/lib/client.browser.js',
   'packages/typert/registry/lib/index.js',
   'packages/session/session-projection/lib/index.js',
+  'packages/test-support/agent-loop-testkit/lib/index.js',
 ].every(path => existsSync(artifact(path)))
 
 describe.skipIf(!requiredArtifacts)('Goal Remote built LIB chain', () => {
@@ -49,8 +51,9 @@ describe.skipIf(!requiredArtifacts)('Goal Remote built LIB chain', () => {
       registryClient: 'packages/typert/registry/lib/client.browser.js',
       registryHost: 'packages/typert/registry/lib/index.js',
       remotesClient: 'packages/api/remotes/lib/client.js',
-      session: 'packages/core/session/lib/index.js',
+      session: 'packages/core/session-store/lib/index.js',
       sessionProjections: 'packages/session/session-projection/lib/index.js',
+      agentLoopTestkit: 'packages/test-support/agent-loop-testkit/lib/index.js',
     }).map(([key, path]) => [key, artifactUrl(path)]))
     const script = `
       import { createServer } from 'node:http'
@@ -67,12 +70,13 @@ describe.skipIf(!requiredArtifacts)('Goal Remote built LIB chain', () => {
       const { default: SessionProjectionRegistry } = await import(urls.sessionProjections)
       const { TYPERT } = await import(urls.goalTypert)
       const { default: TypertRegistry } = await import(urls.registryHost)
-      const { Session } = await import(urls.session)
+      const { createUnpublishedSession, MemorySessionDataService, registerTestAgent } = await import(urls.agentLoopTestkit)
       const { brandString } = await import(urls.brand)
 
       const routes = []
       const credentialRecords = new Map()
       const host = new Context()
+      await host.plugin(MemorySessionDataService)
       host.provide('webServer', {
         register(route) {
           routes.push(route)
@@ -99,8 +103,8 @@ describe.skipIf(!requiredArtifacts)('Goal Remote built LIB chain', () => {
       await host.plugin(GoalService)
       host.typert.register(TYPERT)
 
-      const makeAgent = rawId => {
-        const session = new Session(brandString(rawId))
+      const makeAgent = async rawId => {
+        const session = await createUnpublishedSession(host, { id: brandString(rawId) })
         return {
           id: session.id,
           options: {},
@@ -118,10 +122,10 @@ describe.skipIf(!requiredArtifacts)('Goal Remote built LIB chain', () => {
           whenIdle() { return Promise.resolve() },
         }
       }
-      const rootAgent = makeAgent('built-root-agent')
-      const scopedAgent = makeAgent('built-scoped-agent')
-      host.agents.register(rootAgent)
-      host.agents.register(scopedAgent)
+      const rootAgent = await makeAgent('built-root-agent')
+      const scopedAgent = await makeAgent('built-scoped-agent')
+      await registerTestAgent(host, rootAgent)
+      await registerTestAgent(host, scopedAgent)
 
       const apiRoutes = routes.filter(route => route.path === '/api')
       if (apiRoutes.length !== 1) {

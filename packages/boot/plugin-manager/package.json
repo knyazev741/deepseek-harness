@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-plugin-manager",
   "description": "Current-profile plugin and bundle management shared by dsh CLI, Web and agent tools",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -21,6 +21,14 @@
     "./types": {
       "types": "./lib/types/types.d.ts",
       "default": "./lib/types/types.js"
+    },
+    "./catalog": {
+      "types": "./lib/types/catalog.d.ts",
+      "default": "./lib/types/catalog.js"
+    },
+    "./grammar": {
+      "types": "./lib/types/grammar.d.ts",
+      "default": "./lib/types/grammar.js"
     },
     "./registry": {
       "types": "./lib/types/registry.d.ts",
@@ -85,6 +93,7 @@
     "@deepseek-ai/cordis": "workspace:~",
     "@deepseek-ai/cordis-plugin-loader": "workspace:~",
     "@knyazevai/dsh-host-plugin-inventory": "workspace:*",
+    "@knyazevai/dsh-llm": "workspace:*",
     "@knyazevai/dsh-subprocess": "workspace:*",
     "@knyazevai/dsh-typert-protocol": "workspace:*",
     "@knyazevai/dsh-tools": "workspace:*",
@@ -106,12 +115,14 @@
     "chokidar": "^4.0.3",
     "@types/semver": "^7.8.0",
     "@knyazevai/dsh-package-manifest": "workspace:*",
+    "@knyazevai/dsh-agent-loop-testkit": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~",
     "@deepseek-ai/cordis-plugin-loader": "workspace:~",
     "@knyazevai/dsh-host-plugin-inventory": "workspace:*",
+    "@knyazevai/dsh-llm": "workspace:*",
     "@knyazevai/dsh-subprocess": "workspace:*",
     "@knyazevai/dsh-typert-protocol": "workspace:*",
-    "@knyazevai/dsh-tool-executor-native": "workspace:*",
+    "@knyazevai/dsh-tool-registry-native": "workspace:*",
     "@knyazevai/dsh-tool-testkit": "workspace:*",
     "@knyazevai/dsh-tools": "workspace:*",
     "@knyazevai/dsh-error": "workspace:*",
@@ -122,10 +133,12 @@
     "@knyazevai/dsh-sandbox-policy": "workspace:*",
     "@knyazevai/dsh-agent": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
+    "@knyazevai/dsh-session-store": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
     "@knyazevai/dsh-sandbox": "workspace:*",
     "@knyazevai/dsh-user-approval": "workspace:*",
     "@knyazevai/dsh-client-connection": "workspace:*",
-    "@types/hosted-git-info": "^3.0.5"
+    "@types/hosted-git-info": "^3.0.5",
+    "@knyazevai/dsh-session-data-persisted": "workspace:*"
   }
 }

@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react'
 import type { TerminalCloseFailure } from '@knyazevai/dsh-api-terminal-controller/client'
 import type { WebTerminalId } from '@knyazevai/dsh-api-terminal-controller/types'
-import type { HostObservable, InjectFace, PropsLocale, PropsRuntime } from '@knyazevai/dsh-client-ui-slots'
+import type { HostObservable, InjectFace, PropsLocale, PropsRuntime } from '@knyazevai/dsh-client-ui-slots/client'
 import type {} from '@knyazevai/dsh-client-ui-layout/client'
 import type {} from './locales.ts'
 import css from './TerminalCleanup.module.css'

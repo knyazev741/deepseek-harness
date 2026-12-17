@@ -3,12 +3,15 @@ import { Context } from '@deepseek-ai/cordis'
 import { createUserMessage, type ToolCallId, createMessage, createToolResultMessage } from '@knyazevai/dsh-llm'
 import { brandString } from '@knyazevai/dsh-brand'
 import type { ContextFormed } from '@knyazevai/dsh-llm'
-import SessionStore, {
+import {
   SESSION_FORMAT_VERSION,
   type SessionId,
   SessionSeq,
 } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
+import { createLiveSession } from '@knyazevai/dsh-agent-loop-testkit'
 import type { SessionEvent, SessionHeader } from '@knyazevai/dsh-session'
 import {
   buildSessionEventRecords,
@@ -289,9 +292,10 @@ describe('session-query document and filter helpers', () => {
   it('exposes the scan path on the combined query service', async () => {
     const ctx = new Context()
     await ctx.plugin(SessionStore)
+    await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(TestSessionQueryEngine)
-    const session = ctx.sessions.create(id)
+    const session = await createLiveSession(ctx, { id: id })
     session.append('user/message', createUserMessage({
       content: [{ type: 'text', text: 'Alpha\n beta' }], source: { kind: 'user' },
     }), { surfaceOp: 'append' })
@@ -306,9 +310,10 @@ describe('session-query document and filter helpers', () => {
 it('registers exact and abstract search behavior under one ctx key', async () => {
   const ctx = new Context()
   await ctx.plugin(SessionStore)
+  await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   const fiber = await ctx.plugin(TestSessionQueryEngine)
-  const session = ctx.sessions.create(id)
+  const session = await createLiveSession(ctx, { id: id })
   await expect(ctx.sessionQuery.searchSessions({ query: 'AI' })).resolves.toEqual({ items: [] })
   await expect(ctx.sessionQuery.searchEvents({ sessionId: id, query: 'AI' }))
     .resolves.toEqual({ session: session.header, items: [] })

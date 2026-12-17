@@ -1,8 +1,8 @@
 /** Native-open feedback that survives the initiating panel: mobile success and all failures. */
 import type { ReactNode } from 'react'
 import { createSnapshotStore } from '@knyazevai/dsh-client-store'
-import { IconWarningOutlineRegular, isMobileDevice, Toast } from '@knyazevai/dsh-client-ui-primitives'
-import type { HostObservable, InjectFace, PropsLocale, PropsRuntime } from '@knyazevai/dsh-client-ui-slots'
+import { IconWarningOutlineRegular, isMobileDevice, Toast } from '@knyazevai/dsh-client-ui-primitives/client'
+import type { HostObservable, InjectFace, PropsLocale, PropsRuntime } from '@knyazevai/dsh-client-ui-slots/client'
 import type {} from '@knyazevai/dsh-client-ui-layout/client'
 import { NS } from './locales.ts'
 import type { OpenInAppOutcome } from './outcome.ts'

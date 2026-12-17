@@ -25,7 +25,7 @@ import { pipeline, Readable } from 'node:stream'
 import { scheduler } from 'node:timers/promises'
 import { isDeepStrictEqual } from 'node:util'
 import { constants, createZstdCompress } from 'node:zlib'
-import { Session } from '@knyazevai/dsh-session'
+import { validateSessionLog } from '@knyazevai/dsh-session-store'
 import type { SessionEvent } from '@knyazevai/dsh-session'
 import { BlockAssembler, expandAssistantStream } from '@knyazevai/dsh-llm'
 import { SessionFormatError } from '@knyazevai/dsh-session-format'
@@ -534,10 +534,9 @@ async function verifyCurrentGeneration(
       `current session generation contains ${generation.events.length} events, expected ${expectedEventCount}`,
     )
   }
-  Session.fromRestore(
-    generation.meta.id,
-    generation.events,
+  validateSessionLog(
     generation.meta,
+    generation.events,
     generation.inheritedEventCount,
     'detached',
     currentSessionMessageProjections,

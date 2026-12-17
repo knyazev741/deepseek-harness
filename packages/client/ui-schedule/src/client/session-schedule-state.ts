@@ -7,7 +7,7 @@
  * invalidation instead of issuing a query per row or header.
  */
 
-import type { HostObservable, SnapshotSelectorHook } from '@knyazevai/dsh-client-ui-slots'
+import type { HostObservable, SnapshotSelectorHook } from '@knyazevai/dsh-client-ui-slots/client'
 import type { SessionId } from '@knyazevai/dsh-session/types'
 import type { ScheduleCatalogEntry } from '@knyazevai/dsh-schedule/client'
 import type { CatalogSnapshot } from './catalog-source.ts'

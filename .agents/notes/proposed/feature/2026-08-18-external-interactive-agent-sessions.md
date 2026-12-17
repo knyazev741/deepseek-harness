@@ -20,7 +20,7 @@ New capability family `packages/external/`:
 
 Session log: the bridge driver appends log-only `external/*` events (message deltas, tool activity, permission outcomes, compaction notices) carrying `ignorable: true`; replay renders the transcript. Nothing external is model-visible, so the model-visible⟺logged rule holds with no parent-context effect. Frame-level deltas coalesce under the client notifier discipline.
 
-Policy inheritance, three layers: the child process spawns under the harness per-session sandbox confinement regardless of the agent's own sandbox claims; every permission request from the child is answered by a human through the ask-user interaction channel (Phase 1 has no open DSH turn, and [the approval seam](../../implemented/feature/2026-07-06-approval-seam.md) requires one — agent-driven sessions later route through `ctx.approval` with the same audit pair); and MCP exposure lands as a gateway that serves selected `ctx.tools` to the child as an MCP server, so harness-mediated actions run under harness policy.
+Policy inheritance, three layers: the child process spawns under the harness per-session sandbox confinement regardless of the agent's own sandbox claims; every permission request from the child is answered by a human through the ask-user interaction channel (Phase 1 has no open DSH turn, and [the approval seam](../../archived/feature/2026-07-06-approval-seam.md) requires one — agent-driven sessions later route through `ctx.approval` with the same audit pair); and MCP exposure lands as a gateway that serves selected `ctx.tools` to the child as an MCP server, so harness-mediated actions run under harness policy.
 
 Compaction and commands: the external agent owns its context compaction — the harness never re-implements it across the wire; the harness `/compact` command maps to the agent-native mechanism and records the notice. The command namespace splits harness commands from pass-through prompts.
 
@@ -33,7 +33,7 @@ The earlier Phase 1 Codex implementation is retired. The current migration keeps
 ## Alternatives considered
 
 - **PTY terminal adapter over `packages/terminal`:** rejected — no structured stream, no session-log projection, no policy inheritance; the transcript would be video, not data.
-- **Extend the one-shot subagent providers in place:** rejected — their contract is one final text; interactive sessions are user-owned, multi-turn, and outlive any parent turn. [Interactive side sessions](2026-07-08-interactive-side-sessions.md) rejected the subagent seam for the same reason from the user-driven side.
+- **Extend the one-shot subagent providers in place:** rejected — their contract is one final text; interactive sessions are user-owned, multi-turn, and outlive any parent turn. [Interactive side sessions](../../rejected/feature/2026-07-08-interactive-side-sessions.md) rejected the subagent seam for the same reason from the user-driven side.
 - **One generic wire for everything:** rejected — ACP loses Codex thread resume and Claude Code `canUseTool` specifics; dialects stay.
 - **Depend on community adapter packs for the whole job:** rejected as policy — adopting the ACP wire is fine, but permission, sandbox, and MCP decisions stay harness-owned.
 

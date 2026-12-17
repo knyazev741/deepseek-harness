@@ -9,53 +9,56 @@
   en: 7885edff00618e70
   zh: 2d4e431929eba57b
 /knyazevai-dsh-tools/summary:
-  en: ad53df5cc542fc32
-  zh: 1ab915da46e01d20
+  en: 2c4896f9323d5bbc
+  zh: 72f10818fbc52c6d
 /knyazevai-dsh-tools/table-of-contents:
   en: d152484eb41ac6b4
   zh: 09388d293f9be9cb
 /knyazevai-dsh-tools/use-this-package:
-  en: d382227271bf92ae
-  zh: 1f66b181418c91b9
+  en: 042e90cfd6014572
+  zh: 5f430cf031629b7e
 /knyazevai-dsh-tools/use-this-package/register-a-tool:
-  en: 1808e2a95ee21584
-  zh: 40c40da7d1418407
-/knyazevai-dsh-tools/use-this-package/conditional-tools:
-  en: eb80334754c2493a
-  zh: b431635ec1f4664f
-/knyazevai-dsh-tools/use-this-package/select-an-executor:
-  en: bdf27b6f339ea866
-  zh: b89205eedea1db0a
+  en: 8f6ea1224a56ab27
+  zh: 93de986dd392c2e9
+/knyazevai-dsh-tools/use-this-package/compose-registries:
+  en: cb0a2829938a5bb5
+  zh: 5f0906604525040f
+/knyazevai-dsh-tools/use-this-package/offer-tools-to-individual-agents:
+  en: 091838d6c8f8021c
+  zh: 13fdc32802bc3a51
 /knyazevai-dsh-tools/use-this-package/restrict-tools-per-agent:
-  en: c6f98b2283cc2e47
-  zh: c2cdce5d13473f15
+  en: 90fbb9e40d131f3f
+  zh: ea492758b97874b5
 /knyazevai-dsh-tools/use-this-package/enforce-policy-on-calls:
   en: cbfe8317565ac62d
   zh: 1e71c66941e50881
+/knyazevai-dsh-tools/use-this-package/run-tools-on-execution-hosts:
+  en: f5d93e7081032496
+  zh: f917fea90ccf0def
 /knyazevai-dsh-tools/use-this-package/host-presentation-descriptors:
-  en: 258e16bb367229e5
-  zh: 7c1eb91062b4e4ad
+  en: 07869d7d5c998b29
+  zh: 037e59193b2c63c9
 /knyazevai-dsh-tools/understand-the-implementation:
   en: ce7e776e9d516bdb
   zh: 59d2751743db7795
 /knyazevai-dsh-tools/understand-the-implementation/design-concept:
-  en: 516a6195a21e742b
-  zh: 33c7b99b42c5acac
+  en: 0ded145ec0ea6ecd
+  zh: 5645a1a384d460ab
 /knyazevai-dsh-tools/understand-the-implementation/source-map:
-  en: 2dee0a37e0c1fa38
-  zh: 0963cba32685612e
+  en: c84248c82891c490
+  zh: c354880f522f9f3d
 /knyazevai-dsh-tools/understand-the-implementation/execution-and-cancellation:
-  en: 5f289c5a05345776
-  zh: c2b488e03fa38deb
+  en: 8933eb4cef11327c
+  zh: ce90fd731d32bbb6
 /knyazevai-dsh-tools/understand-the-implementation/ptc-mode:
-  en: 83cf9a5077158879
-  zh: 80508a70a3674226
+  en: 91db4ed08e6a08f9
+  zh: dc491eb5262a4fb8
 /knyazevai-dsh-tools/understand-the-implementation/extension-points:
-  en: c2a14d6f22bc9428
-  zh: 89c1414fca465931
+  en: 55b9c04939a49b6c
+  zh: 10541c35cd4d7e5d
 /knyazevai-dsh-tools/further-exploration:
-  en: 61327b7e63d11b9e
-  zh: c3dfc3d961949041
+  en: ad9c052d42a5b5e8
+  zh: 246d69a08ecb06d6
 /knyazevai-dsh-tools/model-experience:
   en: 215e7ba838619b7b
   zh: a311da3843709f90
@@ -63,8 +66,8 @@
   en: 483b01d9bb2cb49a
   zh: 1d95095e76fb0996
 /knyazevai-dsh-tools/model-experience/normal-tool-schemas/what-the-model-sees:
-  en: bcc79de7b8a1b021
-  zh: c39c97781bf9ea5e
+  en: e872bc23dced7134
+  zh: 68169f190dcfa613
 /knyazevai-dsh-tools/model-experience/normal-tool-schemas/token-effect:
   en: d594b71ff5e4cc87
   zh: dcec1ea0dd2a0fa6
@@ -84,8 +87,8 @@
   en: 2fbf2175168e8244
   zh: ad59a120b54a0996
 /knyazevai-dsh-tools/known-limitations-and-deferred-work:
-  en: 230c7df4887cbead
-  zh: ad1586a92b764bb2
+  en: b69d6dc03367a444
+  zh: 7dd377954cfafc89
 /knyazevai-dsh-tools/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: 3bb0c20c93f16f98

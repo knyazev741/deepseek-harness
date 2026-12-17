@@ -1,4 +1,4 @@
-import { IconCloseOutlineRegular } from '@knyazevai/dsh-client-ui-primitives'
+import { IconCloseOutlineRegular } from '@knyazevai/dsh-client-ui-primitives/client'
 import type { ShortcutCommandId } from '@knyazevai/dsh-client-shortcuts/client'
 import { TabMenuContent } from './shell/TabMenuContent.tsx'
 import type {} from '@knyazevai/dsh-client-ui-context-menu/client'
@@ -17,7 +17,8 @@ import type {} from '@knyazevai/dsh-client-ui-context-menu/client'
  *
  * The frame is a base package and never injects this one. What it needs —
  * whether the panel is shown and whether it wants a track — arrives through its
- * own `ctx.layout` action face, reported by the seat that knows both facts.
+ * own `ctx.layout` action face: the seat reports the panel it draws, and this
+ * registration reports the recorded panel of a Session that comes on screen.
  *
  * Tab types register in two stages: the type itself into `ctx.sidebarRightTabs`,
  * its body into the keyed `sidebar.right.pane.tab` seat under the same kind. The
@@ -50,7 +51,7 @@ import { en, ja, es, fr, de, ru, pt, zh } from './locales.ts'
 import { GUIDE_ID, guideDefinition } from './tabs/guide/definition.ts'
 import { createGuidePins } from './tabs/guide/guide-pins.ts'
 import { guideTabInfoFactory, tabInfoFactory } from './tab-info.ts'
-import type { TabId } from '@knyazevai/dsh-client-ui-dockkit'
+import type { TabId } from '@knyazevai/dsh-client-ui-dockkit/client'
 import { defaultSeed } from './contract/seed.ts'
 
 export type { SidebarRightTarget } from './focus.ts'
@@ -59,7 +60,7 @@ export type { GuideBodyProps, GuideInjected } from './tabs/guide/GuideBody.tsx'
 export type { ExpandButtonProps } from './shell/ExpandButton.tsx'
 export type { SidebarRightState, SurfaceState } from './stores.ts'
 export type {
-  ISidebarRight, SidebarRightOpenResourceOptions, SidebarRightOpenTabOptions,
+  ISidebarRight, SidebarRightOpenContentOptions, SidebarRightOpenResourceOptions, SidebarRightOpenTabOptions,
   SidebarRightPlacement, SidebarRightCloseHandler, SurfaceActions,
 } from './service.ts'
 export type {
@@ -76,7 +77,7 @@ export type {
   SidebarRightTabParams, SidebarRightTabParamsFor, SidebarRightTabParamsMap,
 } from './contract/params.ts'
 // The layout ids and rectangle the navigation face takes, so a caller needs no import from the kit.
-export type { FloatRect, PaneId, TabId, TabRecord } from '@knyazevai/dsh-client-ui-dockkit'
+export type { FloatRect, PaneId, TabId, TabRecord } from '@knyazevai/dsh-client-ui-dockkit/client'
 export type { PinResource, SidebarRightNavigator, TabOccurrence, SidebarRightOccurrenceId } from './tab-domain.ts'
 export type { SidebarRightKey } from './locales.ts'
 export type { OpenContentIntent } from './stores.ts'
@@ -85,8 +86,11 @@ export type { SidebarRightOpenTab } from './tab-inventory.ts'
 /** This package's copy namespace. */
 const NS = 'sidebarRight'
 
-/** Required browser services: the slot registry, the frame's panel actions, copy, and the resource model. */
-export const inject = ['contextMenus', 'slots', 'layout', 'locale', 'resources', 'sessions', 'uiSession', 'shortcuts']
+/**
+ * Required browser services: the slot registry, the frame's panel actions, copy, the resource model, and the
+ * `uiResponsive` owner of the expand button's `useMobile` prop.
+ */
+export const inject = ['contextMenus', 'slots', 'layout', 'locale', 'resources', 'sessions', 'uiSession', 'shortcuts', 'uiResponsive']
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -123,10 +127,11 @@ export function apply(ctx: ClientContext): void {
     return () => { unsubscribe(); views.dispose() }
   }, 'ui-sidebar-right: retained Session views')
   const layout: ILayout = ctx.layout
-  // The automatic fullscreen rule as the seats last rendered it: the frame
-  // hands them its width as owner props, and every seat reports the same rule.
+  // The automatic fullscreen rule as the right column last rendered it: the
+  // frame hands the column its width as an owner prop at every width, with or
+  // without a Session. It reads false until the column's first render.
   let autoFullscreen = false
-  const { controller, adopt, forget, show, measure } = createSidebarRightController(
+  const { controller, adopt, forget, show, measure, recorded } = createSidebarRightController(
     tabs,
     (address, signal) => { ctx.resources.pin(address, signal) },
     {
@@ -165,10 +170,24 @@ export function apply(ctx: ClientContext): void {
   // main column. Both sources notify before React renders their change, so the
   // service names the arriving Session before any component of that commit
   // reads it, and its seat mints the Session's store in the same render.
+  // The frame gets that Session's presentation in the same step, from the layout
+  // its seat will render: the commit that shows a Session also restores its
+  // Conversation's reading position, which must be measured in that Session's
+  // columns. No panel opens or closes, so the frame installs them instantly.
+  // A column or seat that crashed has retired its registration for every
+  // Session; no panel is reported while nothing can draw one.
   ctx.effect(() => {
+    const drawn = (name: 'rightbar' | 'rightbar.session'): boolean =>
+      ctx.slots.entries(name).length === 0 || ctx.slots.entriesOfSlot(name).length > 0
+    const present = (sessionId: SessionId | undefined): void => {
+      if (!show(sessionId)) return
+      const arriving = sessionId !== undefined && drawn('rightbar') && drawn('rightbar.session') ? recorded(sessionId) : undefined
+      if (arriving?.expanded === true) layout.openRightbar(!autoFullscreen, autoFullscreen || arriving.mode === 'fullscreen', true)
+      else layout.closeRightbar(true)
+    }
     const sync = (): void => {
       const selected = views.source.getSnapshot().find(view => view.selected)
-      show(layout.panelInfo.getSnapshot().activePanelId === null ? selected?.sessionId : undefined)
+      present(layout.panelInfo.getSnapshot().activePanelId === null ? selected?.sessionId : undefined)
     }
     const unsubscribeViews = views.source.subscribe(sync)
     const unsubscribePanel = layout.panelInfo.subscribe(sync)
@@ -176,7 +195,7 @@ export function apply(ctx: ClientContext): void {
     return () => {
       unsubscribeViews()
       unsubscribePanel()
-      show(undefined)
+      present(undefined)
     }
   }, 'ui-sidebar-right: on-screen Session')
   const disposeRegistry = ctx.reflect.provide('sidebarRightTabs', tabs)
@@ -218,11 +237,13 @@ export function apply(ctx: ClientContext): void {
       },
     }
     const injected: Omit<SidebarRightInjected, 'keyedHooks' | 'occurrence' | 'closeTab' | 'measureRoom' | 'hooks'> = {
-      syncPresentation({ shown, track, fullscreen }) {
+      // Only the on-screen Session's seat reports to the frame. A seat that leaves with its Session
+      // reports after the registration has presented the next one, and that report is dropped.
+      syncPresentation(sessionId, { shown, track, fullscreen }) {
+        if (controller.mounted.getSnapshot() !== sessionId) return
         if (shown) layout.openRightbar(track, fullscreen)
         else layout.closeRightbar()
       },
-      reportAutoFullscreen: (value) => { autoFullscreen = value },
       splitPane: (paneId) => { controller.split(paneId) },
       toggleFullscreen: () => { const target = controller.commandTarget(); if (target !== undefined) controller.toggleFullscreen(target) },
       openTab: (kind, options) => { controller.openTab(kind, options) },
@@ -237,6 +258,7 @@ export function apply(ctx: ClientContext): void {
         inject: (): RightbarRootInjected => ({
           hooks: { views: views.source },
           mountView: reference => views.mount(reference),
+          reportAutoFullscreen: (value) => { autoFullscreen = value },
         }),
       }, RightbarRoot)
       yield ctx.slots.register({

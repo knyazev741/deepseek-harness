@@ -1,6 +1,6 @@
 /** Unsaved task forms survive navigation without persisting business records. */
 import { defineStore, type EngineStoreHandle } from '@knyazevai/dsh-client-store'
-import type { PropsStore } from '@knyazevai/dsh-client-ui-slots'
+import type { PropsStore } from '@knyazevai/dsh-client-ui-slots/client'
 import type { ScheduleCatalogEntry } from '@knyazevai/dsh-schedule/client'
 import type { TaskEditorDraft } from './TaskEditorFields.tsx'
 import type { HostEditFailure, TaskCreateOutcome } from './TaskDetail.tsx'

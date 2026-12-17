@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { ToolResultNode } from '@knyazevai/dsh-client-ui-conversation/client'
-import type { InjectFace, PropsLocale, PropsRuntime } from '@knyazevai/dsh-client-ui-slots'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@knyazevai/dsh-client-ui-slots/client'
 import type { ScheduleCatalogEntry, ScheduleId } from '@knyazevai/dsh-schedule/client'
 import type { CatalogInjected } from './catalog-source.ts'
 import { ScheduleCreateCard, type ScheduleCreateCardInput, type ScheduleCreateCardProps } from './ScheduleCreateCard.tsx'

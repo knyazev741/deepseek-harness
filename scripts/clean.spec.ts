@@ -73,6 +73,17 @@ describe('RepositoryCleaner', () => {
     expect(existsSync(join(root, 'products/shell/lib'))).toBe(true)
   })
 
+  it('removes the documentation tree a complete build stages into the @knyazevai/dsh package', async () => {
+    const root = fixture()
+    addProject(root, 'apps/cli')
+    write(join(root, 'apps/cli/docs/upgrade-guide/README.md'), '# Upgrade guides\n')
+
+    await new RepositoryCleaner(root).clean()
+
+    expect(existsSync(join(root, 'apps/cli/docs'))).toBe(false)
+    expect(existsSync(join(root, 'apps/cli/src/index.ts'))).toBe(true)
+  })
+
   it('removes the native Landlock entry output and solution build info', async () => {
     const root = fixture()
     const entry = 'native/system/packages/entry'
@@ -102,9 +113,9 @@ describe('RepositoryCleaner', () => {
 
     await new RepositoryCleaner(root).clean()
 
-    expect(readdirSync(join(hoisted, '@deepseek-ai'))).toEqual(['dsh-live'])
-    expect(readdirSync(hoisted)).toEqual(['@deepseek-ai'])
-    expect(readdirSync(join(root, 'node_modules/@deepseek-ai'))).toEqual([])
+    expect(readdirSync(join(hoisted, '@knyazevai'))).toEqual(['dsh-live'])
+    expect(readdirSync(hoisted)).toEqual(['@knyazevai'])
+    expect(readdirSync(join(root, 'node_modules/@knyazevai'))).toEqual([])
     expect(existsSync(join(hoisted, '@knyazevai/dsh-live/package.json'))).toBe(true)
   })
 

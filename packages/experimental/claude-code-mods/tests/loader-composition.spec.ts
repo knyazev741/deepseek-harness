@@ -1,6 +1,6 @@
 /** Real Loader composition: the bridge mounted from a cordis.yml row beside the shipped core plugins. */
 
-import * as NativeToolExecutor from '@knyazevai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@knyazevai/dsh-tool-registry-native'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -15,7 +15,9 @@ import CommandRuntime from '@knyazevai/dsh-commands'
 import LocalFileSystem from '@knyazevai/dsh-fs-local'
 import WorkingDirectory from '@knyazevai/dsh-working-directory'
 import LlmRuntime, { createUserMessage } from '@knyazevai/dsh-llm'
-import SessionStore, { type SessionId } from '@knyazevai/dsh-session'
+import { type SessionId } from '@knyazevai/dsh-session'
+import SessionStore from '@knyazevai/dsh-session-store'
+import PersistedSessionDataService from '@knyazevai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@knyazevai/dsh-session-projection'
 import SystemPrompt from '@knyazevai/dsh-system-prompt'
 import ToolRuntime from '@knyazevai/dsh-tools'
@@ -45,14 +47,15 @@ it('loads from cordis.yml, counts the model\'s tool calls, and answers /tally th
   const configPath = join(root, 'cordis.yml')
   const modules = new Map<string, unknown>([
     ['@knyazevai/dsh-llm', LlmRuntime],
-    ['@knyazevai/dsh-session', SessionStore],
+    ['@knyazevai/dsh-session-store', SessionStore],
+    ['@knyazevai/dsh-session-data-persisted', PersistedSessionDataService],
     ['@knyazevai/dsh-session-projection', SessionProjectionRegistry],
 
     ['@knyazevai/dsh-system-prompt', SystemPrompt],
     ['@knyazevai/dsh-fs-local', LocalFileSystem],
     ['@knyazevai/dsh-working-directory', WorkingDirectory],
     ['@knyazevai/dsh-tools', ToolRuntime],
-    ['@knyazevai/dsh-tool-executor-native', NativeToolExecutor],
+    ['@knyazevai/dsh-tool-registry-native', NativeToolRegistry],
     ['@knyazevai/dsh-agent', AgentRegistry],
     ['@knyazevai/dsh-agent-loop', AgentLoop],
     ['@knyazevai/dsh-commands', CommandRuntime],

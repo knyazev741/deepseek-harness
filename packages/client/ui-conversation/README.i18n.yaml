@@ -6,8 +6,8 @@
   en: 0ca51f37788dcbdb
   zh: 14d73c6bc8d4e17f
 /knyazevai-dsh-client-ui-conversation:
-  en: 5684cf8825d8364a
-  zh: 744ee923ae4f48f2
+  en: e388c2831c20435b
+  zh: a55cf82ff5210be6
 /knyazevai-dsh-client-ui-conversation/summary:
   en: 8811c28013fdc6dc
   zh: 0a86edc422b38ba8
@@ -15,14 +15,14 @@
   en: eef4f18c3972ccc4
   zh: 6be65c6ac84ce497
 /knyazevai-dsh-client-ui-conversation/conversation-assembly:
-  en: 4dcb2d887e3df57f
-  zh: d4a6e5f4f9a4d67d
+  en: d243dfea19dcc28a
+  zh: c63257aa4f63137b
 /knyazevai-dsh-client-ui-conversation/sent-user-text:
-  en: 4a094cd97426ad18
-  zh: 5faadddb7e2b0a43
+  en: ff591930a2641a96
+  zh: dbbfe361392fe9be
 /knyazevai-dsh-client-ui-conversation/shell-and-standard-props:
-  en: 37cfb5b05384a464
-  zh: 2289ef3aaea4571c
+  en: 30d5c1f9c6ceb908
+  zh: 23c9745e81424c43
 /knyazevai-dsh-client-ui-conversation/shell-and-standard-props/control-geometry:
   en: 876be274c65b56d9
   zh: c3adbf5a16e0e38e
@@ -45,8 +45,8 @@
   en: f8621bbc481c26ae
   zh: 5be844989dc80803
 /knyazevai-dsh-client-ui-conversation/known-limitations-and-deferred-work:
-  en: c65789c64093eb47
-  zh: b58cccbeea767849
+  en: cac70d2f4926d2c0
+  zh: b487eb84e215667a
 /knyazevai-dsh-client-ui-conversation/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: e88aeb617ffb74ea

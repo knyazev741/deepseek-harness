@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "External sessions",
+    "description": "明示的に構成されたデプロイ向けに外部セッションプロバイダーを登録します。"
+  }
+}

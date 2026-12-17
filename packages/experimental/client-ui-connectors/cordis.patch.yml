@@ -1,0 +1,3 @@
+- insert:
+    - id: client-ui-connectors
+      name: '@knyazevai/dsh-client-ui-connectors'

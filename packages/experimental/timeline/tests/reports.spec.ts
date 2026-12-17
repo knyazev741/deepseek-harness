@@ -1,10 +1,13 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Session, SessionId, SessionLogOffset } from '@knyazevai/dsh-session'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { Context } from '@deepseek-ai/cordis'
+import { SessionId, SessionLogOffset } from '@knyazevai/dsh-session'
+import { createUnpublishedSession, MemorySessionDataService } from '@knyazevai/dsh-agent-loop-testkit'
 import { agentEvents } from '@knyazevai/dsh-agent'
 import { bindScopeParent, createScope } from '@knyazevai/dsh-scope'
 import { createUserMessage, isAgentLoopRequest, ReasoningEffortId, ToolCallId } from '@knyazevai/dsh-llm'
 import { updateVolatile } from '@deepseek-ai/cosmokit'
 import { textOutput } from './fixture.ts'
+import { executeToolFixture } from '@knyazevai/dsh-tool-testkit'
 import { defineTool } from '@knyazevai/dsh-tools'
 import { Config } from '../src/config.ts'
 import * as Timeline from '../src/index.ts'
@@ -12,12 +15,29 @@ import type { PluginConfig } from '../src/config.ts'
 import { Adapter, setup, summary, settle, untilReleased } from './fixture.ts'
 import { reportSchema, requestRecordSchema, treeSchema } from '../src/records.ts'
 import { languageText, outputLanguages } from '../src/policy.ts'
+import * as Cordis from '@deepseek-ai/cordis'
+import * as DshError from '@knyazevai/dsh-error'
+import * as Llm from '@knyazevai/dsh-llm'
+import * as Scope from '@knyazevai/dsh-scope'
+import * as SessionPackage from '@knyazevai/dsh-session-store'
+import * as Tools from '@knyazevai/dsh-tools'
+import * as UtilCrypto from '@knyazevai/dsh-util-crypto'
+import * as Schemastery from '@deepseek-ai/schemastery'
+import * as Zod from 'zod'
 
 const fixtures: Awaited<ReturnType<typeof setup>>[] = []
 afterEach(async () => {
   for (const fixture of fixtures.splice(0)) await fixture.close()
   vi.useRealTimers()
 })
+
+async function memoryContext(): Promise<Context> {
+  const ctx = new Context()
+  await ctx.plugin(MemorySessionDataService)
+  onTestFinished(() => ctx.fiber.dispose())
+  return ctx
+}
+
 async function running(config = {}, adapter = new Adapter()) {
   const fixture = await setup(config, adapter)
   fixtures.push(fixture)
@@ -99,7 +119,9 @@ describe('background summaries through a real agent loop', () => {
       const request = adapter.main.at(-1)!
       f.agent.session.append('tool/call', { turn: 0, step: 0, callId: ToolCallId('additional-base'), name: 'echo', arguments: '{}' })
       adapter.rejectBase = true
-      f.ctx.llm.stream(request)
+      const turnSignal = f.mainRequestSignal()
+      if (turnSignal === undefined) throw new Error('The main request signal is missing')
+      f.ctx.llm.stream({ ...request, signal: turnSignal })
       await vi.advanceTimersByTimeAsync(60000)
       if (failure === 'times out') await vi.advanceTimersByTimeAsync(50)
       await f.waitRecords('plugin:timeline/failure')
@@ -311,6 +333,16 @@ describe('background summaries through a real agent loop', () => {
     expect(f.reports()[0]?.summary.progress).toEqual([languageText[language].noActivity])
     expect(adapter.checks).toHaveLength(0)
   })
+  it('writes no-activity text in the app language when following the chat', async () => {
+    const adapter = new Adapter()
+    adapter.calls = 0
+    const f = await running({ language: 'chat' }, adapter)
+    f.ctx.provide('settings', { describe: () => [{ ns: 'locale', value: { preference: 'ja' } }] } as never)
+    await vi.advanceTimersByTimeAsync(60000)
+    await f.waitRecords('plugin:timeline/report')
+    expect(f.reports()[0]?.summary.progress).toEqual([languageText.ja.noActivity])
+    expect(adapter.checks).toHaveLength(0)
+  })
   it.each([true, false])(
     'identifies independent-runtime main requests through Agent admission; main=%s',
     async (main) => {
@@ -323,7 +355,7 @@ describe('background summaries through a real agent loop', () => {
       if (previous?.signal === undefined) throw new Error('The main request signal is missing')
       const request = independent.markAgentLoopRequest({
         ...previous,
-        signal: main ? previous.signal : new AbortController().signal,
+        signal: main ? (f.mainRequestSignal() ?? new AbortController().signal) : new AbortController().signal,
         messages: [
           createUserMessage({
             source: { kind: 'user' },
@@ -625,9 +657,9 @@ describe('background summaries through a real agent loop', () => {
     const recorded = requestRecordSchema.parse(request?.data)
     expect(recorded.prefixLength).toBeGreaterThan(0)
     const session = f.agent.session
-    const replay = Session.create(
-      session.id, session.snapshotEvents(SessionLogOffset(0), SessionLogOffset(recorded.contextSeq + 1)), session.header,
-    )
+    const replay = await createUnpublishedSession(await memoryContext(), {
+      id: session.id, seed: session.snapshotEvents(SessionLogOffset(0), SessionLogOffset(recorded.contextSeq + 1)), header: session.header,
+    })
     const suffix = recorded.request as { messages: unknown[]; purpose: string }
     expect(suffix.purpose).toBe('timeline-report')
     expect([...replay.deriveMessages().slice(0, recorded.prefixLength), ...suffix.messages]).toEqual(
@@ -1086,6 +1118,79 @@ describe('background summaries through a real agent loop', () => {
       await scoped.dispose()
     }
   })
+  it('lets the nearest installation own a scoped agent when it comes from a second copy of the package', async () => {
+    const SecondTimeline = await secondTimelineCopy()
+    expect(SecondTimeline.apply).not.toBe(Timeline.apply)
+    const f = await setup({ intervalMs: 60000 })
+    fixtures.push(f)
+    const parent = {}
+    const scoped = await createScope(f.ctx, parent).ctx.isolate('timeline').plugin(SecondTimeline, { intervalMs: 60000 })
+    try {
+      const { agent } = await f.ctx.agents.create({
+        sessionId: SessionId('timeline-second-copy'),
+        meta: { cwd: process.cwd() },
+        agentOptions: { provider: 'fixture', model: 'timeline' },
+      })
+      bindScopeParent(agent, parent)
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] })
+      agent.followup(createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: 'Review inside the preset.' }] }))
+      await f.adapter.waitForMain(2)
+      await vi.advanceTimersByTimeAsync(60000)
+      await f.waitRecords('plugin:timeline/report', 1, agent.session.id)
+      // Only the copy nearest the agent reports its work; the root copy leaves it alone.
+      expect(f.adapter.checks.map(request => request.sessionId)).toEqual([agent.session.id])
+      expect(f.ctx.timeline.stateOf(agent.session).view.reports).toHaveLength(1)
+    } finally {
+      await scoped.dispose()
+    }
+  })
+  it('owns only its own application\'s agents when two applications share a worker', async () => {
+    const first = await setup({ intervalMs: 60000 })
+    fixtures.push(first)
+    const second = await setup({ intervalMs: 60000 })
+    fixtures.push(second)
+    for (const f of [first, second]) {
+      f.ctx.tools.register(defineTool({
+        name: 'todo_write', description: 'Inherited Todo', parameters: {}, output: textOutput,
+        execute: () => Promise.resolve('Unexpected write'),
+      }))
+    }
+    for (const f of [first, second]) {
+      expect(f.ctx.tools.get('todo_write', f.agent)).toBeUndefined()
+      expect(await executeToolFixture(f.ctx, {
+        agent: f.agent, name: 'todo_write', arguments: {}, callId: ToolCallId('isolated-todo'), signal: new AbortController().signal,
+      })).toMatchObject({ isError: true, error: { info: { code: 'TIMELINE_TOOL_UNAVAILABLE' } } })
+    }
+  })
+  it('hands a scoped agent to the root installation once the scoped installation unloads', async () => {
+    const f = await setup({ intervalMs: 60000 })
+    fixtures.push(f)
+    const parent = {}
+    const scoped = await createScope(f.ctx, parent).ctx.isolate('timeline').plugin(Timeline, { intervalMs: 60000 })
+    f.ctx.tools.register(defineTool({
+      name: 'todo_write', description: 'Inherited Todo', parameters: {}, output: textOutput,
+      execute: () => Promise.resolve('Unexpected write'),
+    }))
+    const { agent } = await f.ctx.agents.create({
+      sessionId: SessionId('timeline-handoff'),
+      meta: { cwd: process.cwd() },
+      agentOptions: { provider: 'fixture', model: 'timeline' },
+    })
+    bindScopeParent(agent, parent)
+    expect(f.ctx.tools.get('timeline_tree', agent)).not.toBe(f.ctx.tools.get('timeline_tree', f.agent))
+    await scoped.dispose()
+    // The root installation owns the agent now: it masks and denies todo_write and reports the agent's work.
+    expect(f.ctx.tools.get('todo_write', agent)).toBeUndefined()
+    expect(await executeToolFixture(f.ctx, {
+      agent, name: 'todo_write', arguments: {}, callId: ToolCallId('handoff-todo'), signal: new AbortController().signal,
+    })).toMatchObject({ isError: true, error: { info: { code: 'TIMELINE_TOOL_UNAVAILABLE' } } })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] })
+    agent.followup(createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: 'Review after the preset unloads.' }] }))
+    await f.adapter.waitForMain(2)
+    await vi.advanceTimersByTimeAsync(60000)
+    await f.waitRecords('plugin:timeline/report', 1, agent.session.id)
+    expect(f.adapter.checks.map(request => request.sessionId)).toEqual([agent.session.id])
+  })
   it('rolls up quiet children after a live reload without needing another model request', async () => {
     const config = { intervalMs: 600000, rollupFactors: [2.5] }
     const adapter = new Adapter()
@@ -1171,3 +1276,24 @@ describe('background summaries through a real agent loop', () => {
     }
   })
 })
+
+/**
+ * Import a second copy of Timeline's own modules that shares the packages it
+ * depends on, as a composition that loads the package twice does.
+ * @returns the second copy's plugin entry.
+ */
+async function secondTimelineCopy(): Promise<typeof Timeline> {
+  const shared = new Map<string, object>([
+    ['@deepseek-ai/cordis', Cordis], ['@knyazevai/dsh-error', DshError], ['@knyazevai/dsh-llm', Llm],
+    ['@knyazevai/dsh-scope', Scope], ['@knyazevai/dsh-session-store', SessionPackage], ['@knyazevai/dsh-tools', Tools],
+    ['@knyazevai/dsh-util-crypto', UtilCrypto], ['@deepseek-ai/schemastery', Schemastery], ['zod', Zod],
+  ])
+  for (const [id, namespace] of shared) vi.doMock(id, () => namespace)
+  vi.resetModules()
+  try {
+    const copy: typeof Timeline = await import('../src/index.ts')
+    return copy
+  } finally {
+    for (const id of shared.keys()) vi.doUnmock(id)
+  }
+}

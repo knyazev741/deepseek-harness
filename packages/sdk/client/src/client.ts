@@ -28,6 +28,7 @@ import {
 } from '@knyazevai/dsh-sdk-protocol'
 import { brandString } from '@knyazevai/dsh-brand'
 import { type SessionId, SessionSeq } from '@knyazevai/dsh-session/types'
+import { errorMessage } from '@knyazevai/dsh-error'
 import { disposeRuntimeProcess } from './dispose.ts'
 import { resolveDshLaunch, type RuntimeProcessOptions } from './launch.ts'
 import type { HarnessClientOptions, HarnessNotification, NotificationFilter } from './types.ts'
@@ -351,10 +352,13 @@ export class HarnessClient {
    * Queue one prompt without native command routing and return its durable inbox identity.
    * @param sessionId - target session; an unknown id creates it.
    * @param contentBlocks - the user message, sent verbatim.
+   * @param options - optional user time zone (UTC or IANA Area/Location); omitted, the runtime samples its process zone.
    * @returns the queued message id.
    */
-  async prompt(sessionId: string, contentBlocks: SdkPromptContentBlock[]): Promise<string> {
-    const params: SessionPromptParams = { sessionId, contentBlocks }
+  async prompt(sessionId: string, contentBlocks: SdkPromptContentBlock[], options?: { timeZone?: string }): Promise<string> {
+    const params: SessionPromptParams = {
+      sessionId, contentBlocks, ...options?.timeZone === undefined ? {} : { timeZone: options.timeZone },
+    }
     const result = await this.request('session/prompt', { ...params })
     if (!isRecord(result) || typeof result.messageId !== 'string') {
       throw new SdkProtocolError(`session/prompt returned no message id: ${JSON.stringify(result)}`)
@@ -588,15 +592,18 @@ export function createProcessHarnessClient(options: RuntimeProcessOptions): Harn
  * @param client - client owning the initialized runtime connection.
  * @param sessionId - target Session; an unknown id creates it.
  * @param input - text or content blocks, without client-side command interpretation.
+ * @param timeZone - optional user time zone for a prompt; omitted, the runtime samples its process zone.
  * @returns the validated prompt receipt or native command execution.
  */
 export async function queryInput(
   client: HarnessClient,
   sessionId: string,
   input: string | SdkPromptContentBlock[],
+  timeZone?: string,
 ): Promise<SessionQueryResult> {
   const params: SessionQueryParams = {
     sessionId: brandString<SessionId>(sessionId), contentBlocks: normalizeInput(input),
+    ...timeZone === undefined ? {} : { timeZone },
   }
   const value = await client.request('session/query', params)
   if (isRecord(value)) {
@@ -647,12 +654,6 @@ function commandExecution(value: unknown): CommandExecution {
     }
   }
   throw new SdkProtocolError(`session/query returned an invalid command result: ${JSON.stringify(value)}`)
-}
-
-/** The message of a thrown value (the transport only throws `Error`s; `String` covers the rest). */
-function errorMessage(error: unknown): string {
-  /* v8 ignore next -- the transport and dispose ladder reject only with Errors */
-  return error instanceof Error ? error.message : String(error)
 }
 
 /** Check the question envelope before handing runtime input to application code. */

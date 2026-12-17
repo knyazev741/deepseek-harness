@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { toolPairingBalancedAfter, toolPairingBalancedBefore } from '@knyazevai/dsh-compaction'
 import { createUserMessage, createSystemMessage, CONTEXT_WINDOW_EXCEEDED_CODE, LlmError, resolveRetryPolicy , createMessage } from '@knyazevai/dsh-llm'
@@ -8,11 +8,11 @@ import { type ToolCallId, LlmAdapter } from '@knyazevai/dsh-llm'
 import { defineContentToolFixture } from '@knyazevai/dsh-tool-testkit'
 import { type Agent } from '@knyazevai/dsh-agent'
 import AgentLoop from '@knyazevai/dsh-agent-loop'
-import { mountAgentLoopTestDependencies } from '@knyazevai/dsh-agent-loop-testkit'
+import { createUnpublishedSession, MemorySessionDataService, mountAgentLoopTestDependencies } from '@knyazevai/dsh-agent-loop-testkit'
 import { BasicCompactionEngine } from '@knyazevai/dsh-compaction-basic'
 import TokenMeter from '@knyazevai/dsh-token-meter'
 import * as LlmRetry from '@knyazevai/dsh-llm-retry'
-import { Session, type SessionId, type SessionEvent, type SurfaceEvent } from '@knyazevai/dsh-session'
+import { type SessionId, type SessionEvent, type SurfaceEvent } from '@knyazevai/dsh-session'
 
 /**
  * CBR-001 regression through the real loop. A replacement checkpoint has a high
@@ -102,7 +102,7 @@ class OverflowRecoveryAdapter extends LlmAdapter {
     const trailing = options.messages.at(-1)?.content
       .map(block => (block.type === 'text' ? block.text : ''))
       .join('') ?? ''
-    if (trailing.includes('acting as a compaction engine')) {
+    if (trailing.includes('CONTEXT CHECKPOINT COMPACTION')) {
       this.summaryRequests.push(options)
       yield { type: 'block-start', index: 0, blockType: 'text' }
       yield { type: 'block-end', index: 0, block: { type: 'text', text: 'RECOVERY CHECKPOINT' } }
@@ -139,7 +139,7 @@ class OverflowRecoveryAdapter extends LlmAdapter {
 async function harness(toolSteps: number): Promise<{ ctx: Context; compact: ReproCompactionEngine }> {
   const ctx = new Context()
   await mountAgentLoopTestDependencies(ctx)
-  await ctx.plugin(AgentLoop, { agents: [] })
+  await ctx.plugin(AgentLoop, {})
   await ctx.plugin(TokenMeter)
   ctx.llm.registerAdapter(['mock'], new StepwiseToolAdapter(toolSteps))
   ctx.tools.register(defineContentToolFixture({
@@ -174,18 +174,23 @@ function waitForIdle(ctx: Context, agent: Agent): Promise<void> {
   })
 }
 
-function overflowHistorySeed(): readonly SessionEvent[] {
-  const session = Session.create(brandString<SessionId>('overflow-history-seed'))
+async function overflowHistorySeed(ctx: Context): Promise<readonly SessionEvent[]> {
+  const session = await createUnpublishedSession(ctx, { id: brandString<SessionId>('overflow-history-seed') })
   for (let turn = 1; turn <= 2; turn += 1) {
     const sentinel = turn === 1 ? 'OLD HISTORY SENTINEL' : 'RECENT HISTORY'
     session.append('turn/start', {
       turn,
     })
+    session.append('step/start', { turn, step: 1 })
+    if (turn === 1) {
+      session.append('system/message', {
+        turn, step: 1, message: createMessage({ role: 'system', content: [], source: { kind: 'system-prompt', sections: [] } }),
+      }, { surfaceOp: 'append' })
+    }
     session.append('user/message', createUserMessage({
       content: [{ type: 'text', text: `${sentinel} ${'old context '.repeat(200)}` }],
       source: { kind: 'user' },
     }), { surfaceOp: 'append' })
-    session.append('step/start', { turn, step: 1 })
     session.append('assistant/message', {
       stream: [],
       turn,
@@ -294,7 +299,16 @@ describe('CBR-001: a real-loop checkpoint is a valid boundary on both sides', ()
 })
 
 describe('token pressure after loop-admitted system prompts', () => {
-  it.each([false, true])('counts initial and replaced prompts once with retry=%s', async (retry) => {
+  let fixtureCtx!: Context
+  beforeEach(async () => {
+    fixtureCtx = new Context()
+    await fixtureCtx.plugin(MemorySessionDataService)
+  })
+  afterEach(async () => {
+    await fixtureCtx.fiber.dispose()
+  })
+
+  it.each([false, true])('counts accumulated prompt updates once with retry=%s', async (retry) => {
     const ctx = new Context()
     const requests: GenerateOptions[] = []
     const usage = { inputTokens: 1000, cacheReadTokens: 100, outputTokens: 10 }
@@ -311,7 +325,7 @@ describe('token pressure after loop-admitted system prompts', () => {
     }(0)
     try {
       await mountAgentLoopTestDependencies(ctx)
-      await ctx.plugin(AgentLoop, { agents: [] })
+      await ctx.plugin(AgentLoop, {})
       await ctx.plugin(TokenMeter)
       ctx.llm.registerAdapter(['mock'], adapter)
       let prompt = 'initial guidance '.repeat(8)
@@ -324,7 +338,8 @@ describe('token pressure after loop-admitted system prompts', () => {
         agent.session.append('system/message', {
           turn,
           step,
-          message: createSystemMessage('retry guidance'),
+          // Attributed without sections: a message without `source.sections` would request a rebuild.
+          message: { ...createSystemMessage('retry guidance'), source: { kind: 'system-prompt', sections: [] } },
         }, { surfaceOp: { op: 'replace', startSeq: node, endSeq: node }, sourceEventSeqs: [node] })
         return { kind: 'retry' }
       })
@@ -342,7 +357,7 @@ describe('token pressure after loop-admitted system prompts', () => {
         expect(measured.baseline).toEqual({ kind: 'usage', tokens: 1110, usage })
         expect(measured.surfaceDeltaTokens).toBe(0)
         expect(measured.totalTokens).toBe(1110)
-        const replay = Session.create(brandString<SessionId>('prompt-pressure-replay'), agent.session.snapshotEvents())
+        const replay = await createUnpublishedSession(fixtureCtx, { id: brandString<SessionId>('prompt-pressure-replay'), seed: agent.session.snapshotEvents() })
         expect(ctx.tokenMeter.measure(replay)).toMatchObject({
           baseline: measured.baseline, surfaceDeltaTokens: 0, totalTokens: 1110, nodes: measured.nodes,
         })
@@ -350,7 +365,8 @@ describe('token pressure after loop-admitted system prompts', () => {
       const events = agent.session.snapshotEvents()
       const prompts = events.filter(event => event.type === 'system/message')
       expect(prompts[0]?.surfaceOp).toBe('append')
-      expect(prompts.slice(1).every(event => typeof event.surfaceOp === 'object')).toBe(true)
+      expect(prompts.filter(event => typeof event.surfaceOp === 'object')).toHaveLength(retry ? 1 : 0)
+      expect(prompts.filter(event => event.surfaceOp === 'append')).toHaveLength(4)
       for (const event of prompts) {
         expect(events.find(start => start.type === 'step/start'
           && start.data.turn === event.data.turn && start.data.step === event.data.step)?.seq)
@@ -360,9 +376,15 @@ describe('token pressure after loop-admitted system prompts', () => {
       expect(requests.every(request => request.temperature === 0.5)).toBe(true)
       expect(events.filter(event => event.type === 'assistant/attempt')).toHaveLength(retry ? 1 : 0)
       expect(events.filter(event => event.type === 'step/start')).toHaveLength(4)
-      expect(requests[0]?.messages[0]?.content).toEqual([{ type: 'text', text: 'initial guidance '.repeat(8) }])
-      if (retry) expect(requests[1]?.messages[0]?.content).toEqual(requests[0]?.messages[0]?.content)
-      expect(requests.at(-1)?.messages.some(message => message.role === 'system')).toBe(false)
+      expect(requests[0]?.messages[0]?.content.at(-1)).toEqual({ type: 'text', text: 'initial guidance '.repeat(8).trim() })
+      if (retry) {
+        expect(requests[1]?.messages[0]?.content).toEqual([{ type: 'text', text: 'retry guidance' }])
+        expect(requests[1]?.messages.filter(message => message.role === 'system')).toHaveLength(1)
+      }
+      const finalPrompts = requests.at(-1)?.messages.filter(message => message.role === 'system')
+      expect(finalPrompts).toHaveLength(4)
+      expect(finalPrompts?.at(-1)?.content.map(block => block.type === 'text' ? block.text : '').join(''))
+        .toBe('From this point onward, none of the earlier system-prompt sections apply.')
     } finally {
       await ctx.fiber.dispose()
     }
@@ -370,13 +392,22 @@ describe('token pressure after loop-admitted system prompts', () => {
 })
 
 describe('context-overflow recovery across the real loop and compaction-basic', () => {
+  let fixtureCtx!: Context
+  beforeEach(async () => {
+    fixtureCtx = new Context()
+    await fixtureCtx.plugin(MemorySessionDataService)
+  })
+  afterEach(async () => {
+    await fixtureCtx.fiber.dispose()
+  })
+
   it.each(['thrown', 'in-band'] as const)(
     'force-compacts a %s overflow within the retried step',
     async (delivery) => {
       const ctx = new Context()
       const adapter = new OverflowRecoveryAdapter(delivery)
       await mountAgentLoopTestDependencies(ctx)
-      await ctx.plugin(AgentLoop, { agents: [] })
+      await ctx.plugin(AgentLoop, {})
       await ctx.plugin(TokenMeter)
       ctx.llm.registerAdapter(['mock'], adapter)
       await ctx.plugin(BasicCompactionEngine, {
@@ -389,9 +420,9 @@ describe('context-overflow recovery across the real loop and compaction-basic', 
       })
 
       try {
-        const { agent } = await ctx.agentLoop.createAgent(ctx, {
+        const { agent } = await ctx.agents.create({
           sessionId: brandString<SessionId>(`overflow-${delivery}`),
-          seed: overflowHistorySeed(),
+          seed: await overflowHistorySeed(fixtureCtx),
           agentOptions: {
             provider: 'unconfigured-agent-fallback',
             model: 'unconfigured-agent-fallback',
@@ -407,8 +438,8 @@ describe('context-overflow recovery across the real loop and compaction-basic', 
         const instruction = adapter.summaryRequests[0]!.messages.at(-1)?.content
           .map(block => (block.type === 'text' ? block.text : ''))
           .join('') ?? ''
-        expect(instruction).toContain('Write concise English engineering prose.')
-        expect(instruction).toContain('numeric values, function signatures, and syntax fragments.')
+        expect(instruction).toContain('CONTEXT CHECKPOINT COMPACTION')
+        expect(instruction).toContain('What remains to be done (clear next steps)')
         expect(JSON.stringify(adapter.conversationRequests[0]!.messages)).toContain('OLD HISTORY SENTINEL')
         const retry = JSON.stringify(adapter.conversationRequests[1]!.messages)
         expect(retry).toContain('RECOVERY CHECKPOINT')
@@ -453,7 +484,7 @@ describe('context-overflow recovery across the real loop and compaction-basic', 
     const adapter = new OverflowRecoveryAdapter('thrown', true)
     await mountAgentLoopTestDependencies(ctx)
     await ctx.plugin(LlmRetry)
-    await ctx.plugin(AgentLoop, { agents: [] })
+    await ctx.plugin(AgentLoop, {})
     await ctx.plugin(TokenMeter)
     ctx.llm.registerAdapter(['mock'], adapter)
     await ctx.plugin(BasicCompactionEngine, {
@@ -466,9 +497,9 @@ describe('context-overflow recovery across the real loop and compaction-basic', 
     })
 
     try {
-      const { agent } = await ctx.agentLoop.createAgent(ctx, {
+      const { agent } = await ctx.agents.create({
         sessionId: brandString<SessionId>('alternating-recovery'),
-        seed: overflowHistorySeed(),
+        seed: await overflowHistorySeed(fixtureCtx),
         agentOptions: { provider: 'mock', model: 'mock' },
       })
       agent.followup(createUserMessage({ content: [{ type: 'text', text: 'continue from history' }], source: { kind: 'user' } }))
@@ -542,7 +573,7 @@ describe('summary route after a switch to a model that undercounts in the estima
   }> {
     const ctx = new Context()
     await mountAgentLoopTestDependencies(ctx)
-    await ctx.plugin(AgentLoop, { agents: [] })
+    await ctx.plugin(AgentLoop, {})
     await ctx.plugin(TokenMeter)
     const adapter = new TwoWindowAdapter()
     ctx.llm.registerAdapter(['big', 'small', 'other'], adapter)
@@ -595,6 +626,61 @@ describe('summary route after a switch to a model that undercounts in the estima
       expect(adapter.requests).toEqual([{ kind: 'summary', model: 'big', overflow: false }])
       expect(result?.summary).toEqual([{ type: 'text', text: 'SWITCH CHECKPOINT' }])
       expect(agent.model.current()).toMatchObject({ provider: 'other', model: 'other' })
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+})
+
+describe('model-switch pressure before the step opens', () => {
+  it('returns the prompt to the queue when Stop interrupts the switch summary', async () => {
+    const ctx = new Context()
+    const summarizing = Promise.withResolvers<undefined>()
+    class StoppableEngine extends BasicCompactionEngine {
+      override async summarize(
+        _input: unknown, _agent: Agent, signal?: AbortSignal,
+      ): Promise<{ summary: ContentBlock[]; provider: string; model: string }> {
+        summarizing.resolve(undefined)
+        await new Promise<never>((_resolve, reject) => {
+          signal?.addEventListener('abort', () => { reject(signal.reason as Error) }, { once: true })
+        })
+        throw new Error('unreachable')
+      }
+    }
+    const adapter = new class extends LlmAdapter {
+      override resolveModel(provider: string, model: string): Promise<LlmResolvedModelInfo> {
+        return Promise.resolve({ provider, id: model, name: model, context: { contextWindow: provider === 'small' ? 300 : 100_000 } })
+      }
+
+      override async * stream(): AsyncIterable<StreamChunk> {
+        yield { type: 'block-start', index: 0, blockType: 'text' }
+        yield { type: 'block-end', index: 0, block: { type: 'text', text: 'answer '.repeat(200) } }
+        yield { type: 'finish', reason: { kind: 'stop' } }
+      }
+    }()
+    try {
+      await mountAgentLoopTestDependencies(ctx)
+      await ctx.plugin(AgentLoop, {})
+      await ctx.plugin(TokenMeter)
+      ctx.llm.registerAdapter(['mock', 'small'], adapter)
+      void new StoppableEngine(ctx, { auto: true, headroomTokens: 0, maxTokens: 32, thresholdRatio: 0.5, retainTokens: 0 })
+      const agent = await ctx.agentLoop.create(brandString<SessionId>('switch-stop'), { provider: 'mock', model: 'mock' })
+      agent.followup(createUserMessage({ content: [{ type: 'text', text: 'first' }], source: { kind: 'user' } }))
+      await agent.whenIdle()
+      expect(ctx.tokenMeter.measure(agent.session).totalTokens).toBeGreaterThan(300)
+
+      agent.model.select({ provider: 'small', model: 'small' })
+      const stopped = createUserMessage({ content: [{ type: 'text', text: 'after the switch' }], source: { kind: 'user' } })
+      agent.followup(stopped)
+      await summarizing.promise
+      agent.cancel({ kind: 'user' }, { keepInbox: true })
+      await agent.whenIdle()
+
+      const events = agent.session.snapshotEvents()
+      expect(events.filter(event => event.type === 'step/start')).toHaveLength(1)
+      expect(events.some(event => event.type === 'user/message' && event.data.id === stopped.id)).toBe(false)
+      expect(events.at(-1)).toMatchObject({ type: 'turn/end', data: { reason: { kind: 'aborted', reason: { kind: 'user' } } } })
+      expect(agent.inbox.nextTurn).toEqual([stopped])
     } finally {
       await ctx.fiber.dispose()
     }

@@ -1,7 +1,7 @@
 /** Composer model selection injection and inline label extension. */
 import type { RemoteResult } from '@knyazevai/dsh-typert-protocol'
 import type { ModelSelection } from '@knyazevai/dsh-api-remotes/client'
-import type { ModelCatalogModel, ModelProviderGroup } from '@knyazevai/dsh-api-session-controller/types'
+import type { ModelCatalogModel, ModelProviderGroup } from '@knyazevai/dsh-api-settings-controller/types'
 import type { SnapshotStore } from '@knyazevai/dsh-client-store'
 import type { ModelDirectoryState } from './directory.ts'
 
@@ -44,9 +44,13 @@ export type ModelMenuOptions = ModelMenuControls & {
   openPane: (pane: ModelMenuPaneRef) => void
 }
 
-declare module '@knyazevai/dsh-client-ui-slots' {
+declare module '@knyazevai/dsh-client-ui-slots/client' {
   interface SlotMap {
-    /** Session options appended after model and reasoning controls in the root menu. */
+    /**
+     * Session options appended after model and reasoning controls in the root menu.
+     * Render each interactive entry as a `button` with role `menuitem`, `menuitemradio`, or `switch`:
+     * Arrow keys and Tab reach only those rows.
+     */
     'conversation.input.model.options': {
       kind: 'list'
       scope: 'session'

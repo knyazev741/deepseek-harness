@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-client-ui-agent-team",
   "description": "Web shared task board for a subagent tree",
-  "version": "0.2.14",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -65,8 +65,8 @@
     "@knyazevai/dsh-session": "workspace:*",
     "@testing-library/react": "^16.3.3",
     "@deepseek-ai/cordis": "workspace:~",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "@knyazevai/dsh-client-ui-model-selection": "workspace:*",
     "@knyazevai/dsh-client-ui-layout": "workspace:*",
     "@knyazevai/dsh-api-remotes": "workspace:*",

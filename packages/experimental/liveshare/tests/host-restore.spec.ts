@@ -334,12 +334,19 @@ describe('liveshare owner host', () => {
   }, 20_000)
 
   it('keeps an owner-started turn when a share narrows', async () => {
+    const warn = vi.spyOn(console, 'warn')
+    onTestFinished(() => { warn.mockRestore() })
     const cancel = vi.fn()
-    const live = liveAgent('session-1', cancel)
+    const live = { ...liveAgent('session-1', cancel), status: 'idle' }
+    const registration = Promise.withResolvers<() => void>()
     let authority: Record<string, unknown> = {
       version: 1, accessMode: 'open', allowedSubjectIds: [], sessionMode: 'write',
     }
     const relay = createHttpServer((request, response) => {
+      if (request.headers.upgrade === 'websocket') {
+        registration.resolve(() => { response.writeHead(403); response.end() })
+        return
+      }
       response.writeHead(200, { 'content-type': 'application/json' })
       response.end(JSON.stringify(request.url?.includes('owner-credential') === true
         ? { supported: true }
@@ -357,6 +364,14 @@ describe('liveshare owner host', () => {
     closers.push(dispose)
 
     await host.liveshareShares.list()
+    const refuseRegistration = await registration.promise
+    refuseRegistration()
+    await vi.waitFor(() => {
+      expect(warn).toHaveBeenCalledWith('[liveshare] share offline share=share-1 reason=relay refused registration status=403')
+    }, { timeout: 10_000 })
+    // The terminal refusal clears cached access; restore v1 before narrowing the grant.
+    await host.liveshareShares.list()
+    expect(cancel).not.toHaveBeenCalled()
     // The owner starts turn 7 and its first step admits no share-viewer input, which the host records
     // before the narrowing read below.
     const ownerMessage = createUserMessage({ content: [{ type: 'text', text: 'owner' }], source: { kind: 'user' } })
@@ -368,6 +383,7 @@ describe('liveshare owner host', () => {
       messages: [ownerMessage],
       signal: new AbortController().signal,
     }, async () => ({ kind: 'enter', messages: [ownerMessage] }))
+    live.status = 'running'
 
     authority = { version: 2, accessMode: 'selected', allowedSubjectIds: [], sessionMode: 'write' }
     await host.liveshareShares.list()
@@ -481,6 +497,60 @@ describe('liveshare owner host', () => {
     expect(upgrade?.search.get('accessMode')).toBe('selected')
     // The stored ACL travels with the revived registration, so the mode change never widens it.
     expect(upgrade?.search.getAll('allowedSubjectId')).toEqual(['mock:acceptance-tenant:viewer'])
+  }, 20_000)
+
+  it('re-registers a new primary Session on the same share and keeps removed sources out', async () => {
+    const upgrades: GatewayUpgrade[] = []
+    const relay = new WebSocketServer({ host: '127.0.0.1', port: 0 })
+    await new Promise<void>((resolve) => { relay.once('listening', resolve) })
+    relay.on('connection', (_socket, request) => {
+      const url = new URL(request.url ?? '/', 'http://relay.local')
+      upgrades.push({
+        shareId: url.searchParams.get('shareId') ?? '',
+        authorization: request.headers.authorization,
+        search: url.searchParams,
+      })
+    })
+    closers.push(async () => {
+      await new Promise<void>((resolve) => { relay.close(() => { resolve() }) })
+    })
+    const port = (relay.address() as AddressInfo).port
+    const stateFile = ownerStateFile(`http://127.0.0.1:${String(port)}`, [
+      storedRecord('share-1', {
+        sessionIds: ['session-1', 'session-2'],
+        allowedSubjectIds: ['viewer-id'],
+        sessionMode: 'write',
+        allowsFork: true,
+        expiresAt: '2030-01-01T00:00:00.000Z',
+      }),
+    ])
+    const { host } = ownerRoutes()
+    const dispose = await apply(host, { ownerStateFile: stateFile } satisfies Config)
+    closers.push(dispose)
+
+    await expect.poll(() => upgrades.length, { timeout: 15_000 }).toBe(1)
+    const first = upgrades[0]
+    expect(first?.search.get('sessionId')).toBe('session-1')
+
+    await host.liveshareShares.setPrimarySession({ shareId: 'share-1', sessionId: 'session-2' })
+    await expect.poll(() => upgrades.length, { timeout: 15_000 }).toBe(2)
+    const second = upgrades[1]
+    expect(second?.shareId).toBe(first?.shareId)
+    expect(second?.search.get('sessionId')).toBe('session-2')
+    expect(second?.authorization).toBe(first?.authorization)
+    for (const field of ['accessMode', 'sessionMode', 'allowsFork', 'expiresAt']) {
+      expect(second?.search.get(field), field).toBe(first?.search.get(field))
+    }
+    expect(second?.search.getAll('allowedSubjectId')).toEqual(first?.search.getAll('allowedSubjectId'))
+
+    await host.liveshareShares.removeSessions({ shareId: 'share-1', sessionIds: ['session-1'] })
+    expect(upgrades).toHaveLength(2)
+    const persisted = JSON.parse(readFileSync(stateFile, 'utf8')) as {
+      readonly shares?: ReadonlyArray<{ readonly sessionIds?: readonly string[] }>
+    }
+    expect(persisted.shares?.[0]?.sessionIds).toEqual(['session-2'])
+    await expect(host.liveshareShares.removeSessions({ shareId: 'share-1', sessionIds: ['session-2'] }))
+      .rejects.toMatchObject({ code: 'liveshareShares/last-share-session' })
   }, 20_000)
 
   it('keeps the claim until the worker has stopped registering its shares', async () => {

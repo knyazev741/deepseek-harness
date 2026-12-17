@@ -8,8 +8,8 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import type { SessionId } from '@knyazevai/dsh-session/types'
-import type { LayoutState, TabId } from '@knyazevai/dsh-client-ui-dockkit'
-import { DockController, getPane } from '@knyazevai/dsh-client-ui-dockkit'
+import type { LayoutState, TabId } from '@knyazevai/dsh-client-ui-dockkit/client'
+import { DockController, getPane } from '@knyazevai/dsh-client-ui-dockkit/client'
 import { TabDomain } from '../src/client/tab-domain.ts'
 import type { SidebarRightNavigator } from '../src/client/tab-domain.ts'
 

@@ -1,7 +1,7 @@
 /** Localized failures shared by direct removal and inline shortcut editing. */
 import type { ShortcutConfigSnapshot, ShortcutRuntime, ShortcutSaveResult } from '@knyazevai/dsh-client-shortcuts/protocol'
 import type { ShortcutCatalogEntry } from '@knyazevai/dsh-client-shortcuts/client'
-import type { PropsLocale } from '@knyazevai/dsh-client-ui-slots'
+import type { PropsLocale } from '@knyazevai/dsh-client-ui-slots/client'
 
 /**
  * Identify the unreadable preferences, their recovery path, and the bindings still in use.

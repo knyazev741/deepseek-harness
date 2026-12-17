@@ -19,7 +19,7 @@ import type { ComposerChainProps } from '@knyazevai/dsh-client-ui-conversation/c
 import type {} from '@knyazevai/dsh-client-ui-renderer/client'
 import type { PendingInteractionPublisher } from '@knyazevai/dsh-client-ui-session/client'
 import type { TypertClientEventListener } from '@knyazevai/dsh-typert-protocol'
-import type { AskUserQuestionItem, PendingUserQuestion, UserQuestionProjectionView } from '@knyazevai/dsh-user-questions/types'
+import type { AskUserQuestionItem, PendingUserQuestion, QuestionTimeoutId, UserQuestionProjectionView } from '@knyazevai/dsh-user-questions/types'
 // Type-only: pulls the locale plugin's Context merge (ctx.locale).
 import type {} from '@knyazevai/dsh-client-locale/client'
 import type { UserQuestionPanels, UserQuestionRecord } from '@knyazevai/dsh-client-ui-tool/client'
@@ -37,7 +37,7 @@ export type {
 } from './contract/slots.ts'
 export type { QuestionKey } from './locales.ts'
 
-declare module '@knyazevai/dsh-client-ui-slots' {
+declare module '@knyazevai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** The question composer's copy. */
     question: QuestionKey
@@ -204,6 +204,60 @@ class QuestionCards {
   }
 }
 
+/** Observe a blocking deadline without claiming the wait or settling the answer locally. */
+async function watchTimeout(ctx: ClientContext, pending: PendingQuestion, id: QuestionTimeoutId, signal: AbortSignal): Promise<void> {
+  const { sessionId } = pending
+  let holding = false
+  const release = (): void => { holding = false }
+  // Set once the stream has failed and can no longer broadcast a hold.
+  let confirmHold: (() => void) | undefined
+  const hold = (): void => {
+    if (holding || signal.aborted) return
+    holding = true
+    // The stream confirms a hold while it lives. A failed RPC leaves the next gesture free to retry.
+    void ctx.remote.userQuestions.holdTimeout(sessionId, id).then((result) => {
+      release()
+      if (result.ok && result.value) confirmHold?.()
+    }, release)
+  }
+
+  const visible = (): boolean => (ctx.sessions.list.getSnapshot().byId[sessionId]?.retainedBy.mainView ?? 0) > 0
+  let wasVisible = visible()
+  const unsubscribe = ctx.sessions.list.subscribe(() => {
+    const active = visible()
+    if (active && !wasVisible) hold()
+    wasVisible = active
+  })
+
+  let timer: ReturnType<typeof setInterval> | undefined
+  try {
+    for await (const frame of ctx.remote.userQuestions.watchTimeout(sessionId, id, signal)) {
+      if ('held' in frame || signal.aborted) return
+      const deadline = Date.now() + frame.remainingMs
+      const tick = (): void => {
+        const remainingMs = Math.max(0, deadline - Date.now())
+        if (remainingMs === 0) clearInterval(timer)
+        pending.setAutoReject({ remainingMs, hold })
+      }
+      clearInterval(timer)
+      timer = setInterval(tick, 1000)
+      tick()
+    }
+  } catch (error) {
+    if (signal.aborted) return
+    ctx.logger.warn('question countdown stream failed: %s', error)
+    // An observed deadline never moves, so the countdown and its hold stay valid without the stream.
+    const ended = Promise.withResolvers<void>()
+    confirmHold = ended.resolve
+    signal.addEventListener('abort', () => { ended.resolve() }, { once: true })
+    await ended.promise
+  } finally {
+    clearInterval(timer)
+    unsubscribe()
+    pending.setAutoReject(undefined)
+  }
+}
+
 /** Present one forwarded request through its card until the waterfall settles. */
 async function answerQuestion(
   ctx: ClientContext,
@@ -233,6 +287,7 @@ async function answerQuestion(
       }
     }, 'ui-user-questions: foreground claim')
     : undefined
+  const observation = request.timeout === undefined ? undefined : watchTimeout(ctx, card.pending, request.timeout.id, claimSignal)
   const completed = Promise.withResolvers<void>()
   const finishRequest = card.trackRequest(completed.promise)
   try {
@@ -242,7 +297,7 @@ async function answerQuestion(
     const waterfall = createWaterfallRequest(
       opening === undefined ? undefined : Date.now() + opening.value.remainingMs,
       claimSignal,
-      (channel) => { card.pending.detachWaterfall(channel) },
+      (channel, withdrawn) => { card.pending.detachWaterfall(channel, withdrawn) },
     )
     // Cancellation may win between the first claim frame and this continuation.
     // The request has already settled, so its channel must never reach the card.
@@ -252,6 +307,8 @@ async function answerQuestion(
     if (iterator !== undefined) {
       claimEnded = (async () => {
         await iterator.next()
+        // The Host stopped waiting before this Client settled the request.
+        card.pending.detachWaterfall(waterfall.channel, true)
         throw new Error('the foreground question wait ended')
       })()
     }
@@ -259,14 +316,17 @@ async function answerQuestion(
       return await (claimEnded === undefined ? waterfall.result : Promise.race([waterfall.result, claimEnded]))
     } catch (error) {
       if (waterfall.isDelegation(error)) {
+        if (observation !== undefined) claimLifetime.abort()
         await releaseClaim?.()
         return await next()
       }
       throw error
     }
   } finally {
-    if (releaseClaim === undefined) claimLifetime.abort()
-    else if (claimEnded === undefined) await releaseClaim()
+    if (releaseClaim === undefined) {
+      claimLifetime.abort()
+      if (observation !== undefined) await observation
+    } else if (claimEnded === undefined) await releaseClaim()
     else {
       // The Host closes the claim after accepting the waterfall outcome.
       // A local return precedes transmission and cannot release that claim.
@@ -386,7 +446,14 @@ export function apply(ctx: ClientContext): void {
         pendingInteraction instanceof PendingQuestion ? pendingInteraction : null,
       locale: NS,
       store: questionDraftStore,
-      inject: () => ({ keyedHooks: { questionCard: (key: string) => cards.source(key) } }),
+      inject: (sessionId: SessionId) => ({
+        keyedHooks: { questionCard: (key: string) => cards.source(key) },
+        appendToDraft: (text: string): void => {
+          const binding = ctx.sessions.binding(sessionId)
+          if (binding === undefined) return
+          binding.ctx.get('conversation')?.input.requestDraftInitialization(binding, { prompt: text, whenDraftExists: 'append' })
+        },
+      }),
       children: { 'conversation.plan-review.actions': { kind: 'list', scope: 'session' } },
     },
     QuestionComposer,

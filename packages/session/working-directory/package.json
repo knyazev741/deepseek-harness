@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-working-directory",
-  "description": "Session working directories with durable changes and model context",
-  "version": "0.2.14",
+  "description": "Session working directories with durable changes and change notices",
+  "version": "0.3.0-rc.3",
   "publishConfig": {
     "access": "public"
   },
@@ -43,7 +43,6 @@
     "@knyazevai/dsh-llm": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
-    "@knyazevai/dsh-system-prompt": "workspace:*",
     "@knyazevai/dsh-error": "workspace:*"
   },
   "devDependencies": {
@@ -54,7 +53,6 @@
     "@knyazevai/dsh-llm": "workspace:*",
     "@knyazevai/dsh-session": "workspace:*",
     "@knyazevai/dsh-session-projection": "workspace:*",
-    "@knyazevai/dsh-system-prompt": "workspace:*",
     "@knyazevai/dsh-agent-loop-testkit": "workspace:*",
     "@knyazevai/dsh-fs-local": "workspace:*",
     "@knyazevai/dsh-error": "workspace:*"
