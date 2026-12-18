@@ -36,6 +36,13 @@
         cooldownMs: 10000
         retryableCodes: ['*']
 
+# The fork makes every provider route retry forever with exponential backoff,
+# including routes whose saved policy selects normal mode or omits a policy.
+# Provider backoff values remain authoritative; retry budgets do not apply.
+- id: llm-retry
+  config:
+    forceAlways: true
+
 # The upstream adapter row is dormant without a settings section. The fork
 # composition supplies a portable route while keeping the credential external.
 - id: llm-pi-ai

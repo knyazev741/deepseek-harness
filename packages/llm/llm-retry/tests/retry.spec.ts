@@ -110,6 +110,7 @@ async function harness(
   policies: Readonly<Record<string, RetryPolicyConfig | undefined>> = { mock: normalConfig() },
   beforeRetry?: (ctx: Context) => void,
   internals: retryRetryInternals = {},
+  config: retryConfig = {},
 ): Promise<{ ctx: Context; retryFiber: Fiber; disposeAdapter: () => void }> {
   const ctx = new Context()
   await ctx.plugin(LlmRuntime)
@@ -123,7 +124,7 @@ async function harness(
   beforeRetry?.(ctx)
   adapter.configureRetryPolicies(policies)
   const retryFiber = await ctx.plugin(Object.assign(async (inner: Context) => {
-    await retry.apply(inner, {}, internals)
+    await retry.apply(inner, config, internals)
   }, { inject: retry.inject }))
   await ctx.plugin(AgentLoop, {})
   const disposeAdapter = ctx.llm.registerAdapter(['mock', 'other'], adapter)
@@ -727,6 +728,45 @@ describe('provider-routed retry policy', () => {
     ])
   })
 
+  it('forces a normal provider policy to always mode while preserving its backoff', async () => {
+    vi.useFakeTimers()
+    const adapter = new ScriptedAdapter([
+      new LlmError('bad key', 'AUTH'),
+      textResponse('forced recovery'),
+    ])
+    ;({ ctx: context } = await harness(adapter, { mock: normalConfig({
+      maxRetries: 0,
+      retryableCodes: ['SERVER'],
+      backoff: { initialDelayMs: 1, maxDelayMs: 4, jitterRatio: 0 },
+    }) }, undefined, { random: () => 0.5 }, { forceAlways: true }))
+    const agent = await context.agentLoop.create(brandString<SessionId>('retry-force-always'), {
+      provider: 'mock',
+      model: 'mock',
+    })
+    const scheduled = waitForRetry(context, agent, 1)
+    const idle = waitForIdle(context, agent)
+
+    agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
+    const event = await scheduled
+    expect(event.data).toMatchObject({
+      provider: 'mock',
+      mode: 'always',
+      policyKey: '["always",1,4,0]',
+      retry: 1,
+      delayMs: 1,
+      failure: { code: 'AUTH' },
+    })
+    expect('maxRetries' in event.data).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    await idle
+
+    expect(adapter.requests).toHaveLength(2)
+    expect(agent.session.deriveMessages().at(-1)).toMatchObject({
+      role: 'assistant',
+      content: [{ type: 'text', text: 'forced recovery' }],
+    })
+  })
+
   it('keeps failed error text and partial output out of every retried model context', async () => {
     vi.useFakeTimers()
     const diagnostic = 'private provider diagnostic must not enter context'
@@ -1061,6 +1101,7 @@ describe('provider-routed retry policy', () => {
 
   it('rejects retry policy configured on the executor instead of a provider', async () => {
     expectTypeOf<{}>().toExtend<retryConfig>()
+    expectTypeOf<{ forceAlways: boolean }>().toExtend<retryConfig>()
     expectTypeOf<{ retryPolicy: { mode: 'always' } }>().not.toExtend<retryConfig>()
     const ctx = new Context()
     new PersistedSessionDataService(ctx)

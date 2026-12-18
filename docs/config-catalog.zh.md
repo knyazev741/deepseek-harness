@@ -3532,8 +3532,15 @@ export interface ReplayModelConfig {
 - `source`: [`packages/llm/llm-retry/src/index.ts`](../packages/llm/llm-retry/src/index.ts)
 
 ```ts config-catalog
-/** This policy executor has no config; providers own `retryPolicy`. */
-export type Config = Readonly<Record<string, never>>
+/** Configuration for the retry executor. Provider routes still own their backoff budgets. */
+export interface Config {
+  /**
+   * Run every provider route as an unbounded exponential-retry policy, even when
+   * the route's saved policy selects normal mode. The route's backoff values
+   * remain in effect; its finite retry budget and retryable-code set are ignored.
+   */
+  readonly forceAlways?: boolean
+}
 ```
 <!-- END GENERATED config-catalog:@knyazevai/dsh-llm-retry -->
 

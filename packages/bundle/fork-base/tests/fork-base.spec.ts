@@ -79,13 +79,15 @@ describe('dsh-fork-base bundle', () => {
 
   it('inserts ordered, unique, Codex-free fork rows without secret literals', () => {
     const patches = readPatch('./cordis.patch.yml')
-    expect(patches).toHaveLength(4)
+    expect(patches).toHaveLength(5)
     expect(Object.keys(patches[0] ?? {})).toEqual(['insert'])
     expect(patches.slice(1).map(patch => patch.id)).toEqual([
+      'llm-retry',
       'llm-pi-ai',
       'agent-default-model',
       'compaction-basic',
     ])
+    expect(patches[1]?.config).toEqual({ forceAlways: true })
 
     const rows = flattenInsertRows(patches)
     expect(rows.map(row => row.id)).toEqual([
@@ -126,6 +128,7 @@ describe('dsh-fork-base bundle', () => {
     expect(rows.some(row => row.name === '@knyazevai/dsh-fork-external-session')).toBe(false)
     const llm = rows.find(row => row.id === 'llm-pi-ai')
     const defaultModel = rows.find(row => row.id === 'agent-default-model')
+    expect(rows.find(row => row.id === 'llm-retry')?.config).toEqual({ forceAlways: true })
     expect(rows.find(row => row.id === 'compaction-basic')?.config).toEqual({
       summarizerCooldownMs: 10000, summarizerRetryForever: true,
     })
@@ -183,7 +186,7 @@ describe('dsh-fork-base bundle', () => {
     expect(llm?.config).not.toHaveProperty('providers.knyazev-ai.apiKey')
     expect(defaultModel?.config).not.toHaveProperty('reasoningEffort')
 
-    const overridden = new Set(['llm-pi-ai', 'agent-default-model', 'compaction-basic'])
+    const overridden = new Set(['llm-retry', 'llm-pi-ai', 'agent-default-model', 'compaction-basic'])
     for (const upstreamRow of upstreamRows) {
       if (overridden.has(upstreamRow.id)) continue
       expect(rows.find(row => row.id === upstreamRow.id)).toEqual(upstreamRow)

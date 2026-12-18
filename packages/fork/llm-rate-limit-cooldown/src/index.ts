@@ -48,7 +48,9 @@ export function apply(ctx: Context, config: Config = {}): void {
     config.cooldownMs ?? DEFAULT_COOLDOWN_MS,
     config.retryableCodes ?? DEFAULT_RETRYABLE_CODES,
   )
-  const disposeListener = ctx.on('agent/request-error', listener)
+  // Stay outside the retry executor so an unbounded forced policy can claim
+  // the failure without this fallback replacing its exponential backoff.
+  const disposeListener = ctx.on('agent/request-error', listener, { prepend: true })
   ctx.effect(() => async () => {
     disposeListener()
     lifetime.abort(new Error('fork-llm-rate-limit-cooldown plugin disposed'))

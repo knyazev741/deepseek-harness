@@ -22,19 +22,34 @@ export { RetryId } from './brand.ts'
 export const name = 'llm-retry'
 export const inject = ['agents', 'sessionProjections']
 
-/** This policy executor has no config; providers own `retryPolicy`. */
-export type Config = Readonly<Record<string, never>>
+/** Configuration for the retry executor. Provider routes still own their backoff budgets. */
+export interface Config {
+  /**
+   * Run every provider route as an unbounded exponential-retry policy, even when
+   * the route's saved policy selects normal mode. The route's backoff values
+   * remain in effect; its finite retry budget and retryable-code set are ignored.
+   */
+  readonly forceAlways?: boolean
+}
 
 /** Runtime schema for {@link Config}. */
-export const Config = z.object({}) as unknown as z<Config>
+export const Config: z<Config> = z.object({
+  forceAlways: z.boolean().default(false),
+})
 
 function validateConfig(config: Config): void {
-  const [key] = Object.keys(config)
-  if (key === undefined) return
-  if (key === 'retryPolicy') {
-    throw new Error('llm-retry: retryPolicy belongs under each provider configuration')
+  for (const [key, value] of Object.entries(config)) {
+    if (key === 'forceAlways') {
+      if (value !== undefined && typeof value !== 'boolean') {
+        throw /* plain-error: Loader config passes only schema-validated booleans; this guards direct callers. */ new Error('llm-retry: forceAlways must be a boolean')
+      }
+      continue
+    }
+    if (key === 'retryPolicy') {
+      throw new Error('llm-retry: retryPolicy belongs under each provider configuration')
+    }
+    throw new Error(`llm-retry: unknown key "${key}"`)
   }
-  throw new Error(`llm-retry: unknown key "${key}"`)
 }
 
 /** Non-serializable hooks used to make timing policy deterministic in tests. */
@@ -118,8 +133,19 @@ const llmRetryStateSchema: zod.ZodType<LlmRetryState> = zod.record(zod.string(),
  * @param internals - non-serializable deterministic hooks for tests.
  * @returns when recovery listeners and their projection are ready.
  */
+function effectivePolicy(policy: ResolvedRetryPolicy, forceAlways: boolean): ResolvedRetryPolicy {
+  if (!forceAlways || policy.mode === 'always') return policy
+  return Object.freeze({
+    mode: 'always',
+    initialDelayMs: policy.initialDelayMs,
+    maxDelayMs: policy.maxDelayMs,
+    jitterRatio: policy.jitterRatio,
+  })
+}
+
 export async function apply(ctx: Context, config: Config = {}, internals: RetryInternals = {}): Promise<void> {
   validateConfig(config)
+  const forceAlways = config.forceAlways === true
   const projectionReady = ctx.sessionProjections.register({
     key: 'llmRetry',
     stateVersion: 1,
@@ -189,9 +215,10 @@ export async function apply(ctx: Context, config: Config = {}, internals: RetryI
   }
 
   async function recover(
-    { agent, turn, step, provider, failure, retryPolicy: policy, signal }: Parameters<Events['agent/request-error']>[0],
+    { agent, turn, step, provider, failure, retryPolicy, signal }: Parameters<Events['agent/request-error']>[0],
     next: () => Promise<RequestErrorAction>,
   ): Promise<RequestErrorAction> {
+    const policy = retryPolicy === undefined ? undefined : effectivePolicy(retryPolicy, forceAlways)
     if (policy === undefined) return next()
     const llmRetryProjectionHandle = await projectionReady
     if (signal.aborted || ctx.fiber.uid === null || lifetime.signal.aborted) return
