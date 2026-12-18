@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-tool-session-list",
   "description": "Read-only paginated Workspace and Session metadata tools",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "publishConfig": {
     "access": "public"
   },

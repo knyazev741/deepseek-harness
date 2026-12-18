@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-session-auto-resume",
   "description": "Resume the Sessions a Host restart interrupted, asking first when the previous Host process stopped soon after starting",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "icon": "./icon.svg",
   "publishConfig": {
     "access": "public"

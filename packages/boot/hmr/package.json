@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-hmr",
   "description": "Coordinated module and profile configuration hot reload",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "publishConfig": {
     "access": "public"
   },

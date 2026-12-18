@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-exec-host-ssh",
   "description": "OpenSSH transport for the execution host, with strict host-key checking",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "publishConfig": {
     "access": "public"
   },

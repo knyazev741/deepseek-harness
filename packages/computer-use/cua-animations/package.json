@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-cua-animations",
   "description": "Border and pointer animations on the windows that Computer Use operates",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "publishConfig": {
     "access": "public"
   },

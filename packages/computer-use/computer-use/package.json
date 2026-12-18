@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-computer-use",
   "description": "Exclusive named computer-use provider registration",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "publishConfig": {
     "access": "public"
   },

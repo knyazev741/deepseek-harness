@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-tencent-meeting",
   "description": "Tencent Meeting plugin: the official tmeet with its skill, and account connection from the Plugins page",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "icon": "./icon.svg",
   "publishConfig": {
     "access": "public"

@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-agent-tool-presentation",
   "description": "Deprecated tool presentation selector; use dsh-tool-registry-native or dsh-tool-registry-ptc directly",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "publishConfig": {
     "access": "public"
   },

@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-client-remote-connection",
   "description": "QR login, private login links, and owner-approved browser pairing",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "publishConfig": {
     "access": "public"
   },

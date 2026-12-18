@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-working-directory-context",
   "description": "Session working directory validation and runtime context",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "publishConfig": {
     "access": "public"
   },

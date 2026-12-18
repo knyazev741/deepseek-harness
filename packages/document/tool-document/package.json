@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-tool-document",
   "description": "Model-facing Office tools for rendering, converting, and recalculating documents",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "publishConfig": {
     "access": "public"
   },

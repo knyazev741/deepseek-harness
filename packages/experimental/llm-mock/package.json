@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-llm-mock",
   "description": "Keyless mock model route that answers every call with fixed text",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "publishConfig": {
     "access": "public"
   },

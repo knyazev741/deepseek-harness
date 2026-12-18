@@ -1,7 +1,7 @@
 {
   "name": "@knyazevai/dsh-client-ui-slot-inspector",
   "description": "Experimental Slot and Factory tree inspector tab in the Developer tools bottom panel",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "publishConfig": {
     "access": "public"
   },
